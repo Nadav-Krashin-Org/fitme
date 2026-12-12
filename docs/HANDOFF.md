@@ -2183,9 +2183,14 @@ Design and reasons: the top entry of [DECISIONS.md](DECISIONS.md).
   inside Instagram's safe area. I looked at the contact sheets and at the frames around every landing and wipe.
 - **Not verified:** Nadav has watched and heard the videos (the story "Its better", the sound's end fixed), but
   nothing has been seen on a phone inside Instagram or uploaded to Meta, and there is no 1440x2560 render yet.
-- **Stand-ins:** the music (Nadav picks a track, or keeps this one), and the App Store badge: the end card says
-  "Free on the App Store" in plain words with room left, because Apple's badge artwork has to be downloaded from
-  Apple and that waits for his OK. With the badge the credit line must also name the Apple logo.
+- **Apple's badge (2026-12-12).** He said yes to downloading it. The end card now has Apple's black "Download
+  on the App Store" badge (`marketing/ad/assets/badge/`, from developer.apple.com, unmodified), "Free to
+  download" above it, and Apple's credit line for use outside the U.S. The badge simply appears (Apple forbids
+  animating it) and the check fails if anything enters its clear space.
+- **Rendering needs the Mac awake.** With the lid closed on battery the Mac wakes for 45 seconds at a time and
+  Chrome's screenshots time out ("Page.captureScreenshot timed out"). It cost two hours before the sleep log
+  (`pmset -g log`) showed it. Not a Chrome or page problem.
+- **Stand-in:** the music only (Nadav picks a track, or keeps this one).
 - **Still his to decide:** a women's version (the demo closet is mostly menswear), the music, budget and
   countries. Before it runs: render at 1440x2560 (`SCALE=1.3333333`), check it on an iPhone in Reels and Stories.
 - **The pipeline:** pushes that only touch `marketing/**` start no run, like notes.

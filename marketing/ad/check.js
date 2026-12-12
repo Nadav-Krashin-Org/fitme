@@ -5,8 +5,10 @@
 //  - at every frame of both openings and the 6 s cut, every visible [data-safe] element (words, the logo,
 //    and the point of each app beat while the phone shows it) lies wholly inside the safe area, no two
 //    visible words overlap, and no picture covers a word.
-// The safe-area test first proves it can fail: it moves a headline out, puts two lines onto each other and
-// slides a cut-out over a headline, and expects each to be caught.
+//  - nothing else enters the clear space Apple asks for around its App Store badge (a quarter of its height).
+// The safe-area test first proves it can fail: it moves a headline out, puts two lines onto each other,
+// slides a cut-out over a headline and moves the trademark line into the badge's clear space, and expects
+// each to be caught.
 const fs = require('fs');
 const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
@@ -182,6 +184,12 @@ async function checkSafeArea() {
       window.renderFrame(5, 'a');
       document.getElementById('tee').style.top = '300px';
       r.covered = window.safeProblems();
+      window.renderFrame(449, 'a');
+      const legal = document.getElementById('endLegalLine');
+      const legalTop = legal.style.top;
+      legal.style.top = '1110px';
+      r.clear = window.safeProblems();
+      legal.style.top = legalTop;
       window.renderFrame(5, 'a');
       r.clean = window.safeProblems();
       return r;
@@ -194,6 +202,7 @@ async function checkSafeArea() {
     expect(proof.outside, '"h1a" leaves the safe area', 'a headline moved out of the safe area');
     expect(proof.overlap, '"endName" overlaps "endTag"', 'two end-card lines put on each other');
     expect(proof.covered, '"h1a" is covered by picture "tee"', 'the tee slid over the headline');
+    expect(proof.clear, '"endLegal" is inside the clear space of "badge"', 'the trademark line moved into the badge\'s clear space');
     if (proof.clean.length) fail(`Self-test: the page did not return to a clean state: ${proof.clean.join('; ')}`);
 
     const { TOTAL, SHORT_TOTAL } = await page.evaluate(() => window.TIMELINE);

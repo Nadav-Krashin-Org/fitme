@@ -14,6 +14,8 @@
     data-safe="image"  the logo: inside the safe area
     data-safe="point"  an invisible box over the point of an app beat: inside the safe area while it is shown
     data-cover="name"  the opaque part of a picture (a cut-out's content box, the phone, the print, the logo)
+    data-clear         Apple's badge: nothing else (words or pictures) may enter its clear space
+    data-scene="id"    the scene an element belongs to when it sits outside that scene's element (the badge)
 -->
 <style>
   @font-face {
@@ -105,9 +107,13 @@
     color: var(--ink); font-variation-settings: 'opsz' 72; }
   #endTag { font-family: 'AdSerif', serif; font-weight: 440; font-size: 62px; line-height: 1.1; letter-spacing: -0.012em;
     color: var(--ink); font-variation-settings: 'opsz' 48; }
-  #endStore { font-family: 'AdSans', sans-serif; font-weight: 600; font-size: 40px; line-height: 1.2; color: var(--ink);
+  #endFree { font-family: 'AdSans', sans-serif; font-weight: 520; font-size: 34px; line-height: 1.2; color: var(--ink);
     letter-spacing: -0.005em; }
-  #endLegal { font-family: 'AdSans', sans-serif; font-weight: 420; font-size: 24px; line-height: 1.2; color: var(--muted); }
+  /* Apple's badge, unmodified: it sits above the grain (Apple allows no effects on the artwork), upright, at
+     its own proportions, and it is never moved, scaled or tilted; it only appears. */
+  #badge { position: absolute; z-index: 51; display: block; }
+  #endLegal { font-family: 'AdSans', sans-serif; font-weight: 420; font-size: 24px; line-height: 1.25; color: var(--muted);
+    text-align: center; }
   #logo { border-radius: 22.4%; box-shadow: 0 22px 44px rgba(150, 60, 20, 0.25), 0 3px 8px rgba(60, 40, 20, 0.12); }
 </style>
 </head>
@@ -171,19 +177,23 @@
     <div class="sub" id="sub3" data-safe="text">Picked for today&#8217;s weather.</div>
   </div>
 
-  <!-- Beat 4: the end card. The App Store badge artwork goes in the gap under the store line later. -->
+  <!-- Beat 4: the end card. -->
   <div class="scene" id="s4">
     <img class="cut" id="logo" src="../../FitMe/Resources/Assets.xcassets/AppIcon.appiconset/icon-1024.png" alt="" data-safe="image" data-cover="logo">
     <div class="centerline" id="endNameLine"><span id="endName" data-safe="text">FitForMe</span></div>
     <div class="centerline" id="endTagLine"><span id="endTag" data-safe="text">Outfits from clothes you own</span></div>
-    <div class="centerline" id="endStoreLine"><span id="endStore" data-safe="text">Free on the App Store</span></div>
-    <div class="centerline" id="endLegalLine"><span id="endLegal" data-safe="text">Apple and App Store are trademarks of Apple Inc.</span></div>
+    <div class="centerline" id="endFreeLine"><span id="endFree" data-safe="text">Free to download</span></div>
+    <div class="centerline" id="endLegalLine"><span id="endLegal" data-safe="text">Apple, the Apple logo, and App Store are trademarks of Apple Inc.,<br>registered in the U.S. and other countries.</span></div>
     <div class="cut" id="endTee" data-src="../../FitMe/DemoData/Images/demo-t05.png"></div>
     <div class="cut" id="endJeans" data-src="../../FitMe/DemoData/Images/demo-b02.png"></div>
     <div class="cut" id="endJacket" data-src="../../FitMe/DemoData/Images/demo-o01.png"></div>
     <div class="cut" id="endSneakers" data-src="../../FitMe/DemoData/Images/demo-s01.png"></div>
   </div>
 
+  <!-- Apple's "Download on the App Store" badge, as downloaded from Apple. Outside the scene so it can sit
+       above the grain; data-scene ties it to the end card for the check. -->
+  <img id="badge" src="assets/badge/download-on-the-app-store.svg" alt="Download on the App Store"
+       data-safe="image" data-cover="badge" data-clear data-scene="s4">
   <div id="wipeShadow"></div>
   <canvas id="grain" width="1080" height="1920"></canvas>
 </div>
@@ -414,6 +424,10 @@ const SCROLL_POSES = [0, 0.2, 0.52, 0.84, 1];
 const SCROLL_ARRIVE = SCROLL_START + 2 * (SCROLL_POSES.length - 1);   // 270
 
 const LOGO_IMPACT = 345;   // on the beat, once the wipe into the end card has cleared
+// Apple's badge: 119.66 x 40 in its own units, shown 96 px high, centred. Apple asks for clear space of a
+// quarter of its height on every side, here 24 px.
+const BADGE = { h: 96, w: 96 * 119.66407 / 40, top: 1000, at: 366 };
+BADGE.left = 540 - BADGE.w / 2;
 
 let ready = false;
 
@@ -439,11 +453,13 @@ function setup() {
   print.style.width = PRINT.w + 'px';
   print.style.height = PRINT.h + 'px';
 
-  // End card geometry. About 300x100 px is left free under the store line (y 1000-1100) for Apple's badge.
+  // End card geometry, top to bottom: logo, name, tagline, "Free to download", the badge (y 1000-1096, its
+  // clear space 976-1120), the trademark line.
   byId('endNameLine').style.top = '632px';
   byId('endTagLine').style.top = '818px';
-  byId('endStoreLine').style.top = '936px';
-  byId('endLegalLine').style.top = '1192px';
+  byId('endFreeLine').style.top = '914px';
+  byId('endLegalLine').style.top = '1164px';
+  Object.assign(byId('badge').style, { left: BADGE.left + 'px', top: BADGE.top + 'px', width: BADGE.w + 'px', height: BADGE.h + 'px' });
 }
 
 // ---- Wipes: each cut brings the next paper across on a slight diagonal, in three poses ----
@@ -491,6 +507,9 @@ function renderFrame(frame, variant, prevScene, prevFrame) {
     shadow.style.display = 'none';
   }
   renderScene(scene, f, variant);
+  // The badge lives outside the scenes, so it is switched here: on the end card from its frame, and it is
+  // never part of a wipe (it arrives 36 frames after the end card's wipe has finished).
+  show(byId('badge'), scene === 4 && f >= BADGE.at);
 }
 
 function renderScene(scene, f, variant) {
@@ -632,8 +651,8 @@ function renderEnd(f) {
   }
   wordsIn(byId('endNameLine'), f, 352);
   wordsIn(byId('endTagLine'), f, 359);
-  wordsIn(byId('endStoreLine'), f, 366);
-  wordsIn(byId('endLegalLine'), f, 366);
+  wordsIn(byId('endFreeLine'), f, BADGE.at);
+  wordsIn(byId('endLegalLine'), f, BADGE.at);
   for (const id of Object.keys(END_PIECES)) slapCut(byId(id), END_PIECES[id], slapAt(f, END_PIECES[id].impact));
 }
 
@@ -669,7 +688,11 @@ function shownPoint(el) {
   }
   return true;
 }
-function sceneId(el) { const s = el.closest('.scene'); return s ? s.id : ''; }
+function sceneId(el) {
+  if (el.dataset.scene) return byId(el.dataset.scene).style.display === 'none' ? '' : el.dataset.scene;
+  const s = el.closest('.scene');
+  return s ? s.id : '';
+}
 function overlap(a, b, tol) {
   const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left);
   const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
@@ -700,6 +723,21 @@ function safeProblems() {
     for (const c of covers) {
       if (c.scene === texts[i].scene && overlap(texts[i].r, c.r, tol)) {
         out.push(`"${texts[i].name}" is covered by picture "${c.name}"`);
+      }
+    }
+  }
+  // Apple's clear space: a quarter of the badge's height on every side, free of every other word and picture.
+  for (const el of document.querySelectorAll('[data-clear]')) {
+    if (!isShown(el)) continue;
+    const b = el.getBoundingClientRect(), m = b.height / 4;
+    const zone = { left: b.left - m, top: b.top - m, right: b.right + m, bottom: b.bottom + m };
+    const scene = sceneId(el);
+    const others = [...items.filter(i => i.kind !== 'point'), ...covers].filter(o => o.scene === scene && o.name !== el.id);
+    const named = new Set();
+    for (const o of others) {
+      if (!named.has(o.name) && overlap(o.r, zone, tol)) {
+        named.add(o.name);
+        out.push(`"${o.name}" is inside the clear space of "${el.id}"`);
       }
     }
   }
