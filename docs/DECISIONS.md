@@ -5,6 +5,22 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-12: App Attest signs one request at a time, and a key is replaced only on strong evidence
+
+- **Context:** rows of a batch failed with "Apple couldn't verify this iPhone" (`DCError` 0 and 3) while their
+  neighbours went through. Up to six signatures overlapped, no `DCError` was retried, and a key Apple no longer
+  has (after a reinstall) failed forever. Overlap is the likely cause, not a proven one: Apple says assertions
+  are local and not rate limited.
+- **Decision:** `ProxyAccess` asks for one assertion at a time and retries codes 0, 3 and 4 twice. It replaces
+  the stored key only after three `invalidKey` in a row for that key with no successful signature in between,
+  and at most once per app launch. Every failure is logged with its call, code and try.
+- **Why:** serializing and retrying are cheap and cure the passing case whatever its cause. Replacing a key is
+  not cheap: the proxy counts by key, so a new key is a new device (a fresh monthly allowance, a held studio
+  photo left with the old key). One `invalidKey` among working signatures must never do that.
+- **Consequences:** a signature can take up to 1.6 s longer before a row shows an error. A phone whose new key
+  is also refused shows code 3 until the app is relaunched. If replacements happen in real use, the proxy needs
+  a way to move a phone's record to its new key.
+
 ### 2026-12-11: The ad says what the app is on its first frame
 
 - **Context:** the first cut opened on a finished outfit and "You already own this outfit." (Codex's advice on

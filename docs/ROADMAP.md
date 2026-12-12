@@ -291,10 +291,15 @@ From his own first run of the App Store app.
 - [x] 1.0.2 cut (tagged 2026-12-10, after Nadav tried β build 183: "It worked", "release")
 - [x] 1.0.2 approved and uploaded (Release build 185, 2026-12-10)
 - [x] 1.0.2 submitted for review (Nadav, 2026-12-10)
-- [ ] 1.0.2 through App Review and live
+- [x] 1.0.2 through App Review and live (the store showed 1.0.2, released 2026-12-11)
+- [x] "Apple couldn't verify this iPhone" in a batch: one signature at a time, retries, a lost key replaced
+      (2026-12-12; on `main` and in β)
+- [ ] Confirm that fix on an iPhone (a batch of eight or more photos), then 1.0.3 if Nadav asks
 - [x] An Instagram ad: planned with Codex and a first cut built in `marketing/ad/` (2026-12-10)
-- [ ] The ad, before it runs: Nadav's view of the first cut, the music, Apple's badge artwork, 1440x2560, a look
-      on an iPhone in Reels and Stories; then a women's version and the travel ad
+- [x] The ad: the story rewritten after Nadav's view, the sound's ending fixed, Apple's badge on the end card
+      (2026-12-12)
+- [ ] The ad, before it runs: the music, 1440x2560, a look on an iPhone in Reels and Stories; then a women's
+      version and the travel ad
 
 ## Phase 7: FitMe Social (planned 2026-12-03, on hold)
 

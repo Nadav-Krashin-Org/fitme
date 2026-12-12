@@ -5,6 +5,11 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **Fewer "Apple couldn't verify this iPhone" rows when you add many photos at once.** FitMe now asks Apple to
+  confirm one request at a time and quietly tries again when that fails, before showing anything.
+- **After deleting and reinstalling FitMe, AI features work again by themselves.** A reinstalled copy could fail
+  every request with "Apple couldn't verify this iPhone (code 3)".
+
 ## [1.0.2] - 2026-12-10
 
 - **A studio photo isn't lost when you leave FitMe, and isn't counted twice.** One being made keeps going for a

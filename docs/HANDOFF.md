@@ -8,8 +8,8 @@ _Last updated: 2026-12-12._
 ## Start here (2026-12-12)
 
 A new session should read this section, then the two after it (who does what, and Codex), then only the dated
-sections it needs. Sections further down are history, newest near the bottom; where they disagree with this one,
-this one is right.
+sections it needs (find them by heading). Everything further down is history, and the "Next steps" list at the
+very end is old; where they disagree with this section, this section is right.
 
 ### What is live
 
@@ -29,15 +29,17 @@ this one is right.
 
 ### In progress when this was written
 
-- **Signing requests with App Attest fails on some rows of a batch.** See "Apple couldn't verify this iPhone
-  (2026-12-12)" at the bottom of this file for what was found, what was changed and what is not verified.
-- **The Instagram ad** is built and waits for Nadav's choices. See "The Instagram ad" near the bottom, and
+- **"Apple couldn't verify this iPhone" on some rows of a batch: a fix is on `main` and in FitMe β, not in the
+  App Store, and not confirmed on a phone.** See the section "Apple couldn't verify this iPhone (2026-12-12)"
+  for what was found, what changed, how to check it on an iPhone, and what is not verified.
+- **The Instagram ad** is built and waits for Nadav's choices. See the section "The Instagram ad", and
   [AD_PLAN.md](AD_PLAN.md).
 
 ### Open, in the order I would take them
 
-1. Confirm the App Attest fix on a real iPhone (it cannot be tried in the Simulator), then decide with Nadav
-   whether it goes out as 1.0.3. Only cut a release when he asks.
+1. Confirm the App Attest fix on a real iPhone (it cannot be tried in the Simulator): Nadav adds a batch of
+   eight or more photos on FitMe β and says whether any row shows "Apple couldn't verify this iPhone". Then decide
+   with him whether it goes out as 1.0.3. Only cut a release when he asks.
 2. The ad, before it runs: his pick of music (Meta's Sound Collection, or keep the beat made in code), a render
    at 1440x2560, a look on an iPhone inside Reels and Stories, then budget and countries. Later: a women's version
    and the travel ad.
@@ -2486,6 +2488,71 @@ Design and reasons: the top entry of [DECISIONS.md](DECISIONS.md).
   failed job on the tag was re-run. The tag itself (`ec0b6da`) still has the old wrapping: if its re-run lands on a
   new runner again, re-run it once more or release 1.0.2 from `main`. Never move the tag.
 - SwiftFormat here is now 0.64.8 (`brew upgrade swiftformat`).
+
+## Apple couldn't verify this iPhone (2026-12-12)
+
+- **Reported:** Nadav sent a screenshot of the add-clothes inbox during a batch: two rows said "Apple couldn't
+  verify this iPhone just now (code 0). Try again in a minute." and "(code 3)", six rows around them were ready,
+  one was still processing. His words: "This keep happening". Retry on a failed row works; nothing is lost.
+- **What the message is.** Every request to the proxy is signed on the phone by Apple's App Attest service
+  (`DCAppAttestService.generateAssertion`), which proves a genuine copy of the app sent it. The number is Apple's
+  `DCError` code: 0 is `unknownSystemFailure`, 3 is `invalidKey`, 4 is `serverUnavailable`. The text comes from
+  `CaptureModel` (`case let error as DCError`); it is unchanged.
+- **What the code did.** `ProxyAccess.headers(for:)` (`FitMe/Services/Claude/ClaudeAccess.swift`) is an actor
+  method that suspends while Apple signs, so signatures overlapped: a batch tags three photos and draws three
+  studio photos at once, up to six. A `DCError` was thrown straight to the row; `SignedRequest` retries only the
+  proxy's refusals (409 `assertion_replayed`, 401 `attestation_failed`). And a key Apple no longer has (the
+  Keychain outlives deleting the app; the App Attest key does not) failed with code 3 on every request, forever.
+- **The cause is not proven.** Codex, on the plan, pointed to an Apple engineer's statement that assertions are
+  made on the device and are not rate limited. Overlap is the likeliest explanation of two bad rows among six good
+  ones, not an established one. That is why every failure is now logged (below).
+- **What changed, all inside `ProxyAccess`:**
+  - **One signature at a time.** A first-come line owned by the actor (`isSigning`, `line`). A cancelled request
+    leaves the line at once.
+  - **A failure that can pass is tried again:** codes 0, 4 and 3, twice more with the same key, after 0.4 s and
+    1.2 s (`retryWaits`). The wait is spent out of the line, so other requests sign meanwhile. Anything else is
+    thrown at once.
+  - **A key is replaced only on strong evidence:** three `invalidKey` in a row for the same key, no signature
+    made with that key in between, and the key still the stored one. Then the stored key is deleted and a new one
+    registered. **Once per app launch** (`hasReplacedKey`): if the new key is lost too, requests throw code 3.
+  - **Why so strict:** the proxy keys a phone's record by its key. A new key is a new device there: a fresh
+    monthly allowance, a new "first seen" day in the totals, and a studio photo held for the old key is not found
+    (an attempt resumed under the new key can draw once more).
+  - **Other requests follow a changed key** instead of failing, at most three times each (`keyChangesFollowed`);
+    past that the request throws Apple's last failure, or code 0 if Apple never failed (a made-up code so the row
+    offers Retry; the log line "key kept changing; giving up" tells it apart).
+  - **Registration:** the shared registration stores the key before any waiting request sees it. `attestKey` is
+    retried twice on `serverUnavailable` with the same key and challenge, as Apple advises.
+  - **Logs** (`Logger.claude`, public, no key material): every failed `generateKey`, `attestKey` and
+    `generateAssertion` with its code and try number; each retry; a key replaced; a request that gave up.
+- **Not changed:** the Simulator's install-ID path, `forgetDevice`, `SignedRequest`'s 409/401 handling, the
+  proxy, every user-facing word, and the three-at-a-time limits in `CaptureModel` and `StudioPhotoMaker`.
+- **How it was made:** I traced the code and wrote the brief; Codex critiqued the plan (the cause is unproven,
+  what a new key costs on the proxy, how to queue without holding the line); the builder wrote it tests first.
+  Then both reviews. Mine found that replacement was limited per request, not per phone (a batch could have
+  registered a device per photo). Codex's found a request that threw code 3 when the key had been forgotten while
+  Apple answered, an unbounded loop following changed keys, a cancelled request that could still replace the key,
+  and three tests that could pass for the wrong reason or hang. All fixed by the same builder.
+- **Tests:** `FitMeTests/AppAttestRetryTests.swift` (17 tests) with fakes in `FitMeTests/AppAttestFakes.swift`
+  (a fake Apple service whose calls a test can script, lose keys for, and hold open). The six older tests in
+  `ProxyAccessTests.swift` are untouched and pass.
+- **Checked here:** `make lint test` (407 engine tests, 269 proxy tests, the app suite) and `make verify-release`
+  pass on my own run after the last change.
+- **Not verified:**
+  - **Nothing here has run against Apple's real service.** The Simulator has no App Attest. Whether one at a
+    time plus retries cures what Nadav saw needs an iPhone.
+  - Two tests detect "this request has reached signing" by counting Keychain reads, so they are tied to where
+    `ProxyAccess` reads the key.
+  - What the row shows if the Keychain itself fails while a key is stored or replaced (a `KeychainError`).
+- **How to check on an iPhone:** install the β build from this push, add eight or more photos in one go, and
+  watch for red rows. To see the cause if one appears: connect the phone to the Mac, open Console, pick the
+  phone, and filter for "App Attest"; each failure names the call, Apple's code and the try.
+- **Left alone on purpose:**
+  - A phone with no stored key during an outage: each waiting request tries one registration and fails, as it
+    did before.
+  - The proxy cannot move a phone's record to a new key. If replacements turn out to happen in real use, that
+    is the piece to build.
+- **Release:** nothing is cut. It reaches the App Store only in a 1.0.3, when Nadav asks.
 
 ## Next steps, in order
 

@@ -53,33 +53,6 @@ actor ScriptedTransport: HTTPTransport {
     }
 }
 
-/// App Attest without a Secure Enclave: keys are numbered, and every hash it's asked to sign is recorded.
-actor FakeAppAttest: AppAttesting {
-    nonisolated let isSupported: Bool
-    private var keys = 0
-    private(set) var attestedHashes: [Data] = []
-    private(set) var assertedHashes: [Data] = []
-
-    init(isSupported: Bool = true) {
-        self.isSupported = isSupported
-    }
-
-    func generateKey() async throws -> String {
-        keys += 1
-        return "key-\(keys)"
-    }
-
-    func attestKey(_: String, clientDataHash: Data) async throws -> Data {
-        attestedHashes.append(clientDataHash)
-        return Data("attestation".utf8)
-    }
-
-    func generateAssertion(_: String, clientDataHash: Data) async throws -> Data {
-        assertedHashes.append(clientDataHash)
-        return Data("assertion".utf8)
-    }
-}
-
 /// A Messages API success response whose text block is `text`, preceded by an (empty) thinking block.
 func messagesResponse(text: String, stopReason: String = "end_turn") -> String {
     let escaped = String(data: try! JSONEncoder().encode(text), encoding: .utf8)!

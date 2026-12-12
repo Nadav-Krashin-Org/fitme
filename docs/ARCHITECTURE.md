@@ -258,7 +258,8 @@ DraftReviewView ─► FindOnlineView (brand, item, style number, notes, or a pa
 - **App:** `ClaudeAccessKind.choose` picks the route at launch from `FITME_PROXY_URL` (project.yml → Info.plist
   `FitMeProxyURL`): the proxy when set; otherwise the user's own key in Debug/Staging, and "unavailable" in Release.
   Features name themselves (`x-fitme-feature`: tag, stylist, bag). A 401 `attestation_failed` forgets the key and
-  re-attests once.
+  re-attests once. `ProxyAccess` asks App Attest for one assertion at a time, retries Apple's passing failures
+  (`DCError` 0, 3, 4) twice, and replaces a key Apple no longer has once per launch (see DECISIONS, 2026-12-12).
 - **Worker** (`server/claude-proxy/src`): `handler.ts` routes; `validate.ts` lets through only the request shapes the
   app sends; `attest.ts` verifies attestations (chain to Apple's root, nonce, key ID, App ID, counter 0,
   environment) and assertions (signature over the body, App ID, rising counter); `device.ts` and `ledger.ts` count
