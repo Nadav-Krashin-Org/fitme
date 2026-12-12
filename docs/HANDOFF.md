@@ -3,7 +3,83 @@
 **Read this first.** It's the single source of truth for "where are we and what's next". Whoever ends a work
 session (person or agent) updates it before the final commit.
 
-_Last updated: 2026-12-10._
+_Last updated: 2026-12-12._
+
+## Start here (2026-12-12)
+
+A new session should read this section, then the two after it (who does what, and Codex), then only the dated
+sections it needs. Sections further down are history, newest near the bottom; where they disagree with this one,
+this one is right.
+
+### What is live
+
+- **FitForMe 1.0.2 is in the App Store** (https://apps.apple.com/app/id6831442093). The store's lookup showed
+  1.0.2, released 2026-12-11, when checked on 2026-12-12. Nadav submitted it on 2026-12-10; nobody recorded
+  Apple's approval, the store did. Tag `v1.0.2` is `bd0602a`. Not checked since it went live: that the brown
+  jacket on the phone that had the wrong color now lists as brown.
+- **FitMe β** (the Staging build) goes to TestFlight on every push to `main` that touches the app. Pushes that
+  only touch `docs/**`, `.md` files, `site/**` or `marketing/**` start no run.
+- **The proxy** (`server/claude-proxy`, a Cloudflare Worker) is deployed by hand, never by CI:
+  `npm run deploy:staging` or `npm run deploy:production` from that folder. Staging:
+  https://fitme-claude-proxy-staging.krashin23.workers.dev. Production:
+  https://fitme-claude-proxy.krashin23.workers.dev, version `b67a8fbe` (the 24-hour hold for studio photos that
+  did not reach the phone, the totals, tagging at 500 a month). `make usage ENV=staging|production` prints totals.
+- **`main` is green as of run 186** (`aad9c80`); everything pushed since then was notes or the ad, which start no
+  run.
+
+### In progress when this was written
+
+- **Signing requests with App Attest fails on some rows of a batch.** See "Apple couldn't verify this iPhone
+  (2026-12-12)" at the bottom of this file for what was found, what was changed and what is not verified.
+- **The Instagram ad** is built and waits for Nadav's choices. See "The Instagram ad" near the bottom, and
+  [AD_PLAN.md](AD_PLAN.md).
+
+### Open, in the order I would take them
+
+1. Confirm the App Attest fix on a real iPhone (it cannot be tried in the Simulator), then decide with Nadav
+   whether it goes out as 1.0.3. Only cut a release when he asks.
+2. The ad, before it runs: his pick of music (Meta's Sound Collection, or keep the beat made in code), a render
+   at 1440x2560, a look on an iPhone inside Reels and Stories, then budget and countries. Later: a women's version
+   and the travel ad.
+3. Boot the Simulator in its own CI step before the app tests (`xcrun simctl bootstatus <name> -b`): about 8 of
+   the 21 to 25 minutes are a silent wait that ends in a 120-second device timeout. Noted, not tried.
+4. Colors for worn pieces that have no studio photo, and shoes photographed from above.
+5. `make usage ENV=production` once phones have used the AI for a while.
+6. Small things: `StudioAttemptTests` line 229 uses `#require` where `#expect` would do; a stray
+   `FitMe 2.xcodeproj` in the folder (untracked; ask before deleting); the EU trader status in App Store Connect
+   is Nadav's to fill in.
+
+### What Nadav has asked of a session (beyond CLAUDE.md)
+
+- **He follows from his phone.** A closing message must stand alone, in plain words, and end with any question
+  and its choices. Ask one thing at a time, with an example.
+- **Secrets are his.** Never read, enter or repeat an API key, a `.p8`, or wrangler's stored login. If one is
+  pasted into the chat, do not use it.
+- **A production proxy deploy needs his yes each time.** Staging the session deploys itself.
+- **Money and downloads need his yes:** image-generation credits, and any file fetched from the internet (for
+  the ad he allowed three npm packages and Apple's badge, nothing else).
+- **App Store Connect and GitHub approvals are his:** the listing, App Privacy answers, submitting, approving the
+  production deploy.
+- **In-app consent is his to give.** In the Simulator's test app he allowed AI tagging and studio photos. He did
+  not allow the stylist chat: do not switch it on there without asking.
+- **Testers' photos and recordings never enter the repo** (it is public). They live in a session's scratchpad and
+  are described in notes without saying whose they are.
+- **Never loosen production's device check** to make a test pass.
+
+### Things that cost time, so the next session does not pay again
+
+- **The Mac must be awake with its lid open** for builds, tests and the ad's render. Lid closed on battery, it
+  wakes for 45 seconds at a time: tests crawl and Chrome's screenshots time out. `pmset -g log | tail` shows it.
+- **Simulator:** the session was granted the iPhone 18 Pro Max only (`make test` uses it). The iPhone 18 Pro
+  holds some of Nadav's own photos: do not use it.
+- **Screenshot mode (`-FitMeScreenshots`) replaces the default store with the demo closet.** Back the
+  Simulator's store up first and put it back after.
+- **GitHub's `xcode-27` Macs drop jobs** ("not acquired by Runner", a 45-minute timeout, "test runner hung").
+  `gh run rerun <id> --failed` has worked every time; no test was at fault.
+- **Codex in its read-only sandbox cannot launch Chrome** or the Simulator: it reviews code, the session runs
+  things.
+- **A shell's working folder drifts** after `cd` into a subfolder; start commands with an absolute `cd`.
+- **CI's SwiftFormat (0.64.7) rejects an `if` with its body on the same line.**
 
 ## The session plans and reviews; Opus writes the code
 
@@ -90,8 +166,8 @@ A review:
 - **CI/CD:**
   - `.github/workflows/pipeline.yml` covers lint, engine tests, app tests, the Release guard, and deploy (staging on
     `main`, production on `v*` tags with approval).
-  - Every push to `main` uploads a Staging build to TestFlight. The production path (tag → approval → upload) has
-    not run yet.
+  - Every push to `main` that touches the app uploads a Staging build to TestFlight. The production path (tag →
+    approval → upload) has run for 1.0, 1.0.1 and 1.0.2.
 - **Docs:**
   - [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md): the rules for all code.
   - [RELEASE_PROCESS.md](RELEASE_PROCESS.md): branching, environments, the pipeline, one-time setup.
