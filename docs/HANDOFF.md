@@ -17,8 +17,10 @@ very end is old; where they disagree with this section, this section is right.
   1.0.2, released 2026-12-11, when checked on 2026-12-12. Nadav submitted it on 2026-12-10; nobody recorded
   Apple's approval, the store did. Tag `v1.0.2` is `bd0602a`. Not checked since it went live: that the brown
   jacket on the phone that had the wrong color now lists as brown.
-- **FitMe β** (the Staging build) goes to TestFlight on every push to `main` that touches the app. Pushes that
-  only touch `docs/**`, `.md` files, `site/**` or `marketing/**` start no run.
+- **FitMe β** (the Staging build) goes to TestFlight on every push to `main` that starts a run, **once the checks
+  and the proxy's tests pass** on it (since 2026-12-14; see the section "β waits for the checks (2026-12-14)").
+  Pushes that only touch `docs/**`, `.md` files, `site/**` or `marketing/**` start no run, and a newer push cancels
+  an older run before it uploads.
 - **The proxy** (`server/claude-proxy`, a Cloudflare Worker) is deployed by hand, never by CI:
   `npm run deploy:staging` or `npm run deploy:production` from that folder. Staging:
   https://fitme-claude-proxy-staging.krashin23.workers.dev. Production:
@@ -175,8 +177,8 @@ codex review -c model='"gpt-6.2-sol"' "Review the changes in \`git diff <base>..
 - **CI/CD:**
   - `.github/workflows/pipeline.yml` covers lint, engine tests, app tests, the Release guard, and deploy (staging on
     `main`, production on `v*` tags with approval).
-  - Every push to `main` that touches the app uploads a Staging build to TestFlight. The production path (tag →
-    approval → upload) has run for 1.0, 1.0.1 and 1.0.2.
+  - Every push to `main` that starts a run uploads a Staging build once the checks and proxy tests pass. The
+    production path (tag → approval → upload) has run for 1.0, 1.0.1 and 1.0.2.
 - **Docs:**
   - [ENGINEERING_STANDARDS.md](ENGINEERING_STANDARDS.md): the rules for all code.
   - [RELEASE_PROCESS.md](RELEASE_PROCESS.md): branching, environments, the pipeline, one-time setup.
@@ -2308,6 +2310,8 @@ Design and reasons: the top entry of [DECISIONS.md](DECISIONS.md).
   it as brown after updating.
 
 ## The pipeline: β uploads alongside the checks (2026-12-10)
+
+_Superseded on 2026-12-14: β now waits for the checks (see "β waits for the checks")._
 
 - **Why:** Nadav: "Is there a way to make the deployment process any faster? I feel like it takes a lot of time",
   then "Yes make it more efficient". A push took about 40 minutes to reach TestFlight (21 to 25 of them the app's

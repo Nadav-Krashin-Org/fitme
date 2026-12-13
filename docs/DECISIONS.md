@@ -5,6 +5,19 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-14: Staging uploads to TestFlight only after the checks pass
+
+- **Context:** on 2026-12-12 run 49014265844's β job uploaded to TestFlight while its checks failed (two App Attest
+  tests, flaky on GitHub's Mac). Nadav agreed to a task whose goal was "a build whose tests fail must never reach
+  TestFlight".
+- **Decision:** the `beta` job `needs: [checks, proxy]`, as Production's `deploy` does. Everything else from
+  2026-12-10 stays: no run for docs-only pushes, a newer push cancels the older run, the same deploy steps.
+- **Cost:** a β build reaches TestFlight about 20 to 25 minutes later than before (the app tests' time on GitHub's
+  Mac), and the upload waits for a second Mac to pick it up. Booting the simulator in its own step (on the
+  roadmap) is the next way to win some of it back.
+- **Supersedes:** "2026-12-10: Staging uploads to TestFlight without waiting for the checks". The other two
+  changes from that day stay.
+
 ### 2026-12-12: App Attest signs one request at a time, and a key is replaced only on strong evidence
 
 - **Context:** rows of a batch failed with "Apple couldn't verify this iPhone" (`DCError` 0 and 3) while their

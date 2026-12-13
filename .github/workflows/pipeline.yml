@@ -1,6 +1,6 @@
 # One pipeline for everything (see docs/RELEASE_PROCESS.md):
 #   pull request  → checks
-#   push to main  → checks, and alongside them deploy Staging to TestFlight
+#   push to main  → checks → deploy Staging to TestFlight
 #   tag vX.Y.Z    → checks → (manual approval) → deploy Production to TestFlight
 name: Pipeline
 
@@ -80,11 +80,13 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
-  # Staging goes to TestFlight alongside the checks, not after them: the β build is on the phone about half an hour
-  # sooner. A commit whose checks then fail has its β build out all the same; the next push replaces it. The checks
-  # are run on the Mac before every commit. Its steps are the same as `deploy`'s below: change both together.
+  # Staging goes to TestFlight only after the checks and the proxy's tests pass on the same commit: a build whose
+  # tests fail never reaches the phone (on 2026-12-12 one did, when this job ran alongside the checks). If either
+  # fails, this job is skipped, and re-running the failed job runs this one after it. A run cancelled by a newer push
+  # uploads nothing; the newer push's run does. Its steps are the same as `deploy`'s below: change both together.
   beta:
     name: Deploy Staging
+    needs: [checks, proxy]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: xcode-27
     timeout-minutes: 45

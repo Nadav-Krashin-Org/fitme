@@ -3,9 +3,11 @@
 ## In one picture
 
 ```
- work ──► commit on main ──► push ──┬► CI: format · lint · engine tests · app tests   (about 35 minutes)
-                                    └► Deploy STAGING ──► TestFlight: "FitMe β"        (about 7 minutes,
-                                          │                (demo closet available)      alongside the checks)
+ work ──► commit on main ──► push ──► CI: format · lint · engine tests · app tests   (about 35 minutes)
+                                       │    and the proxy's tests, only if all pass
+                                       ▼
+                                    Deploy STAGING ──► TestFlight: "FitMe β"           (about 7 minutes more)
+                                          │                (demo closet available)
                                           │ happy with it on your phone?
                                           ▼
                make release VERSION=1.2.0  (tags v1.2.0 on main, pushes the tag)
@@ -18,7 +20,7 @@
 ## Git strategy: trunk-based, one branch
 
 - **`main` is the only long-lived branch.** It must always build and pass tests, and every push to it that changes more than
-  notes ships to Staging.
+  notes ships to Staging once its checks pass.
 - **Small changes** are committed straight to `main` after `make test` passes locally.
 - **Bigger or risky changes** use a short-lived branch (`feat/<topic>`, `fix/<topic>`) and a pull request:
   - CI runs on the PR.
@@ -67,7 +69,8 @@ How it's wired:
 | Job | Runs on | What it does |
 |---|---|---|
 | `checks` | every PR, every push to `main`, every tag | On tags, checks the tag matches `MARKETING_VERSION`. Then runs `make lint`, `make test-engine`, `make test-app` (iOS Simulator) and `make verify-release` (a Release build must contain no demo data). |
-| `beta` | pushes to `main`, alongside `checks` | Uploads the Staging build to TestFlight (`staging` environment) without waiting for the checks, so a β build is out in about 7 minutes. A commit whose checks then fail has its β build out all the same; the checks are run on the Mac before every commit, and the next push replaces the build. |
+| `proxy` | every PR, every push to `main`, every tag | Typechecks and tests the Claude proxy (`server/claude-proxy`). It doesn't deploy it: that is done by hand. |
+| `beta` | pushes to `main`, after `checks` and `proxy` | Uploads the Staging build to TestFlight (`staging` environment), only once both jobs have passed on the same commit (since 2026-12-14; before that it ran alongside them, and on 2026-12-12 a build whose tests failed reached TestFlight). If either fails, `beta` is skipped, and re-running the failed job with `gh run rerun <id> --failed` runs `beta` after it. A run cancelled by a newer push uploads nothing; the newer push's run does. A β build is out about 7 minutes after the checks end. |
 | `deploy` | `v*` tags, after `checks` and `proxy` | Uses the `production` environment, which waits for **manual approval**. Runs `scripts/deploy.sh`, which archives, re-checks Release for demo data, and uploads to TestFlight. |
 
 What starts a run, and what stops one (2026-12-10):
