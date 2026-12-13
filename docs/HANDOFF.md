@@ -70,6 +70,12 @@ very end is old; where they disagree with this section, this section is right.
 
 ### Things that cost time, so the next session does not pay again
 
+- **Two Macs (from 2026-12-13).** A Mac mini is now the always-on machine for FitMe work; the laptop is the other.
+  The Mac mini runs macOS 27.2.1 and never sleeps. It has Xcode 27.2 (27B52) at `/Applications/Xcode-27.2.0.app`,
+  installed with `xcodes`, plus the iOS 27.2 runtime, team `4ARX779852` in Xcode's accounts, the Brewfile tools,
+  and Codex from npm, signed in. On 2026-12-13 it passed `make lint test` and `make verify-release` on `9b87270`.
+  Its iPhone 18 Pro and Pro Max simulators are fresh, with none of Nadav's photos; the note below about the
+  iPhone 18 Pro is about the laptop.
 - **The Mac must be awake with its lid open** for builds, tests and the ad's render. Lid closed on battery, it
   wakes for 45 seconds at a time: tests crawl and Chrome's screenshots time out. `pmset -g log | tail` shows it.
 - **Simulator:** the session was granted the iPhone 18 Pro Max only (`make test` uses it). The iPhone 18 Pro
@@ -105,19 +111,20 @@ learns something that would have saved the builder a mistake, add it there.
 Nadav's rules: **every code review involves Codex** (2026-12-03), alongside whatever else reviews the change, and
 **so does every plan** (2026-12-04): the planner puts its plan to Codex before the brief goes to the builder. Codex
 is the second reviewer, not the only one: the planner reads every line of the builder's diff itself first (see
-"Who does what" in [CLAUDE.md](../CLAUDE.md)). The Codex CLI is bundled with the ChatGPT app and is already signed
-in.
+"Who does what" in [CLAUDE.md](../CLAUDE.md)). The commands below call `codex`, signed in with ChatGPT. On the Mac
+mini it is the npm install (`/opt/homebrew/bin/codex`); on the laptop it is bundled with the ChatGPT app, at
+`/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex` (use that path there if `codex` isn't found).
 
 A plan, read-only, with the answer in a file (add `-i <image>` for a screenshot or a recording's frames):
 
 ```bash
-/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex exec -m gpt-6.2-sol -s read-only -C "$PWD" -o /tmp/codex-plan.txt "Here is a plan for <task> in this repo: <goal, design, cases, tests>. Read the code it touches. What does it miss or get wrong? Give file:line and the case." < /dev/null
+codex exec -m gpt-6.2-sol -s read-only -C "$PWD" -o /tmp/codex-plan.txt "Here is a plan for <task> in this repo: <goal, design, cases, tests>. Read the code it touches. What does it miss or get wrong? Give file:line and the case." < /dev/null
 ```
 
 A review:
 
 ```bash
-/Applications/ChatGPT.app/Contents/Resources/codex-cli/bin/codex review -c model='"gpt-6.2-sol"' "Review the changes in \`git diff <base>..HEAD\` for correctness bugs and violations of CLAUDE.md and docs/ENGINEERING_STANDARDS.md. Give file:line, the failing scenario, and severity."
+codex review -c model='"gpt-6.2-sol"' "Review the changes in \`git diff <base>..HEAD\` for correctness bugs and violations of CLAUDE.md and docs/ENGINEERING_STANDARDS.md. Give file:line, the failing scenario, and severity."
 ```
 
 - Use the **sol** model (`gpt-6.2-sol`, or the newest `*-sol` in Codex's model list).
