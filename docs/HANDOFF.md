@@ -3,7 +3,7 @@
 **Read this first.** It's the single source of truth for "where are we and what's next". Whoever ends a work
 session (person or agent) updates it before the final commit.
 
-_Last updated: 2026-12-12._
+_Last updated: 2026-12-14._
 
 ## Start here (2026-12-12)
 
@@ -2570,6 +2570,29 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
   - The proxy cannot move a phone's record to a new key. If replacements turn out to happen in real use, that
     is the piece to build.
 - **Release:** nothing is cut. It reaches the App Store only in a 1.0.3, when Nadav asks.
+
+## β waits for the checks (2026-12-14)
+
+- **Asked:** on 2026-12-12 run 49014265844 uploaded a β build to TestFlight while its checks failed, because the
+  `beta` job ran alongside them (the 2026-12-10 speed-up). The goal Nadav agreed to: "a build whose tests fail must
+  never reach TestFlight". He approved it through the coding-factory dispatcher session, which sent it here.
+- **What changed:** `beta` in `.github/workflows/pipeline.yml` now `needs: [checks, proxy]`, like Production's
+  `deploy`. Nothing else in the workflow changed (triggers, path filters, cancellation, env, signing, steps).
+  RELEASE_PROCESS (picture and job table), DECISIONS and ROADMAP say the same. Written by the session (config, as
+  on 2026-12-10); Codex reviewed the plan and the change. Five of its six findings were wording in the docs and are
+  fixed.
+- **Proved on run 189** (`b700acf`, attempt 1, the push of this change): Claude proxy passed at 22:02:41 UTC, Lint
+  & test passed at 22:26:01, and Deploy Staging started at 22:26:37, after both. Its "Archive and upload to
+  TestFlight" step succeeded. In the old setup `beta` started with the checks.
+- **Cost:** push to TestFlight took about 31 minutes on run 189 (22:02 to 22:33), against about 7 before. Booting
+  the simulator in its own step (open item 3) is the next way to win some of it back.
+- **Not verified:**
+  - A run whose checks fail, with `beta` skipped: not seen live. It follows from GitHub's `needs` (a job whose
+    needs fail is skipped), which Codex also confirmed against GitHub's documentation.
+  - `gh run rerun <id> --failed` running `beta` after a re-run check passes: from GitHub's documentation, not seen.
+- **Left out on purpose:** Codex asked for an automated test that `beta` keeps its `needs`. The repo has no tests
+  of its workflow files, and one would only restate one line of config; the comment above `beta` says why the
+  line is there. Nadav can ask for one.
 
 ## Next steps, in order
 
