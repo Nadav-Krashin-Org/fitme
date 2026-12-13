@@ -2544,6 +2544,12 @@ Design and reasons: the top entry of [DECISIONS.md](DECISIONS.md).
   - Two tests detect "this request has reached signing" by counting Keychain reads, so they are tied to where
     `ProxyAccess` reads the key.
   - What the row shows if the Keychain itself fails while a key is stored or replaced (a `KeychainError`).
+  - **The first push failed on GitHub (run 49014265844):** two tests waited for a count of `Task.yield()` calls,
+    which ran out in a third of a second on GitHub's slow Mac. `settle` now waits by time (up to 10 s). No bug in
+    the app code. Codex noted two tests that could still pass for the wrong reason under unlucky scheduling
+    (`signsOneRequestAtATime` counts key reads, and a request can read twice; `aRequestCancelledInLineLeavesIt`
+    may cancel before the request joins the line). Left as they are: they fail in the common case if the line
+    breaks.
 - **How to check on an iPhone:** install the β build from this push, add eight or more photos in one go, and
   watch for red rows. To see the cause if one appears: connect the phone to the Mac, open Console, pick the
   phone, and filter for "App Attest"; each failure names the call, Apple's code and the try.

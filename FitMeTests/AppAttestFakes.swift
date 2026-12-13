@@ -181,14 +181,20 @@ final class WatchedSecretStore: SecretStore {
     }
 }
 
-/// Lets other tasks run until `condition` holds or `tries` run out; returns whether it held. For waits whose end
-/// isn't guaranteed, unlike `waitUntil`.
-func settle(tries: Int = 1000, until condition: () async -> Bool) async -> Bool {
-    for _ in 0 ..< tries {
+/// How long a test waits for another task to reach a point it's sure to reach. Generous: GitHub's Mac runs tests in
+/// parallel on a few cores, and a count of yields ran out there in a third of a second.
+let settleLimit: Duration = .seconds(10)
+
+/// Checks `condition` every millisecond until it holds or `limit` has passed; returns whether it held.
+func settle(within limit: Duration = settleLimit, until condition: () async -> Bool) async -> Bool {
+    let clock = ContinuousClock()
+    let deadline = clock.now.advanced(by: limit)
+    while clock.now < deadline {
         if await condition() {
             return true
         }
-        await Task.yield()
+        // Absent is the meaning: a cancelled test checks once more below and stops.
+        try? await Task.sleep(for: .milliseconds(1))
     }
     return await condition()
 }

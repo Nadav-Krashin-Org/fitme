@@ -42,10 +42,12 @@ struct AppAttestRetryTests {
             Task { try await access.headers(for: Data("body \(index)".utf8)) }
         }
         // Every request has read its key and gone on to sign. Give them all the chance to reach Apple together.
-        try #require(await settle(tries: 100_000) { secrets.appAttestKeyReads >= 6 })
-        _ = await settle { await attest.heldCalls(.generateAssertion) > 1 }
+        try #require(await settle { secrets.appAttestKeyReads >= 6 })
+        // A short bound on purpose: with the fix they never overlap, so this always waits it out; without it they
+        // overlap within it.
+        _ = await settle(within: .milliseconds(50)) { await attest.heldCalls(.generateAssertion) > 1 }
         for _ in requests {
-            try #require(await settle(tries: 100_000) { await attest.heldCalls(.generateAssertion) > 0 })
+            try #require(await settle { await attest.heldCalls(.generateAssertion) > 0 })
             await attest.release(.generateAssertion)
         }
         for request in requests {
@@ -158,10 +160,10 @@ struct AppAttestRetryTests {
 
         let request = Task { try await access.headers(for: Data()) }
         for _ in 1 ..< 3 {
-            try #require(await settle(tries: 100_000) { await attest.heldCalls(.generateAssertion) == 1 })
+            try #require(await settle { await attest.heldCalls(.generateAssertion) == 1 })
             await attest.release(.generateAssertion)
         }
-        try #require(await settle(tries: 100_000) { await attest.heldCalls(.generateAssertion) == 1 })
+        try #require(await settle { await attest.heldCalls(.generateAssertion) == 1 })
         #expect(await access.forgetDevice(rejected: ["x-fitme-key-id": "key-0"]))
         await attest.stopHolding(.generateAssertion)
 
@@ -187,10 +189,10 @@ struct AppAttestRetryTests {
 
         let request = Task { try await access.headers(for: Data()) }
         for _ in 1 ..< 3 {
-            try #require(await settle(tries: 100_000) { await attest.heldCalls(.generateAssertion) == 1 })
+            try #require(await settle { await attest.heldCalls(.generateAssertion) == 1 })
             await attest.release(.generateAssertion)
         }
-        try #require(await settle(tries: 100_000) { await attest.heldCalls(.generateAssertion) == 1 })
+        try #require(await settle { await attest.heldCalls(.generateAssertion) == 1 })
         request.cancel()
         await attest.stopHolding(.generateAssertion)
 
@@ -209,10 +211,10 @@ struct AppAttestRetryTests {
         let access = access(attest, secrets: secrets, transport: transport, wait: wait)
 
         let first = Task { try await access.headers(for: Data("first".utf8)) }
-        try #require(await settle(tries: 100_000) { wait.waiting == 1 })
+        try #require(await settle { wait.waiting == 1 })
         #expect(try await keyID(access.headers(for: Data("second".utf8))) == "key-0")
         wait.release()
-        try #require(await settle(tries: 100_000) { wait.waiting == 1 })
+        try #require(await settle { wait.waiting == 1 })
         wait.release()
 
         await #expect(throws: DCError(.invalidKey)) { try await first.value }
@@ -243,7 +245,7 @@ struct AppAttestRetryTests {
         let access = access(attest, wait: wait)
 
         let request = Task { try await access.headers(for: Data()) }
-        try #require(await settle(tries: 100_000) { wait.waiting == 1 })
+        try #require(await settle { wait.waiting == 1 })
         request.cancel()
         wait.release()
 
@@ -258,7 +260,7 @@ struct AppAttestRetryTests {
         let access = access(attest, wait: wait)
 
         let first = Task { try await access.headers(for: Data("first".utf8)) }
-        try #require(await settle(tries: 100_000) { wait.waiting == 1 })
+        try #require(await settle { wait.waiting == 1 })
         #expect(try await keyID(access.headers(for: Data("second".utf8))) == "key-0")
         wait.release()
 
@@ -274,11 +276,11 @@ struct AppAttestRetryTests {
         let access = access(attest, secrets: secrets)
 
         let first = Task { try await access.headers(for: Data("first".utf8)) }
-        try #require(await settle(tries: 100_000) { await attest.heldCalls(.generateAssertion) == 1 })
+        try #require(await settle { await attest.heldCalls(.generateAssertion) == 1 })
         let readsBefore = secrets.appAttestKeyReads
         let second = Task { try await access.headers(for: Data("second".utf8)) }
         // It has read the key and joined the line behind the first.
-        try #require(await settle(tries: 100_000) { secrets.appAttestKeyReads > readsBefore })
+        try #require(await settle { secrets.appAttestKeyReads > readsBefore })
         second.cancel()
 
         // It leaves the line while the first still holds the turn: no handoff is needed to end it.
@@ -293,7 +295,7 @@ struct AppAttestRetryTests {
                 ended.set("failed")
             }
         }
-        try #require(await settle(tries: 100_000) { ended.value != nil })
+        try #require(await settle { ended.value != nil })
         #expect(ended.value == "cancelled")
         #expect(await attest.heldCalls(.generateAssertion) == 1)
         await attest.stopHolding(.generateAssertion)
@@ -311,9 +313,9 @@ struct AppAttestRetryTests {
         let access = access(attest, secrets: secrets, transport: registration())
 
         let first = Task { try await access.headers(for: Data("first".utf8)) }
-        try #require(await settle(tries: 100_000) { await attest.heldCalls(.attestKey) == 1 })
+        try #require(await settle { await attest.heldCalls(.attestKey) == 1 })
         let second = Task { try await access.headers(for: Data("second".utf8)) }
-        try #require(await settle(tries: 100_000) { secrets.appAttestKeyReads == 2 })
+        try #require(await settle { secrets.appAttestKeyReads == 2 })
         await attest.stopHolding(.attestKey)
 
         await #expect(throws: KeychainError.self) { try await first.value }
