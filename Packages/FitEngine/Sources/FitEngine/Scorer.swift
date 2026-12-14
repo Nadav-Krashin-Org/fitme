@@ -55,7 +55,7 @@ public struct OutfitScorer: Sendable {
             weather: partial ? Self.partialWeatherFit(outfit, weather: context.dressingWeather)
                 : Self.weatherFit(outfit, context: context),
             shoes: Self.shoePairing(outfit, occasion: context.occasion, wardrobe: context.wardrobe),
-            style: Self.style(outfit, context: context),
+            style: Self.styleCoherence(core),
             kit: Rules.kitFit(outfit, occasion: context.occasion),
             layerFit: Self.layerFit(outfit),
             fit: Self.fitBalance(outfit),

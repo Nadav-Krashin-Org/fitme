@@ -219,13 +219,9 @@ public enum Rules {
     static func hasUnneededLayer(_ outfit: Outfit, weather: Weather) -> Bool {
         let warmth = upperWarmth(of: outfit)
         return [outfit.midLayer, outfit.outerwear].compactMap(\.self).contains { layer in
-            !isRainCover(layer, weather: weather) && warmth - layer.warmth >= Weather.warmthTarget(at: weather.coolestC).lowerBound
+            let isRainCover = weather.isRainy && layer.category == .outerwear && layer.waterResistant
+            return !isRainCover && warmth - layer.warmth >= Weather.warmthTarget(at: weather.coolestC).lowerBound
         }
-    }
-
-    /// A water-resistant jacket on a wet day: there to keep the rain off, whatever else it does.
-    static func isRainCover(_ layer: Item, weather: Weather) -> Bool {
-        weather.isRainy && layer.category == .outerwear && layer.waterResistant
     }
 
     /// Layering as people wear it: a thin top (tee, shirt, long sleeve) under a hoodie, fleece or jacket, so only one
