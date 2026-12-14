@@ -126,8 +126,11 @@ Goal: at least 70% of top-5 suggestions rated "I'd wear that" over two weeks.
   - [ ] C, the rest: the two color misses (brown wool shirt jacket as Black, lime Hokas as Beige), after his photos.
   - Batch 2 (Nadav, 2026-12-14: tags and labels):
     - [x] Set an item's colors by hand on its screen (dress code and style were already editable there).
-    - [ ] A style filter in the Closet, beside color, dress code and brand.
-    - [ ] Show the style "sporty" as "Workout" (Nadav: "Workout is good") and explain dress code vs style in the guide.
+    - [x] A style filter in the Closet, beside color, dress code and brand.
+    - [x] Show the style "sporty" as "Workout" (Nadav: "Workout is good") and explain dress code vs style in the guide.
+    - [ ] The demo closet tags the grey hoodie, green fleece and navy rain shell as Workout; by the guide they aren't.
+      Changing them moves them out of Sport and Hike days: needs its own check.
+    - [ ] The Style ⓘ opens the guide at its top, not at Styles.
   - [ ] Today can flash "Nothing in your closet suits…" just after launch, before its suggestions.
   - [x] D. "Lounge" as "Gym & lounge", and a guide to dress codes, occasions and styles (ⓘ on Today and the filter).
   - [x] E. A short "why this outfit" line on the outfit screen.

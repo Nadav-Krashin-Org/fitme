@@ -31,8 +31,8 @@ struct DressCodeGuideTests {
     @Test func lookAlikeOccasionsSayWhatSetsThemApart() {
         #expect(DressCodeGuide.asksFor(.work).contains("Business casual"))
         #expect(DressCodeGuide.asksFor(.date).contains("a little dressier"))
-        #expect(DressCodeGuide.asksFor(.sport).contains("sporty pieces only"))
-        #expect(DressCodeGuide.asksFor(.hike).contains("outdoor or sporty pieces"))
+        #expect(DressCodeGuide.asksFor(.sport).contains("workout pieces only"))
+        #expect(DressCodeGuide.asksFor(.hike).contains("outdoor or workout pieces"))
         // What the lines promise, as the engine has it.
         #expect(Occasion.date.targetFormality > Occasion.smartCasual.targetFormality)
         #expect(Occasion.sport.requiredStyles == [.sporty])
@@ -51,5 +51,15 @@ struct DressCodeGuideTests {
         let meanings = StyleTag.allCases.map(\.meaning)
         #expect(meanings.allSatisfy { !$0.isEmpty })
         #expect(Set(meanings).count == StyleTag.allCases.count)
+    }
+
+    /// The Styles part opens by saying how a style differs from a dress code, and no occasion still says sporty.
+    @Test func theGuideSaysHowAStyleDiffersFromADressCode() {
+        #expect(DressCodeGuide.stylesIntro == "A dress code says how dressed-up a piece is; a style says what kind "
+            + "of piece it is. Workout pieces are usually Gym & lounge, but a hoodie or sweats can be Gym & lounge "
+            + "without being made for a workout.")
+        #expect(DressCodeGuide.stylesIntro.contains(ScaleLabels.formality(1)))
+        #expect(DressCodeGuide.stylesIntro.contains(StyleTag.sporty.title))
+        #expect(Occasion.allCases.map(DressCodeGuide.asksFor).allSatisfy { !$0.lowercased().contains("sporty") })
     }
 }

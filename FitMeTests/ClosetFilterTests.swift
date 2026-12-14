@@ -72,4 +72,82 @@ struct ClosetFilterTests {
         #expect(options.brands == ["J.Crew", "Uniqlo"])
         #expect(ClosetFilter(colors: [.navy], brands: ["Uniqlo"]).refinementCount == 2)
     }
+
+    // MARK: - Styles
+
+    private var runningTop: Item {
+        Item(
+            id: "r", name: "Running top", category: .top, colors: [ItemColor(hex: "#9A9A9A")], formality: 1,
+            warmth: 1, styleTags: [.sporty]
+        )
+    }
+
+    private var classicChinos: Item {
+        var item = navyChinos
+        item.styleTags = [.classic, .preppy]
+        return item
+    }
+
+    /// Nadav asked for a style filter beside color, dress code and brand: any picked style matches, and it narrows
+    /// together with the others.
+    @Test func picksOfStylesWidenAndNarrowWithTheOtherKinds() {
+        var filter = ClosetFilter(styles: [.sporty, .classic])
+        #expect(filter.matches(runningTop, brand: nil))
+        #expect(filter.matches(classicChinos, brand: nil))
+        #expect(!filter.matches(whiteTee, brand: nil), "no style tagged")
+
+        filter.colors = [.navy]
+        #expect(filter.matches(classicChinos, brand: nil))
+        #expect(!filter.matches(runningTop, brand: nil), "workout, but not navy")
+
+        filter = ClosetFilter(formality: [1], styles: [.classic])
+        #expect(!filter.matches(classicChinos, brand: nil), "classic, but not gym & lounge")
+
+        filter = ClosetFilter(brands: ["J.Crew"], styles: [.classic])
+        #expect(filter.matches(classicChinos, brand: "J.Crew"))
+        #expect(!filter.matches(classicChinos, brand: "Uniqlo"))
+    }
+
+    @Test func styleOptionsListOnlyTheClosetsStylesInTheirOrder() {
+        let options = ClosetFilter.Options([(runningTop, nil), (classicChinos, nil), (whiteTee, nil)])
+        #expect(options.styles == [.classic, .sporty, .preppy])
+        #expect(ClosetFilter.Options([(whiteTee, nil)]).styles.isEmpty)
+    }
+
+    @Test func stylesCountAndClearWithTheOtherRefinements() {
+        var filter = ClosetFilter(category: .top, search: "tee", colors: [.navy], styles: [.sporty, .minimal])
+        #expect(filter.refinementCount == 3)
+
+        filter.clearRefinements()
+        #expect(filter.styles.isEmpty)
+        #expect(filter.refinementCount == 0)
+        #expect(filter.category == .top, "the category shows for itself and stays")
+        #expect(filter.search == "tee")
+    }
+
+    /// Codex review: a pick whose last piece went (deleted, re-tagged, or its color changed) stayed on and counted,
+    /// but its chip was no longer offered, so only Clear, which drops every other pick too, could undo it.
+    @Test func aPickTheClosetNoLongerHasIsStillOfferedSoItCanBeTurnedOff() {
+        let closet: [(item: Item, brand: String?)] = [(whiteTee, "Uniqlo"), (greyBlazer, nil), (runningTop, nil)]
+        let picks = ClosetFilter(
+            colors: [.navy, .white], formality: [5, 1], brands: ["J.Crew", "Uniqlo"], styles: [.sporty, .classic]
+        )
+
+        let options = ClosetFilter.Options(closet, keeping: picks)
+
+        #expect(options.colors == [.grey, .white, .navy])
+        #expect(options.formality == [1, 4, 5])
+        #expect(options.brands == ["J.Crew", "Uniqlo"])
+        #expect(options.styles == [.classic, .sporty])
+    }
+
+    @Test func nothingIsOfferedBeyondTheClosetWhenNothingIsPicked() {
+        let closet: [(item: Item, brand: String?)] = [(whiteTee, "Uniqlo"), (greyBlazer, nil), (runningTop, nil)]
+        #expect(ClosetFilter.Options(closet, keeping: ClosetFilter()) == ClosetFilter.Options(closet))
+        let options = ClosetFilter.Options(closet)
+        #expect(options.colors == [.grey, .white])
+        #expect(options.formality == [1, 4])
+        #expect(options.brands == ["Uniqlo"])
+        #expect(options.styles == [.sporty])
+    }
 }

@@ -88,7 +88,7 @@ struct ClosetView: View {
             .sheet(isPresented: $isShowingFilters) {
                 ClosetFilterSheet(
                     filter: $filter,
-                    options: ClosetFilter.Options(records.map { ($0.item, $0.brand) }),
+                    options: ClosetFilter.Options(records.map { ($0.item, $0.brand) }, keeping: filter),
                     matchingCount: visibleRecords.count
                 )
                 .presentationDetents([.medium, .large])

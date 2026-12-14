@@ -240,8 +240,18 @@ extension Fabric {
 }
 
 extension StyleTag {
+    /// "Sporty" read like the dress code Gym & lounge; the tag is given only to pieces made for exercise, so it's
+    /// shown as Workout. The stored value stays "sporty", so no piece's tags change.
     var title: String {
-        rawValue.capitalized
+        switch self {
+        case .sporty: "Workout"
+        default: rawValue.capitalized
+        }
+    }
+
+    /// The name in text the stylist reads, so it uses the word the person sees.
+    var stylistName: String {
+        title.lowercased()
     }
 
     /// What the style looks like, in a few plain words, for someone choosing the ones they lean to.
@@ -250,7 +260,7 @@ extension StyleTag {
         case .minimal: "Simple pieces and few colors"
         case .classic: "Timeless cuts and familiar shapes"
         case .street: "Loose layers, sneakers and graphics"
-        case .sporty: "Athletic pieces and easy layers"
+        case .sporty: "Made for running, the gym or training"
         case .preppy: "Collars, chinos and neat knits"
         case .boho: "Loose shapes and earthy prints"
         case .edgy: "Sharp shapes and bold details"

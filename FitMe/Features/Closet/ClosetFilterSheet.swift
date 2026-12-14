@@ -1,7 +1,7 @@
 import FitEngine
 import SwiftUI
 
-/// Narrows the closet by color, dress code and brand. Only choices the closet actually has are offered.
+/// Narrows the closet by color, dress code, style and brand. Only choices the closet actually has are offered.
 struct ClosetFilterSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Binding var filter: ClosetFilter
@@ -20,12 +20,7 @@ struct ClosetFilterSheet: View {
                         }
                     }
                     VStack(alignment: .leading, spacing: 10) {
-                        HStack {
-                            SectionTitle(text: "Dress code")
-                            CircleIconButton(symbol: "info.circle", label: "About dress codes and occasions") {
-                                isShowingGuide = true
-                            }
-                        }
+                        titleWithGuide("Dress code", label: "About dress codes and occasions")
                         FlowLayout {
                             ForEach(options.formality, id: \.self) { level in
                                 ChipButton(
@@ -33,6 +28,19 @@ struct ClosetFilterSheet: View {
                                     isOn: filter.formality.contains(level)
                                 ) {
                                     filter.formality.formSymmetricDifference([level])
+                                }
+                            }
+                        }
+                    }
+                    // A closet with nothing tagged has no styles to offer, and an empty section would only puzzle.
+                    if !options.styles.isEmpty {
+                        VStack(alignment: .leading, spacing: 10) {
+                            titleWithGuide("Style", label: "About styles and dress codes")
+                            FlowLayout {
+                                ForEach(options.styles, id: \.self) { style in
+                                    ChipButton(title: style.title, isOn: filter.styles.contains(style)) {
+                                        filter.styles.formSymmetricDifference([style])
+                                    }
                                 }
                             }
                         }
@@ -71,6 +79,16 @@ struct ClosetFilterSheet: View {
             // The picks live in the closet's filter, not here, so they're kept while the guide is open.
             .sheet(isPresented: $isShowingGuide) {
                 DressCodeGuideView()
+            }
+        }
+    }
+
+    /// The guide covers the dress codes and the styles both, so either section opens it.
+    private func titleWithGuide(_ title: String, label: String) -> some View {
+        HStack {
+            SectionTitle(text: title)
+            CircleIconButton(symbol: "info.circle", label: label) {
+                isShowingGuide = true
             }
         }
     }

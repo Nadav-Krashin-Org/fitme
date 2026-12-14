@@ -9,6 +9,11 @@ enum DressCodeGuide {
     static let intro = "A piece's dress code says how dressed-up it is. The occasion you pick on Today says what the "
         + "day is. They aren't the same list."
 
+    /// Above the styles: Nadav read the style Workout (once "Sporty") and the dress code Gym & lounge as one thing.
+    static let stylesIntro = "A dress code says how dressed-up a piece is; a style says what kind of piece it is. "
+        + "Workout pieces are usually Gym & lounge, but a hoodie or sweats can be Gym & lounge without being made "
+        + "for a workout."
+
     /// What a day of this occasion asks for. Written by hand, not worked out from `Occasion.formalityRange`: that
     /// range is the outfit's average, and the dress-code rules decide more. Each line names the rule it reflects.
     static func asksFor(_ occasion: Occasion) -> String {
@@ -37,11 +42,11 @@ enum DressCodeGuide {
         // `requiredStyles` [.sporty], an outdoor jacket allowed over it (`Rules.isEligible`), and dressed about 6°
         // warmer (`OutfitContext.dressingWeather`).
         case .sport:
-            "A run or the gym: sporty pieces only, with an outdoor jacket on top if it's needed. Dressed a little "
+            "A run or the gym: workout pieces only, with an outdoor jacket on top if it's needed. Dressed a little "
                 + "lighter, since you'll warm up."
         // `requiredStyles` [.outdoor, .sporty], and outdoor shoes preferred (`Rules.kitFit`).
         case .hike:
-            "Outdoors on foot: outdoor or sporty pieces only, and hiking shoes when you have them."
+            "Outdoors on foot: outdoor or workout pieces only, and hiking shoes when you have them."
         // `suitsDressCode`: no outdoor top, bottoms or shoes, and on a warm day no heavy bottoms or boots;
         // sandals preferred (`Rules.kitFit`).
         case .beach:

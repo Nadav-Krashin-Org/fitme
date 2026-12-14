@@ -130,7 +130,7 @@ struct ClaudeStylist: OutfitStylist {
         details.append("\(ScaleLabels.formality(item.formality).lowercased()) dress code")
         details.append("\(ScaleLabels.warmth(item.warmth).lowercased()) warmth")
         if !item.styleTags.isEmpty {
-            details.append(item.styleTags.map(\.rawValue).sorted().joined(separator: ", ") + " style")
+            details.append(item.styleTags.map(\.stylistName).sorted().joined(separator: ", ") + " style")
         }
         if item.isStatement {
             details.append("statement piece")

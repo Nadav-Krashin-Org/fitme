@@ -5,6 +5,8 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **Filter the closet by style,** next to color, dress code and brand.
+- **"Sporty" is now called "Workout",** and the dress code guide explains how a style differs from a dress code. Your pieces' tags are unchanged.
 - **Fix a piece's colors by hand.** On an item's screen, tap Colors to pick its main color and a second one. FitMe keeps your choice over what the photo measured, and "Use the photo's colors" goes back.
 - **A puffer or heavy wool coat is no longer suggested over a tee on a mild day.** It's kept for cooler days, or a rainy one.
 - **Insights suggests a white tee as Casual,** not as gym wear.

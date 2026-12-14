@@ -17,7 +17,11 @@ struct DressCodeGuideView: View {
                     section("Dress codes", rows: DressCodeGuide.dressCodes.map {
                         (ScaleLabels.formality($0), DressCodeGuide.examples(ofDressCode: $0))
                     })
-                    section("Styles", rows: StyleTag.allCases.map { ($0.title, $0.meaning) })
+                    section(
+                        "Styles",
+                        note: DressCodeGuide.stylesIntro,
+                        rows: StyleTag.allCases.map { ($0.title, $0.meaning) }
+                    )
                 }
                 .padding(Theme.gutter)
             }
@@ -32,10 +36,21 @@ struct DressCodeGuideView: View {
         }
     }
 
-    private func section(_ title: String, rows: [(name: String, detail: String)]) -> some View {
+    private func section(
+        _ title: String,
+        note: String? = nil,
+        rows: [(name: String, detail: String)]
+    ) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle(text: title)
                 .padding(.bottom, 4)
+            if let note {
+                Text(note)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.inkMuted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 4)
+            }
             ForEach(rows, id: \.name) { row in
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.name)

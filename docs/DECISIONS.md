@@ -5,6 +5,12 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-14: The style "sporty" is shown as "Workout"; the stored tag stays
+
+Nadav read the style Sporty and the dress code Gym & lounge as one thing, and chose "Workout" for the style. Only
+the name he sees and the word the stylist is told change; the stored "sporty", the engine and the tagging prompt keep
+it, so no piece is re-tagged and older closet files still load.
+
 ### 2026-12-14: The owner's colors are kept apart from the measured ones
 
 His pick is stored beside the measurement (`ownerColors`), not over it, so "Use the photo's colors" always has the

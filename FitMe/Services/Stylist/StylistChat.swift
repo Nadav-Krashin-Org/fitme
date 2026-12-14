@@ -286,7 +286,7 @@ struct ClaudeStylistChat: StylistChat {
             parts.append("avoids \(names(preferences.avoidedColors))")
         }
         if !preferences.styles.isEmpty {
-            parts.append("leans \(preferences.styles.map(\.rawValue).sorted().joined(separator: ", ")) in style")
+            parts.append("leans \(preferences.styles.map(\.stylistName).sorted().joined(separator: ", ")) in style")
         }
         switch preferences.fit {
         case .fitted: parts.append("prefers a fitted cut")

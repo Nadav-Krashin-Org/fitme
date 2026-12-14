@@ -2670,6 +2670,12 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
     green).
   - **Seen, not fixed:** just after launch Today can flash "Nothing in your closet suits this occasion and weather
     yet" before its suggestions appear (seen twice in the Simulator; existed before this batch).
+- **Batch 2, parts 2 and 3: a style filter, and "sporty" shown as "Workout"** (Nadav: "Workout is good"). Filters in
+  the Closet gain a Style section after Dress code, offering only the styles the closet has. The style is shown and
+  told to the stylist as Workout ("Made for running, the gym or training"); the stored tag, the engine and the tagging
+  prompt still say "sporty", so no piece's tags changed. The guide's Styles part opens with how a style differs from
+  a dress code. Checked in the Simulator (filter, guide, item editor, larger text); not looked at: Your style's list
+  and a stylist reply (covered by tests).
 - **CI and the Mac mini's formatter:** the runner's swiftformat is newer than the Mac mini's 0.64.8 and flagged
   one-line if bodies that passed here (fixed in 21160ab). Updating the Mac mini's copy is a download: asked Nadav.
   The next run's "Lint & test" was cancelled after 15 minutes without starting (no logs); rerun.
