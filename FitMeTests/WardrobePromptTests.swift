@@ -148,9 +148,12 @@ struct WardrobePromptTests {
         let rubric = ClaudeTaggingService.systemPrompt
         let start = try #require(rubric.range(of: "- formality: "))
         let scale = rubric[start.lowerBound...].prefix { $0 != "\n" }
+        // The scale has been one line for every closet since 0.9.5; the trainer examples (2026-12-14) apply to all.
         #expect(
-            scale == "- formality: 1 gym or lounge, 2 casual, 3 smart casual, 4 dressy or business, 5 black tie.",
-            "the scale is the same for every closet, as in 0.9.5"
+            scale == "- formality: 1 gym or lounge (running tops, joggers, hoodies and sweats, and shoes designed for "
+                + "running or gym training), 2 casual (retro or lifestyle trainers worn as everyday shoes: Onitsuka "
+                + "Tiger Mexico 66, Adidas Samba), 3 smart casual, 4 dressy or business, 5 black tie.",
+            "the scale is the same for every closet"
         )
         let womens = "For a dress, a blouse or women's shoes: formality is 2 for a sundress, 3 for a day dress or "
             + "ballet flats, 4 for a cocktail dress, a silk blouse or heeled pumps, 5 for an evening gown."

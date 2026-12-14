@@ -5,6 +5,9 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **New pieces are tagged sporty only when they're made for exercise.** Retro trainers worn every day, like
+  Onitsuka Tiger Mexico 66 or Adidas Samba, count as casual, and running tops, joggers and hoodies as Gym & lounge.
+  Pieces already in your closet keep their tags.
 - **The outfit screen says why an outfit works,** in a sentence or two: its colors, whether it's warm or light
   enough and what comes off later, the dress code, shoes that go with the trousers, and what you chose in Your
   style. Each part shows only when the outfit's scoring backs it up.

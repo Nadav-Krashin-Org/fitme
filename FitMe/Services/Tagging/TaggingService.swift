@@ -207,7 +207,9 @@ struct ClaudeTaggingService: TaggingService {
     - subcategory: one or two lowercase words ("t-shirt", "chinos", "loafers", "midi skirt").
     - pattern: solid, textured (visible knit or weave, single color), stripe, check, floral, graphic (print, \
     logo, artwork), print (other repeating print), or other.
-    - formality: 1 gym or lounge, 2 casual, 3 smart casual, 4 dressy or business, 5 black tie.
+    - formality: 1 gym or lounge (running tops, joggers, hoodies and sweats, and shoes designed for running or gym \
+    training), 2 casual (retro or lifestyle trainers worn as everyday shoes: Onitsuka Tiger Mexico 66, Adidas \
+    Samba), 3 smart casual, 4 dressy or business, 5 black tie.
     - warmth: 1 very light (t-shirt, polo, tank, linen or short-sleeve shirt, shorts, a mini or light summer \
     skirt, sundress, sandals, strappy heels), 2 light (oxford or other long-sleeve shirt, blouse, \
     chinos, light trousers, a midi or longer skirt, most dresses, sneakers, loafers, flats, pumps, closed heels, \
@@ -236,9 +238,13 @@ struct ClaudeTaggingService: TaggingService {
     - styleTags: zero to three that clearly apply: minimal (plain, clean lines, no logos or prints, mostly \
     neutral), classic (timeless staples: oxford shirts, chinos, blazers, loafers, cable knits, crewneck sweaters), \
     street (streetwear: graphic or logo tees, hoodies, cargo pants, chunky sneakers, oversized or washed pieces), \
-    sporty (made for exercise: gym shorts, track pants, running shoes, technical or performance fabrics; not everyday \
-    sweatshirts or hoodies, whatever the brand), preppy (polos, rugby shirts, argyle, boat shoes, pastels and \
-    stripes), boho (flowing, earthy, fringe, embroidery), edgy (leather, studs, distressed, mostly black), \
+    sporty (made for exercise, by what the piece is designed for, not its looks or brand: gym shorts, track pants, \
+    a running half-zip, shoes designed for running or gym training, which are sporty and formality 1 even when worn \
+    casually; not everyday sweatshirts or hoodies, whatever the brand; not retro or lifestyle trainers worn as \
+    everyday shoes, such as Onitsuka Tiger Mexico 66, Adidas Samba or Gazelle, Nike Cortez or canvas sneakers, \
+    which are formality 2; performance fabric, a sports brand or a zip alone don't make a piece sporty: a knit \
+    quarter-zip isn't), preppy (polos, rugby shirts, argyle, boat shoes, pastels and stripes), boho (flowing, \
+    earthy, fringe, embroidery), edgy (leather, studs, distressed, mostly black), \
     romantic (soft, lace, ruffles, delicate florals), outdoor (made for trails and weather: fleeces, shells, hiking \
     boots, rugged workwear), swim (swimwear and beach cover-ups). A gym bag or running cap is sporty; a hiking \
     rucksack or bucket hat for the trail is outdoor. A fitness tracker or rubber sports watch is sporty; a field \

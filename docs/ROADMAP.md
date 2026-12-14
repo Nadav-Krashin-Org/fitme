@@ -121,7 +121,9 @@ Goal: at least 70% of top-5 suggestions rated "I'd wear that" over two weeks.
         tag counts, and a clash keeps an outfit below great.
   - [x] B. Warmth: "nothing warm enough" for the olive half-zip at feels +8° when he runs warm; long trousers
         "Great" at 31°.
-  - [ ] C. Tagging: retro trainers aren't sporty, running gear isn't lounge, two color misses.
+  - [x] C. Tagging: retro trainers aren't sporty, running gear is formality 1 ("Gym & lounge"). New pieces only;
+        existing tags wait for Nadav's yes.
+  - [ ] C, the rest: the two color misses (brown wool shirt jacket as Black, lime Hokas as Beige), after his photos.
   - [x] D. "Lounge" as "Gym & lounge", and a guide to dress codes, occasions and styles (ⓘ on Today and the filter).
   - [x] E. A short "why this outfit" line on the outfit screen.
   - [ ] Extras mix by every tag too (they still use the best pair).

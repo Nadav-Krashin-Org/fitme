@@ -2597,7 +2597,7 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
     is the piece to build.
 - **Release:** nothing is cut. It reaches the App Store only in a 1.0.3, when Nadav asks.
 
-## Nadav's outfit batch of 2026-12-14: parts A and B
+## Nadav's outfit batch of 2026-12-14: parts A to E
 
 - **A, style clashes** (`0ff0308`) and **B, warmth** (the commit after it): see DECISIONS.md for both. Built by
   Opus (A) and Fable (B), reviewed by the session, Codex (sol) and Fable; `make lint test` and `make verify-release`
@@ -2623,7 +2623,21 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
   midpoint (trips now say nothing about weather), taste credited on cold fallbacks, "dressed right" for an outfit
   the dress-code rules reject. Today keeps the context each suggestion, pick and swap was scored with. Held for the
   Simulator check: the line under the title, wrapping at large text, a swap, a trip outfit after editing a piece.
-- **Left:** C (tagging prompt); the roadmap lists it with the leftovers.
+- **C, tagging** (the commit after E): the rule part only, in `ClaudeTaggingService.systemPrompt`. Sporty now goes
+  by what a piece is designed for: running or gym shoes are sporty and formality 1 even worn casually; retro or
+  lifestyle trainers worn every day (Onitsuka Tiger Mexico 66, Adidas Samba) are formality 2 and not sporty; a
+  sports brand, performance fabric or a zip alone doesn't make a piece sporty. Formality 1 names the same pieces as
+  the guide ("running tops, joggers, hoodies and sweats", plus running and gym shoes), and a test keeps the two in
+  step. The prompt lives in the app, so no proxy deploy.
+  - **Existing items keep their tags.** His Mexico 66 stays tagged sporty until he says yes to a re-tag or unticks
+    Sporty in the editor. No engine guard for it (decided: it would hang on a guessed subcategory).
+  - **Not verified yet:** no live tagging run (it costs credits; needs his yes); how the model tags his real
+    trainers and half-zip with the new words.
+  - **Open:** the two color misses (the brown wool shirt jacket read as Black, the lime Hokas as Beige) wait for
+    his photos.
+  - The builder's last test run hung in `xcodebuild` for 75 minutes (the hang above) and it ended its turn waiting
+    on it; the session stopped both and ran the checks itself.
+- **Left:** the leftovers on the roadmap.
 
 ## CI boots the Simulator early (2026-12-14)
 

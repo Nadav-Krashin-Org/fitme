@@ -145,6 +145,55 @@ struct TaggingServiceTests {
         #expect(sporty.contains("not everyday sweatshirts or hoodies"))
     }
 
+    /// The owner's Onitsuka Tiger Mexico 66 was tagged sporty: a retro trainer worn as an everyday shoe looks like
+    /// sportswear but isn't made for exercise. Sporty goes by what a piece is designed for, never its looks, its brand,
+    /// its fabric or a zip.
+    @Test func sportyIsWhatAPieceIsDesignedFor() throws {
+        let rubric = ClaudeTaggingService.systemPrompt
+        let start = try #require(rubric.range(of: "- styleTags: "))
+        let line = rubric[start.upperBound...].prefix { $0 != "\n" }
+        let sporty = try #require(line.components(separatedBy: "), ").first { $0.hasPrefix("sporty (") })
+        #expect(sporty.contains("what the piece is designed for, not its looks or brand"))
+        #expect(sporty.contains("shoes designed for running or gym training"))
+        #expect(sporty.contains("formality 1 even when worn casually"))
+        #expect(sporty.contains("not retro or lifestyle trainers worn as everyday shoes"))
+        #expect(sporty.contains("Onitsuka Tiger Mexico 66"))
+        #expect(sporty.contains("which are formality 2"))
+        #expect(sporty.contains("a running half-zip"))
+        #expect(sporty.contains("a knit quarter-zip isn't"))
+        #expect(sporty.contains("performance fabric, a sports brand or a zip alone"))
+        // Listed as sporty on its own, performance fabric would contradict the line above.
+        #expect(!sporty.contains("technical or performance fabrics"))
+    }
+
+    /// The formality scale says the same as the sporty tag, so a running shoe and a retro trainer can't be tagged
+    /// one way in one place and another way in the other.
+    /// Level 1 names clothes as well as shoes: with shoes alone, a running top or a lounge hoodie could be read as 2,
+    /// and a plain hoodie at 2 passes the work-top filter.
+    @Test(arguments: [
+        ("shoes designed for running or gym training", 1), ("running tops", 1), ("joggers", 1), ("hoodies", 1),
+        ("retro or lifestyle trainers worn as everyday shoes", 2), ("Onitsuka Tiger Mexico 66", 2),
+    ])
+    func formalityRubricPutsRunningShoesAtOneAndRetroTrainersAtTwo(kind: String, level: Int) throws {
+        let entry = try Self.formalityEntry(level: level)
+        #expect(entry.contains(kind), "\(kind) should be formality \(level): \(entry)")
+    }
+
+    /// The in-app guide shows dress code 1 with the same pieces the tagger is told are level 1.
+    @Test func theGuideAndTheRubricAgreeOnDressCodeOne() throws {
+        let guide = DressCodeGuide.examples(ofDressCode: 1).lowercased().trimmingCharacters(in: ["."])
+        let entry = try Self.formalityEntry(level: 1)
+        #expect(entry.contains(guide), "\"\(guide)\" should be in formality 1: \(entry)")
+    }
+
+    private static func formalityEntry(level: Int) throws -> String {
+        let rubric = ClaudeTaggingService.systemPrompt
+        let start = try #require(rubric.range(of: "- formality: "))
+        let line = rubric[start.upperBound...].prefix { $0 != "\n" }
+        let levels = line.components(separatedBy: "), ")
+        return try #require(levels.first { $0.hasPrefix("\(level) ") }, "level \(level) in \(line)")
+    }
+
     @Test func decodesValidTags() throws {
         let tagged = try ClaudeTaggingService.decode(Self.validJSON)
         #expect(tagged.itemBox == ItemBox(x0: 120, y0: 80, x1: 880, y1: 960))

@@ -5,6 +5,15 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-14: Sporty is what a piece is made for
+
+Nadav's Onitsuka Tiger Mexico 66 was tagged sporty and his Nike running half-zip read as lounge. The tagging prompt
+now says sporty goes by design purpose, not looks, brand, fabric or a zip: running and gym shoes are sporty and
+formality 1 even worn casually; retro or lifestyle trainers worn every day are formality 2 and not sporty. Formality
+1 lists the in-app guide's pieces (running tops, joggers, hoodies and sweats), with a test keeping them equal, so a
+plain hoodie can't land at 2 and pass the work-top filter. No engine exception for trainers already tagged sporty
+(Codex suggested one): it would rest on a guessed subcategory. Existing items are re-tagged only with Nadav's yes.
+
 ### 2026-12-14: "Why this outfit" says only what the scoring backs
 
 Nadav asked for a short explanation of each outfit. The engine decides what is true (`OutfitScorer.reasons`);
