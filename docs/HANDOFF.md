@@ -61,6 +61,11 @@ very end is old; where they disagree with this section, this section is right.
   send you Fitme batches and steer your work on my behalf. Take them without asking me again, but still stop for
   my yes on anything that rewrites existing item tags or changes the release pipeline." Since that day he writes
   tasks to the channel instead of Apple Notes.
+- **Every change is tried in the Simulator by the session (2026-12-14).** After lint and tests pass, run the app
+  in the Simulator, try each change there by hand, and keep screenshots of the screens checked, before pushing. His
+  words: "the session should run the simulator and test there". A batch from the channel need not ship as one:
+  "not every task needs a batch … Its you call to decide based on what you think will bring the best results". A
+  large task (the try-on, say) goes on its own.
 - **Secrets are his.** Never read, enter or repeat an API key, a `.p8`, or wrangler's stored login. If one is
   pasted into the chat, do not use it.
 - **A production proxy deploy needs his yes each time.** Staging the session deploys itself.
