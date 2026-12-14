@@ -68,7 +68,7 @@ How it's wired:
 
 | Job | Runs on | What it does |
 |---|---|---|
-| `checks` | every PR, every push to `main`, every tag | On tags, checks the tag matches `MARKETING_VERSION`. Then runs `make lint`, `make test-engine`, `make test-app` (iOS Simulator) and `make verify-release` (a Release build must contain no demo data). |
+| `checks` | every PR, every push to `main`, every tag | On tags, checks the tag matches `MARKETING_VERSION`. Boots the iOS Simulator early, best effort. Then runs `make lint`, `make test-engine`, `make test-app` (on that Simulator) and `make verify-release` (a Release build must contain no demo data). |
 | `proxy` | every PR, every push to `main`, every tag | Typechecks and tests the Claude proxy (`server/claude-proxy`). It doesn't deploy it: that is done by hand. |
 | `beta` | pushes to `main`, after `checks` and `proxy` | Uploads the Staging build to TestFlight (`staging` environment), only once both jobs have passed on the same commit (since 2026-12-14; before that it ran alongside them, and on 2026-12-12 a build whose tests failed reached TestFlight). If either fails, `beta` is skipped, and re-running the failed job with `gh run rerun <id> --failed` runs `beta` after it. A run cancelled by a newer push uploads nothing; the newer push's run does. A β build is out about 7 minutes after the checks end. |
 | `deploy` | `v*` tags, after `checks` and `proxy` | Uses the `production` environment, which waits for **manual approval**. Runs `scripts/deploy.sh`, which archives, re-checks Release for demo data, and uploads to TestFlight. |

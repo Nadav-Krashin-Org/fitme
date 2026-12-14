@@ -45,8 +45,9 @@ very end is old; where they disagree with this section, this section is right.
 2. The ad, before it runs: his pick of music (Meta's Sound Collection, or keep the beat made in code), a render
    at 1440x2560, a look on an iPhone inside Reels and Stories, then budget and countries. Later: a women's version
    and the travel ad.
-3. Boot the Simulator in its own CI step before the app tests (`xcrun simctl bootstatus <name> -b`): about 8 of
-   the 21 to 25 minutes are a silent wait that ends in a 120-second device timeout. Noted, not tried.
+3. CI boots the Simulator early (since 2026-12-14, `eebae5b`); one run so far, inconclusive (section "CI boots the
+   Simulator early" below). Judge it on the next two or three pushes; undoing it changes the release pipeline, so
+   it needs Nadav's yes.
 4. Colors for worn pieces that have no studio photo, and shoes photographed from above.
 5. `make usage ENV=production` once phones have used the AI for a while.
 6. Small things: `StudioAttemptTests` line 229 uses `#require` where `#expect` would do; a stray
@@ -2579,6 +2580,28 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
   - The proxy cannot move a phone's record to a new key. If replacements turn out to happen in real use, that
     is the piece to build.
 - **Release:** nothing is cut. It reaches the App Store only in a 1.0.3, when Nadav asks.
+
+## CI boots the Simulator early (2026-12-14)
+
+- **Asked:** Nadav said "Yes, try it" (through the FitMe channel) to winning back push-to-TestFlight time, which
+  rose to about 31 minutes when β began waiting for the checks.
+- **What changed (`eebae5b`):** `checks` gets "Start the Simulator" right after Xcode is selected (finds the
+  device `make test-app` would pick, `make print-simulator`, by UDID in the newest iOS runtime, and boots it) and
+  "Wait for the Simulator" (`simctl bootstatus -b`) just before the app tests, which then run on that UDID. Both
+  steps are best effort and time-limited (2 and 3 minutes): on any failure the app tests run exactly as before.
+  Nothing about what the tests decide or what the deploy jobs wait for changed. Written by the session; Codex
+  checked the plan and reviewed the change (both its findings, a time limit on the start step and `pipefail` on the
+  device lookup, are in). Tried on this Mac: the start step (cold, already booted, unknown name), the wait, and
+  `make test-app` on the UDID (passed).
+- **Run 190** (49238747833, green, β uploaded): the Simulator booted in 16 s and was ready 12 s into the wait; the
+  app tests took 12.1 min against 15.5 on run 189, with no "unable to connect … lockdown" stall (runs 186 and 189
+  had one). But push to TestFlight took **44.8 min against 31**: steps the change can't touch were about twice as
+  slow (installing tools 6.1 min against 0.8, Release build check 7.5 against 3.1, ingestion runner 2.6 against
+  1.3), on the same runner image, while the β job's own tool install on another Mac was normal (45 s). The likely
+  reading is a slow host, not the change, but one run can't show it: a booted Simulator could also be taking
+  CPU from everything else.
+- **Next:** read the next two or three pushes' step times. If push to TestFlight isn't back near 31 minutes or
+  below, propose undoing it; that's a pipeline change, so it waits for Nadav's yes.
 
 ## β waits for the checks (2026-12-14)
 

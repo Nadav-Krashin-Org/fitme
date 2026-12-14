@@ -5,6 +5,17 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-14: CI boots the Simulator before the app tests need it
+
+- **Context:** with β waiting for the checks, push to TestFlight took about 31 minutes, 15.5 of them the app
+  tests, which on runs 186 and 189 stalled for minutes on the Simulator ("unable to connect … timed out after 120
+  seconds"). Nadav said "Yes, try it".
+- **Decision:** `checks` boots the device `make test-app` picks right after Xcode is selected, waits for it before
+  the app tests, and runs them on its UDID. Both steps are best effort with short time limits, so a failure leaves
+  the app tests as they were. The test gate and β's `needs` are unchanged.
+- **Status:** on trial. Run 190's app tests were 3.4 minutes faster but the whole run was slower, with unrelated
+  steps also twice as slow. Judged on the next pushes; undoing it needs Nadav's yes (a release-pipeline change).
+
 ### 2026-12-14: Staging uploads to TestFlight only after the checks pass
 
 - **Context:** on 2026-12-12 run 49014265844's β job uploaded to TestFlight while its checks failed (two App Attest

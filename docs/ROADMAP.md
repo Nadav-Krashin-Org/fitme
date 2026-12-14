@@ -287,7 +287,8 @@ From his own first run of the App Store app.
 - [x] A faster pipeline: β upload alongside the tests (superseded 2026-12-14: β waits for them), no run for
       docs-only pushes, newer pushes replace older runs
 - [ ] The app's tests on GitHub's Mac: boot the simulator in its own step first (8 of the 21 to 25 minutes are a
-      connection timeout to it, and run 182 died of it); then look at the 10-minute build from nothing
+      connection timeout to it, and run 182 died of it); then look at the 10-minute build from nothing. Booting
+      early is on trial since 2026-12-14 (run 190 inconclusive)
 - [x] β waits for the checks: a build whose tests fail never reaches TestFlight (2026-12-14)
 - [ ] The bug fixes Nadav sends next
 - [x] 1.0.2 cut (tagged 2026-12-10, after Nadav tried β build 183: "It worked", "release")
