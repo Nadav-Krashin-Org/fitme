@@ -119,12 +119,13 @@ Goal: at least 70% of top-5 suggestions rated "I'd wear that" over two weeks.
 - [ ] Outfit quality, Nadav's batch of 2026-12-14:
   - [x] A. Pieces that don't belong together (varsity over linen, running shoes with a wool shirt jacket): every
         tag counts, and a clash keeps an outfit below great.
-  - [ ] B. Warmth: "nothing warm enough" for the olive half-zip at feels +8° when he runs warm; long trousers
+  - [x] B. Warmth: "nothing warm enough" for the olive half-zip at feels +8° when he runs warm; long trousers
         "Great" at 31°.
   - [ ] C. Tagging: retro trainers aren't sporty, running gear isn't lounge, two color misses.
   - [ ] D. "Lounge" as "Gym & lounge" on Today too, and screens that explain dress codes and styles.
   - [ ] E. A short "why this outfit" line.
   - [ ] Extras mix by every tag too (they still use the best pair).
+  - [ ] "Wear this piece on a trip day" (`TripInProgress`) gets no jacket allowance for a mid layer asked for.
   - [ ] A denim jacket with no rain cover still rates great on a rainy day; only the weather score keeps it out.
 - [ ] Two weeks of daily use to measure the goal (Nadav).
 

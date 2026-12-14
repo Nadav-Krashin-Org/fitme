@@ -5,6 +5,25 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-14: A layer asked for gets its jacket, and long trousers lose ground in real heat
+
+- **Context:** at feels-like +8° with "runs warm", "Outfits with this" for Nadav's olive half-zip said nothing in his
+  closet was warm enough, though he has coats. Dressed for 34° (31° and runs warm), long drawstring pants rated
+  "Great".
+- **Decision, cold side:**
+  - On "Outfits with this", a mid layer asked for may take a jacket over it on a day that otherwise allows one
+    layer (`Weather.allowsStackedLayers`), only when it is too cold without one; and it is never judged an
+    unneeded layer. Nothing else is asked for this way: a jacket asked for gets no pass, packing and the gap finder
+    only try pieces out. Unanchored outfits keep the 2026-11-14 and 2026-12-01 rules.
+  - `ScoredOutfit.coldCause` says why a too-cold outfit is shown: the closet lacks warmth ("Nothing in your closet
+    is warm enough…"), or only the piece asked for does ("No outfit with this piece is warm enough… These are the
+    warmest it makes.").
+- **Decision, hot side:** on casual, travel, sport, hike and beach days, long trousers that aren't skirts score the
+  lower of their comfort band and a heat curve: full to 29°, 0.7 to 31°, 0.4 to 33°, 0.2 beyond. A perfect outfit
+  with light trousers dressed for 34° then rates good; learned liking can still lift it. Work, formal, smart
+  casual and date days keep the old bands. Never a rule: long trousers are still offered when there are no shorts.
+- **Reviewed by:** the session, Codex (sol) and Fable over three rounds.
+
 ### 2026-12-14: Every style tag counts, and a clash of kinds of clothes keeps an outfit below great
 
 - **Context:** Nadav was suggested a Lakers varsity jacket over a navy linen band-collar shirt, and lime Hoka

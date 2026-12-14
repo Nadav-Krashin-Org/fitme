@@ -5,6 +5,9 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **"Outfits with this" for a fleece or half-zip on a cold morning puts a jacket over it,** instead of saying
+  nothing in your closet is warm enough. When only that piece can't make a warm enough outfit, FitMe now says so.
+- **Long trousers on a very hot casual day no longer rate Great,** and shorts come first. Work days are unchanged.
 - **Outfits whose pieces don't belong together no longer rate Great.** Running shoes with a wool shirt jacket, or
   a linen shirt under a varsity jacket, now rate lower and come further down. Running kit is still fine for a run,
   a hike, the beach and a trip, and a rain jacket over linen is fine on a rainy day.

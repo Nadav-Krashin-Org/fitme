@@ -72,17 +72,33 @@ public struct Outfit: Identifiable, Hashable, Sendable {
     }
 }
 
+/// Why an outfit that isn't warm enough for the day is offered all the same.
+public enum ColdCause: Sendable {
+    /// Nothing in the closet is warm enough: a coat is missing.
+    case closet
+    /// The closet has warm enough outfits, but none with the piece these were asked to be built around.
+    case pieceAskedFor
+}
+
 public struct ScoredOutfit: Identifiable, Hashable, Sendable {
     public let outfit: Outfit
     public let breakdown: ScoreBreakdown
-    /// False for the warmest the closet can do on a day colder than anything in it (see
-    /// `OutfitGenerator.warmestFallback`): the outfit is right in every other way, but a coat is missing.
-    public let isWarmEnough: Bool
+    /// Set for the warmest that can be offered on a day it is too cold for (see `OutfitGenerator.warmestFallback`):
+    /// the outfit is right in every other way. Nil when it is warm enough.
+    public let coldCause: ColdCause?
 
-    public init(outfit: Outfit, breakdown: ScoreBreakdown, isWarmEnough: Bool = true) {
+    public init(outfit: Outfit, breakdown: ScoreBreakdown, coldCause: ColdCause?) {
         self.outfit = outfit
         self.breakdown = breakdown
-        self.isWarmEnough = isWarmEnough
+        self.coldCause = coldCause
+    }
+
+    public init(outfit: Outfit, breakdown: ScoreBreakdown, isWarmEnough: Bool = true) {
+        self.init(outfit: outfit, breakdown: breakdown, coldCause: isWarmEnough ? nil : .closet)
+    }
+
+    public var isWarmEnough: Bool {
+        coldCause == nil
     }
 
     public var id: String {
@@ -107,7 +123,7 @@ public struct ScoredOutfit: Identifiable, Hashable, Sendable {
 
     /// The same score and warmth mark for the same clothes worn with other extras: extras change neither.
     public func wearing(_ finished: Outfit) -> ScoredOutfit {
-        ScoredOutfit(outfit: finished, breakdown: breakdown, isWarmEnough: isWarmEnough)
+        ScoredOutfit(outfit: finished, breakdown: breakdown, coldCause: coldCause)
     }
 
     /// The same clothes and extras, however they scored.

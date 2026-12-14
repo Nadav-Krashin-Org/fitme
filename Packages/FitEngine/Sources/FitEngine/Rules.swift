@@ -74,10 +74,20 @@ public enum Rules {
     }
 
     /// `partial` skips checks that need the finished outfit (shoes present, weather layering).
-    public static func violations(of outfit: Outfit, context: OutfitContext, partial: Bool = false) -> [Violation] {
+    ///
+    /// `builtAround` is a piece the outfit was asked to include ("Outfits with this"). A mid layer asked for isn't
+    /// judged as one the day doesn't call for, and may have a jacket over it on a day that otherwise gets one layer,
+    /// when it is too cold for the day's coolest part without one. Any other piece asked for changes nothing.
+    public static func violations(
+        of outfit: Outfit,
+        context: OutfitContext,
+        partial: Bool = false,
+        builtAround asked: Item? = nil
+    ) -> [Violation] {
         var result = garmentViolations(of: outfit)
         if outfit.items(in: .midLayer).count == 1, outfit.items(in: .outerwear).count == 1,
-           !context.dressingWeather.allowsStackedLayers {
+           !context.dressingWeather.allowsStackedLayers,
+           !needsJacketOverLayerAskedFor(outfit, asked: asked, weather: context.dressingWeather) {
             result.append(.tooManyLayers)
         }
         result += layeringViolations(of: outfit)
@@ -108,9 +118,17 @@ public enum Rules {
 
         result += dressCodeViolations(of: outfit, context: context, partial: partial)
         if !partial {
-            result += weatherViolations(of: outfit, context: context)
+            result += weatherViolations(of: outfit, context: context, asked: asked)
         }
         return result
+    }
+
+    /// A cold morning before an afternoon of 20° allows one layer, and that is a coat. When the mid layer was asked
+    /// for, a coat can't take its place: Nadav's half-zip over a tee was too cold for an 8° morning, every outfit with
+    /// it was refused, and he read that nothing in his closet was warm enough.
+    private static func needsJacketOverLayerAskedFor(_ outfit: Outfit, asked: Item?, weather: Weather) -> Bool {
+        guard let asked, outfit.midLayer == asked else { return false }
+        return isTooCold(Outfit(items: outfit.items.filter { $0.category != .outerwear }), weather: weather)
     }
 
     /// The rules an outfit meets on any day and for any occasion: its shape (a top and a bottom or a one-piece, one
@@ -169,12 +187,12 @@ public enum Rules {
         return hi - lo >= 3
     }
 
-    private static func weatherViolations(of outfit: Outfit, context: OutfitContext) -> [Violation] {
+    private static func weatherViolations(of outfit: Outfit, context: OutfitContext, asked: Item?) -> [Violation] {
         let weather = context.dressingWeather
         let cool = Weather.warmthTarget(at: weather.coolestC)
         let warm = Weather.warmthTarget(at: weather.warmestC)
         var result: [Violation] = []
-        if upperWarmth(of: outfit) < cool.lowerBound - 1 {
+        if isTooCold(outfit, weather: weather) {
             result.append(.tooCold)
         }
         let tooWarmWhenCool = weather.swing != nil && dressedWarmth(of: outfit, context: context) > cool.upperBound + 1
@@ -183,10 +201,15 @@ public enum Rules {
             result.append(.tooWarm)
         }
         let jacket = dressCodeJacket(in: outfit, context: context)
-        if hasUnneededLayer(Outfit(items: outfit.items.filter { $0 != jacket }), weather: weather) {
+        if hasUnneededLayer(Outfit(items: outfit.items.filter { $0 != jacket }), weather: weather, asked: asked) {
             result.append(.unneededLayer)
         }
         return result
+    }
+
+    /// More than a step short of the warmth the coolest part of the day calls for.
+    private static func isTooCold(_ outfit: Outfit, weather: Weather) -> Bool {
+        upperWarmth(of: outfit) < Weather.warmthTarget(at: weather.coolestC).lowerBound - 1
     }
 
     /// What stays on all day: on a day that swings, the outfit without the layers that come off.
@@ -209,18 +232,22 @@ public enum Rules {
         return needed.filter { !categories.contains($0) }
     }
 
-    public static func isValid(_ outfit: Outfit, context: OutfitContext) -> Bool {
-        violations(of: outfit, context: context).isEmpty
+    public static func isValid(_ outfit: Outfit, context: OutfitContext, builtAround asked: Item? = nil) -> Bool {
+        violations(of: outfit, context: context, builtAround: asked).isEmpty
     }
 
     /// Every layer has to earn its place: the outfit would be too cool without it at the coolest part of the day, or
     /// it's the rain cover on a wet day. A rain shell over a hoodie on a dry 21° day does neither, and nor does a
-    /// jacket over a hoodie at 13° when the hoodie is warm enough on its own.
-    static func hasUnneededLayer(_ outfit: Outfit, weather: Weather) -> Bool {
+    /// jacket over a hoodie at 13° when the hoodie is warm enough on its own. A mid layer `asked` for has its place
+    /// already: under a heavy coat a fleece isn't what keeps the outfit warm, and it is still the piece to wear. A
+    /// jacket asked for gets no such pass: it would bring back the hoodie under it that the day doesn't need.
+    static func hasUnneededLayer(_ outfit: Outfit, weather: Weather, asked: Item? = nil) -> Bool {
         let warmth = upperWarmth(of: outfit)
+        let needed = Weather.warmthTarget(at: weather.coolestC).lowerBound
         return [outfit.midLayer, outfit.outerwear].compactMap(\.self).contains { layer in
             let isRainCover = weather.isRainy && layer.category == .outerwear && layer.waterResistant
-            return !isRainCover && warmth - layer.warmth >= Weather.warmthTarget(at: weather.coolestC).lowerBound
+            let isAskedMidLayer = layer == asked && layer.category == .midLayer
+            return !isAskedMidLayer && !isRainCover && warmth - layer.warmth >= needed
         }
     }
 

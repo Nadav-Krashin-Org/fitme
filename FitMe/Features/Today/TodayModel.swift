@@ -183,41 +183,6 @@ final class TodayModel {
         return picks.filter { !dismissed.contains($0.outfit.id) }
     }
 
-    /// Said above the suggestions when even the warmest the closet has is too cold for the day.
-    static func coldNote(for suggestions: [ScoredOutfit], coolestC: Double, unit: TemperatureUnit) -> String? {
-        guard let first = suggestions.first, !first.isWarmEnough else { return nil }
-        return "Nothing in your closet is warm enough for \(unit.format(coolestC)). A winter coat would cover it; "
-            + "these are the warmest you have."
-    }
-
-    /// Under the temperature, when the user's setting changes what they're dressed for: "Dressed for 12° · you feel the
-    /// cold".
-    static func feelNote(feelsLikeC: Double, feel: TemperatureFeel, unit: TemperatureUnit) -> String? {
-        guard feel != .average else { return nil }
-        let why = feel.offsetC < 0 ? "you feel the cold" : "you run warm"
-        return "Dressed for \(unit.format(feelsLikeC + feel.offsetC)) · \(why)"
-    }
-
-    /// Why there are no suggestions: what the closet is missing, or else that nothing suits the occasion and weather.
-    static func noSuggestionsMessage(closet: [Item]) -> String {
-        let missing = Rules.missingBasics(in: closet).map { category in
-            switch category {
-            case .top: "tops"
-            case .bottom: "bottoms"
-            default: "shoes"
-            }
-        }
-        guard !missing.isEmpty else { return "Nothing in your closet suits this occasion and weather yet." }
-        // The app's text is English, so the list is too, whatever the phone's language.
-        let list = missing.formatted(.list(type: .and).locale(Locale(identifier: "en_US")))
-        return "Add \(list) to see your first outfit. An outfit is a top and bottoms, or a one-piece, with shoes."
-    }
-
-    /// Whether the closet can't make any outfit yet, whatever the day: the way forward is adding clothes.
-    static func needsMoreClothes(_ closet: [Item]) -> Bool {
-        !Rules.missingBasics(in: closet).isEmpty
-    }
-
     // MARK: Reactions
 
     /// ♥ saves the outfit and teaches the engine you like these pairings; tapping again takes both back.
@@ -274,14 +239,29 @@ final class TodayModel {
 
     // MARK: Swap one piece
 
-    /// Versions of an outfit with one piece changed, for today's occasion and weather.
+    /// Versions of an outfit with one piece changed, for today's occasion and weather. On "Outfits with this" they
+    /// are judged as the outfit was, so one whose layer got a jacket over it can still change its shoes.
     func swaps(replacing piece: Item, in outfit: Outfit, closet: [Item], profile: StyleProfile) -> [ScoredOutfit] {
-        generator.swaps(replacing: piece, in: outfit, from: closet, context: context(profile: profile))
+        generator.swaps(
+            replacing: piece,
+            in: outfit,
+            from: closet,
+            context: context(profile: profile),
+            builtAround: anchor,
+            coldCause: coldCause(of: outfit)
+        )
     }
 
     /// Versions of an outfit with an extra of a kind it goes without, for today's occasion and weather.
     func additions(of kind: ItemCategory, to outfit: Outfit, closet: [Item], profile: StyleProfile) -> [ScoredOutfit] {
-        generator.additions(of: kind, to: outfit, from: closet, context: context(profile: profile))
+        let context = context(profile: profile)
+        return generator.additions(
+            of: kind,
+            to: outfit,
+            from: closet,
+            context: context,
+            coldCause: coldCause(of: outfit)
+        )
     }
 
     /// Puts a swapped version where the suggestion was. When only the extras changed, the card keeps its score (a ♥
@@ -420,5 +400,13 @@ final class TodayModel {
 private extension Double {
     func clamped(to range: ClosedRange<Double>) -> Double {
         min(max(self, range.lowerBound), range.upperBound)
+    }
+}
+
+extension TodayModel {
+    /// Why the suggestion in these clothes is shown though it's too cold for the day, if it is: a version of it with
+    /// another bag is too cold for the same reason.
+    private func coldCause(of outfit: Outfit) -> ColdCause? {
+        suggestions.first { $0.id == outfit.id }?.coldCause
     }
 }

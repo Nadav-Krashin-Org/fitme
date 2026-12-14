@@ -36,6 +36,7 @@ public struct OutfitGenerator: Sendable {
                 beam: beamWidth,
                 acceptingCold: acceptingCold,
                 tasteGuidesSearch: tasteGuidesSearch,
+                isAskedFor: true,
                 keeping: mayWear
             )
             .filter { wears($0.outfit) }
@@ -48,10 +49,24 @@ public struct OutfitGenerator: Sendable {
             candidates = (candidates + search(context, false, false).filter { !known.contains($0.id) })
                 .sorted(by: Self.ranking(on: context.date))
         }
+        // Outfits too cold only with the piece asked for must not say the closet lacks a coat. Looked up only when
+        // the search around the piece came back empty, and searched as Today is without a piece: guided by stated
+        // taste first, so "the closet has warmer" is said of outfits Today would show.
+        let coldCause = { () -> ColdCause in
+            guard mustInclude != nil else { return .closet }
+            let dressesTheDay = [true, false].contains { guided in
+                !build(from: closet, context: context, mustInclude: nil, beam: beamWidth, tasteGuidesSearch: guided)
+                    .isEmpty
+            }
+            return dressesTheDay ? .pieceAskedFor : .closet
+        }
         // With nothing warm enough, the warmest come first whatever was stated: taste is set aside for the day, so
         // it can't pick a colder outfit for its color, and so are the layer points, for its cut.
-        let offered = candidates.isEmpty
-            ? Self.warmest(of: search(context.withoutStatedTaste, true, false)) : candidates
+        var offered = candidates
+        if candidates.isEmpty {
+            let tooCold = search(context.withoutStatedTaste, true, false)
+            offered = tooCold.isEmpty ? [] : Self.warmest(of: tooCold, because: coldCause())
+        }
         return Self.diversified(offered, limit: limit)
             .map { $0.wearing(Finishing.finish($0.outfit, from: closet, context: context, including: extra)) }
     }
@@ -76,7 +91,8 @@ public struct OutfitGenerator: Sendable {
                 beam: beam,
                 acceptingCold: true
             )
-            .filter { usable($0.outfit) }
+            .filter { usable($0.outfit) },
+            because: .closet
         )
     }
 
@@ -89,11 +105,11 @@ public struct OutfitGenerator: Sendable {
     }
 
     /// The warmest of outfits that are all too cold for the day, marked as not warm enough.
-    private static func warmest(of tooCold: [ScoredOutfit]) -> [ScoredOutfit] {
+    private static func warmest(of tooCold: [ScoredOutfit], because cause: ColdCause) -> [ScoredOutfit] {
         guard let warmest = tooCold.map({ Rules.upperWarmth(of: $0.outfit) }).max() else { return [] }
         return tooCold
             .filter { Rules.upperWarmth(of: $0.outfit) >= warmest - 1 }
-            .map { ScoredOutfit(outfit: $0.outfit, breakdown: $0.breakdown, isWarmEnough: false) }
+            .map { ScoredOutfit(outfit: $0.outfit, breakdown: $0.breakdown, coldCause: cause) }
     }
 
     /// Every valid outfit from a small pool (e.g. a packed capsule), best first. No beam pruning.
@@ -121,20 +137,26 @@ public struct OutfitGenerator: Sendable {
 
     /// The same outfit with one piece replaced by another from the closet, best first. For a layer or an extra, going
     /// without it is offered too when the outfit still works. After a clothes swap the outfit's extras are refitted
-    /// (`Finishing.refit`): new shoes get the belt that follows them.
+    /// (`Finishing.refit`): new shoes get the belt that follows them. `builtAround` is the piece the outfit was asked
+    /// to include, so its versions keep what it was allowed (`Rules.violations`). `coldCause` is why the outfit is
+    /// offered though it's too cold, if it is: a version that only changes an extra is too cold for the same reason.
     public func swaps(
         replacing piece: Item,
         in outfit: Outfit,
         from closet: [Item],
         context: OutfitContext,
-        limit: Int = 8
+        limit: Int = 8,
+        builtAround asked: Item? = nil,
+        coldCause: ColdCause? = nil
     ) -> [ScoredOutfit] {
         guard limit > 0 else { return [] }
         guard !piece.category.isExtra else {
             let rest = Outfit(items: outfit.allItems.filter { $0 != piece })
             let others = closet.filter { $0 != piece }
-            return additions(of: piece.category, to: rest, from: others, context: context, limit: limit - 1)
-                + [scoredAsWorn(rest, context: context)]
+            let more = additions(
+                of: piece.category, to: rest, from: others, context: context, limit: limit - 1, coldCause: coldCause
+            )
+            return more + [scoredAsWorn(rest, context: context, coldCause: coldCause)]
         }
         let rest = outfit.items.filter { $0 != piece }
         let replacements = closet
@@ -142,7 +164,8 @@ public struct OutfitGenerator: Sendable {
             .map { Outfit(items: rest + [$0]) }
         let withoutLayer = [ItemCategory.midLayer, .outerwear].contains(piece.category) ? [Outfit(items: rest)] : []
         return (replacements + withoutLayer)
-            .filter { context.profile?.rejects($0) != true && Rules.isValid($0, context: context) }
+            .filter { context.profile?.rejects($0) != true }
+            .filter { Rules.isValid($0, context: context, builtAround: asked) }
             .map { ScoredOutfit(outfit: $0, breakdown: scorer.score($0, context: context)) }
             .sorted(by: Self.ranking(on: context.date))
             .prefix(limit)
@@ -155,6 +178,10 @@ public struct OutfitGenerator: Sendable {
     /// The outfits found are ordered by stated taste either way. `tasteGuidesSearch` also lets it choose which
     /// partial outfits survive the beam; without it the same outfits are found whatever was stated, which is what
     /// packing needs: a day covered before a color was avoided must still be covered after.
+    ///
+    /// `isAskedFor` says the person chose `mustInclude` ("Outfits with this"), so the rules judge it as asked for
+    /// (`Rules.violations`). Packing and the gap finder only try a piece out, and their outfits are checked again
+    /// without it.
     func build(
         from pool: [Item],
         context: OutfitContext,
@@ -162,6 +189,7 @@ public struct OutfitGenerator: Sendable {
         beam: Int?,
         acceptingCold: Bool = false,
         tasteGuidesSearch: Bool = false,
+        isAskedFor: Bool = false,
         keeping: (Outfit) -> Bool = { _ in true }
     ) -> [ScoredOutfit] {
         var eligible = pool.filter { Rules.isEligible($0, for: context) }
@@ -203,7 +231,8 @@ public struct OutfitGenerator: Sendable {
             .map(Outfit.init(items:))
             .filter { outfit in
                 guard context.profile?.rejects(outfit) != true else { return false }
-                let violations = Rules.violations(of: outfit, context: context)
+                let asked = isAskedFor ? mustInclude : nil
+                let violations = Rules.violations(of: outfit, context: context, builtAround: asked)
                 return acceptingCold ? violations == [.tooCold] : violations.isEmpty
             }
             .map { ScoredOutfit(outfit: $0, breakdown: scorer.score($0, context: context)) }

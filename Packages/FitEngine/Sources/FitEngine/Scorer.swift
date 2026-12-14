@@ -55,7 +55,7 @@ public struct OutfitScorer: Sendable {
             pattern: Self.patternBalance(core),
             formality: Self.formalityCohesion(core),
             occasion: Self.occasionFit(core, occasion: context.occasion),
-            weather: partial ? Self.partialWeatherFit(outfit, weather: context.dressingWeather)
+            weather: partial ? Self.partialWeatherFit(outfit, context: context)
                 : Self.weatherFit(outfit, context: context),
             shoes: Self.shoePairing(outfit, occasion: context.occasion, wardrobe: context.wardrobe),
             style: Self.styleCoherence(core),
@@ -226,13 +226,14 @@ public struct OutfitScorer: Sendable {
             score *= rainCover(outfit, feelsLike: weather.coolestC)
         }
         let layered = outfit.midLayer != nil || outfit.outerwear != nil
-        return score * piecesFit(outfit, weather: weather, layered: layered)
+        return score * piecesFit(outfit, context: context, layered: layered)
     }
 
     /// Weather for an outfit still being assembled: each piece on its own, and on a rainy day whether the shoes keep
     /// water out, so boots survive the shoe step before a jacket is chosen.
-    static func partialWeatherFit(_ outfit: Outfit, weather: Weather) -> Double {
-        var score = piecesFit(outfit, weather: weather, layered: weather.allowsLayers)
+    static func partialWeatherFit(_ outfit: Outfit, context: OutfitContext) -> Double {
+        let weather = context.dressingWeather
+        var score = piecesFit(outfit, context: context, layered: weather.allowsLayers)
         if weather.isRainy, let shoes = outfit.shoes, !shoes.waterResistant {
             score *= weather.coolestC < 15 ? 0.75 : 0.9
         }
@@ -258,11 +259,13 @@ public struct OutfitScorer: Sendable {
 
     /// How well the least suitable piece suits the temperature: one piece dressed for another season (shorts with a
     /// cable knit, jeans at 32°, sneakers at 0°) drags the whole outfit down.
-    static func piecesFit(_ outfit: Outfit, weather: Weather, layered: Bool) -> Double {
-        outfit.items.map { item in
+    static func piecesFit(_ outfit: Outfit, context: OutfitContext, layered: Bool) -> Double {
+        let weather = context.dressingWeather
+        return outfit.items.map { item in
             // The base top stays on all day; trousers and shoes see all of it.
             let feelsLike = [.top, .onePiece].contains(item.category) ? weather.warmestC : weather.legsC
-            return pieceFit(item, feelsLike: feelsLike, layered: layered)
+            let fit = pieceFit(item, feelsLike: feelsLike, layered: layered)
+            return min(fit, longTrousersHeatFit(item, feelsLike: feelsLike, occasion: context.occasion) ?? fit)
         }.min() ?? 1
     }
 

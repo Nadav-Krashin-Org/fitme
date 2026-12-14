@@ -2597,6 +2597,23 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
     is the piece to build.
 - **Release:** nothing is cut. It reaches the App Store only in a 1.0.3, when Nadav asks.
 
+## Nadav's outfit batch of 2026-12-14: parts A and B
+
+- **A, style clashes** (`0ff0308`) and **B, warmth** (the commit after it): see DECISIONS.md for both. Built by
+  Opus (A) and Fable (B), reviewed by the session, Codex (sol) and Fable; `make lint test` and `make verify-release`
+  pass on the session's own runs.
+- **Held, not pushed:** both wait for the session's Simulator check, which needs Nadav to allow the iPhone 18 Pro
+  Max in the Claude app's Simulator panel on the Mac mini (a reminder is set for 19:00 on 2026-12-14). Then check
+  Today (ratings), "Outfits with this" for a fleece on a cold morning (a jacket over it; the two cold notes) and a
+  hot casual day (shorts first), keep screenshots, and push.
+- **Not verified yet:** none of it on screen; Nadav's real closet tags are guessed (his half-zip as a warmth-3 mid
+  layer); the replay with his closet export waits for the export.
+- **A failing app test can hang `xcodebuild` on the Mac mini:** the test host sits at 0% CPU symbolicating the
+  failure and never prints it (one run sat 18 minutes). If `make test` stalls, that is what it means; stop only
+  your own run.
+- **Left:** C (tagging prompt), D ("Gym & lounge" on Today, explanation screens), E (a "why this outfit" line); the
+  roadmap lists them with the two leftovers from A and B.
+
 ## CI boots the Simulator early (2026-12-14)
 
 - **Asked:** Nadav said "Yes, try it" (through the FitMe channel) to winning back push-to-TestFlight time, which
