@@ -2649,6 +2649,15 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
     test now checks that the outfit can be suggested again (not excluded, ranked by the generator).
   - **Engine question for later:** outdoor gear tagged Casual (2) ranks high on city casual days (hiking boots with
     jeans). Real closets can hit it; measure with the closet replay.
+- **Heavy coats on mild days** (the commit after the demo fix): the Simulator check of the demo fix showed Today
+  leading with a white tee under the black puffer at 15–22°, as a great match. Warmth only added up (1 + 5 fits what
+  15° asks), and heavy coats were banned only from 16°. Now outerwear of warmth 5 is comfortable to 10° and warmth 4
+  to 14° (judged at the day's coolest part; +4° for a water-resistant coat in rain), losing ground softly past it
+  (0.7 within 4°, 0.2 beyond). Today on the demo is back to the Breton tee and denim jacket (Simulator, 2026-12-14).
+  - **Left as decided:** a trip group still dresses for its coldest day (a 14° and a 15° day share a band); Codex
+    flagged it, and the cut is far from the 62-point trip cutoff.
+  - **Not changed, a matter of taste:** the fitness tracker is the watch on some casual outfits ("any watch
+    elsewhere").
 - **Left:** the leftovers on the roadmap.
 
 ## CI boots the Simulator early (2026-12-14)

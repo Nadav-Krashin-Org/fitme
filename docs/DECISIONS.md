@@ -5,6 +5,15 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-14: A heavy coat loses ground on a mild day
+
+Today led with a tee under a puffer on a 15–22° day: layers had no comfort band, the outfit's warmth added up, and
+the hard rule keeping heavy coats home starts at 16°. Heavy outerwear now has a soft ceiling at the coolest part of
+the day (warmth 5 to 10°, warmth 4 to 14°), 0.7 within 4° past it and 0.2 beyond, the same as trousers far too warm,
+so a tee under a puffer at 15° is no longer a great match. A water-resistant coat is allowed 4° more on a rainy day
+(rain makes a cool day colder; without it a rainy 12° day lost its waterproof coat to a denim jacket). Never a rule:
+a closet whose only jacket is a puffer still wears it, and a coat asked for is worn. Mid layers are unchanged.
+
 ### 2026-12-14: The demo closet's levels follow the guide; hiking gear stays at 1
 
 Since "Gym & lounge" names level 1, the demo's tees, sandals and canvas sneakers at 1 read as gym wear and

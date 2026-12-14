@@ -39,4 +39,45 @@ extension OutfitScorer {
 
     /// What is left beyond the steps: above 33°.
     static let lightTrousersFarTooWarm = 0.2
+
+    /// A heavy coat on a day too mild for it: what is left of the weather score, 1 for any other piece. The demo
+    /// closet's Today led with a white tee under the black puffer on a day of 15–22°, as a great match: the warmth
+    /// added up (1 + 5 is inside the 4–7 that 15° calls for), layers have no comfort band of their own, and the rule
+    /// that keeps heavy coats home starts at 16° (`Rules.isEligible`), so 15° rated it perfect.
+    ///
+    /// Judged at the coolest part of the day, when a layer is worn. Only outerwear: a heavy mid layer is judged by
+    /// the outfit's warmth alone. The coat's fabric isn't judged here, so no lighter jacket's score moves. Never a
+    /// rule: a closet whose only jacket is a puffer still dresses a 12° day in it, and a puffer asked for is worn.
+    ///
+    /// Rain makes a cool day feel colder, and a coat that keeps it out is welcome: on a rainy day a water-resistant
+    /// one is comfortable `heavyOuterwearRainAllowance` higher. Without it the fixture closet's rainy 12° day lost
+    /// its puffer and offered a denim jacket in its place.
+    static func heavyOuterwearFit(_ item: Item, weather: Weather) -> Double {
+        guard item.category == .outerwear, let dryCeiling = heavyOuterwearComfortableTo(warmth: item.warmth) else {
+            return 1
+        }
+        let keepsRainOut = weather.isRainy && item.waterResistant
+        let over = weather.coolestC - dryCeiling - (keepsRainOut ? heavyOuterwearRainAllowance : 0)
+        return heavyOuterwearSteps.first { over <= $0.degreesOver }?.left ?? heavyOuterwearFarTooWarm
+    }
+
+    /// The feels-like temperature heavy outerwear is comfortable up to: a puffer or a wool overcoat (warmth 5) to
+    /// 10°, a lined jacket (warmth 4) to 14°. Lighter jackets have none.
+    static func heavyOuterwearComfortableTo(warmth: Int) -> Double? {
+        switch warmth {
+        case 5...: 10
+        case 4: 14
+        default: nil
+        }
+    }
+
+    static let heavyOuterwearRainAllowance = 4.0
+
+    /// What is left of the weather score up to so many degrees past the ceiling.
+    static let heavyOuterwearSteps: [(degreesOver: Double, left: Double)] = [(0, 1), (4, 0.7)]
+
+    /// What is left beyond that: the same as trousers far too warm (`lightTrousersFarTooWarm`), and for the same
+    /// reason. At the 0.4 other pieces get past their bands, a tee under a puffer at 15° that is perfect in every
+    /// other way scored 92 and was still a great match (`MatchRating`); at 0.2 it is 89.5.
+    static let heavyOuterwearFarTooWarm = 0.2
 }

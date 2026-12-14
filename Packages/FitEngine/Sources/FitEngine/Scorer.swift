@@ -257,7 +257,10 @@ public struct OutfitScorer: Sendable {
         return outfit.items.map { item in
             // The base top stays on all day; trousers and shoes see all of it.
             let feelsLike = [.top, .onePiece].contains(item.category) ? weather.warmestC : weather.legsC
-            let fit = pieceFit(item, feelsLike: feelsLike, layered: layered)
+            let fit = min(
+                pieceFit(item, feelsLike: feelsLike, layered: layered),
+                heavyOuterwearFit(item, weather: weather)
+            )
             return min(fit, longTrousersHeatFit(item, feelsLike: feelsLike, occasion: context.occasion) ?? fit)
         }.min() ?? 1
     }
@@ -274,7 +277,8 @@ public struct OutfitScorer: Sendable {
     }
 
     /// The feels-like range a piece is comfortable in, by its weight, after temperature dressing guides. Layers are
-    /// judged by the outfit's total warmth instead, and under a layer only a summer-weight top feels the cold.
+    /// judged by the outfit's total warmth instead (a heavy coat also by `heavyOuterwearFit`), and under a layer
+    /// only a summer-weight top feels the cold.
     static func comfortBand(_ item: Item, layered: Bool) -> ClosedRange<Double>? {
         let bands: [ClosedRange<Double>]
         switch item.category {

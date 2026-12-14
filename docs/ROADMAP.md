@@ -131,6 +131,7 @@ Goal: at least 70% of top-5 suggestions rated "I'd wear that" over two weeks.
         lounge but not sporty, and nothing explains it. Plan first (rename the style, explain it in the ⓘ guide, or
         reshape the two), reviewed with Codex; build only on his yes. Existing item tags change only with his yes.
   - [x] Demo closet: everyday pieces are Casual, not "Gym & lounge" (found in the Simulator check).
+  - [x] Heavy coats lose ground on mild days (found in the same check).
   - [ ] Outdoor gear at Casual ranks high on city casual days (hiking boots with jeans); check with the closet replay.
   - [ ] An outfit brought back after ✕ can stay out of Today's top five (its color nudge fades; see HANDOFF).
   - [ ] Extras mix by every tag too (they still use the best pair).
