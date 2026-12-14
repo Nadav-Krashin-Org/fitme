@@ -5,7 +5,11 @@ public struct ScoreWeights: Equatable, Sendable {
     public var occasion = 0.12
     public var weather = 0.18
     public var shoes = 0.12
-    public var style = 0.10
+    /// Whether the pieces' aesthetics mix (`OutfitScorer.styleCoherence`): enough that pieces from aesthetics that
+    /// don't belong together lose to ones that do. No more than 0.16: from 0.17 it outweighs the weather score's
+    /// share for rain, and the fixture closet's rainy-day suggestions take in a look with no rain jacket
+    /// (`rainyDaysAlwaysBringAJacketThatKeepsWaterOut`).
+    public var style = 0.16
     public var fit = 0.06
     public var statement = 0.06
     public var novelty = 0.12

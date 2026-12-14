@@ -72,9 +72,10 @@ very end is old; where they disagree with this section, this section is right.
 - **Nudge the FitMe coordinator (2026-12-14).** His words: "Message the Fitme coordinator session whenever you
   finish a turn with a plan, a result or a question for me or the dispatcher." A few lines: what's ready and what's
   needed; nothing for turns that are only progress. Find it by its title (Project coordinator, "fitme") in the
-  sessions this one can list; on 2026-12-14 it wasn't among them, so the session said so instead of guessing an id. A batch from the channel need not ship as one:
-  "not every task needs a batch … Its you call to decide based on what you think will bring the best results". A
-  large task (the try-on, say) goes on its own.
+  sessions this one can list; on 2026-12-14 it wasn't among them, so the session said so instead of guessing an id.
+- **A batch from the channel need not ship as one (2026-12-14).** His words: "not every task needs a batch … Its
+  you call to decide based on what you think will bring the best results". A large task (the try-on, say) goes on
+  its own.
 - **Secrets are his.** Never read, enter or repeat an API key, a `.p8`, or wrangler's stored login. If one is
   pasted into the chat, do not use it.
 - **A production proxy deploy needs his yes each time.** Staging the session deploys itself.

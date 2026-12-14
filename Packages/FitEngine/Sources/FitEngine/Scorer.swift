@@ -12,6 +12,9 @@ public struct ScoreBreakdown: Equatable, Sendable {
     public var style: Double
     /// Whether the outfit is the right kit for an activity (run, hike, beach); 1 elsewhere. Scales the whole total.
     public var kit: Double
+    /// What a clash of kinds of clothes leaves of the total (`OutfitScorer.clash`): 1 for none, less for kit made for
+    /// exercise beside a refined piece or linen under a heavy jacket. Scales the whole total.
+    public var clash: Double
     /// How well the mid layer sits under the jacket over it: 1 when it is no looser (or either is missing), 0.5 one
     /// cut looser, 0 two or more. Moves `ranked` only, by up to `ScoreWeights.layerFitPoints`.
     public var layerFit: Double
@@ -57,6 +60,7 @@ public struct OutfitScorer: Sendable {
             shoes: Self.shoePairing(outfit, occasion: context.occasion, wardrobe: context.wardrobe),
             style: Self.styleCoherence(core),
             kit: Rules.kitFit(outfit, occasion: context.occasion),
+            clash: Self.clash(outfit, context: context),
             layerFit: Self.layerFit(outfit),
             fit: Self.fitBalance(outfit),
             statement: Self.statementBudget(core),
@@ -71,8 +75,10 @@ public struct OutfitScorer: Sendable {
             + w.statement * b.statement + w.novelty * b.novelty
         let sum = w.color + w.pattern + w.formality + w.occasion + w.weather + w.shoes + w.style + w.fit
             + w.statement + w.novelty
-        // The wrong kit for an activity (hiking boots for a run) costs up to 15% however good it looks otherwise.
-        let blend = weighted / sum * 100 * (0.85 + 0.15 * b.kit)
+        // The wrong kit for an activity (hiking boots for a run) costs up to 15% however good it looks otherwise, and
+        // a clash of kinds of clothes its own share.
+        let scale = (0.85 + 0.15 * b.kit) * b.clash
+        let blend = weighted / sum * 100 * scale
         b.total = blend + (2 * b.affinity - 1) * w.learnedPoints
         // In the order, and only there, a color the user avoids gets no credit from a learned liking.
         let heeded = context.profile.flatMap { profile in
@@ -84,7 +90,7 @@ public struct OutfitScorer: Sendable {
         // fitted), a top and bottom both cut that way is their look: in the order, and only there, it gets back
         // what the blend took for it. It is part of the stated taste, so it never takes the move past its points.
         let preferences = context.profile?.preferences
-        let taken = (1 - b.fit) * w.fit / sum * 100 * (0.85 + 0.15 * b.kit)
+        let taken = (1 - b.fit) * w.fit / sum * 100 * scale
         let relief = preferences?.likesSilhouette(of: outfit) == true ? max(0, min(taken, w.statedPoints - stated)) : 0
         b.ranked = blend + (2 * heeded - 1) * w.learnedPoints + stated + relief - w.layerFitPoints * (1 - b.layerFit)
         b.fitPoints = StylePreferences.fitShare * (preferences?.fitSignal(core) ?? 0) * w.statedPoints + relief

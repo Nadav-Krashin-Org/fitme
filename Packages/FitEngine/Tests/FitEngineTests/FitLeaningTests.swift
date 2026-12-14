@@ -149,7 +149,7 @@ struct FitLeaningTests {
         let w = ScoreWeights()
         let sum = w.color + w.pattern + w.formality + w.occasion + w.weather + w.shoes + w.style + w.fit
             + w.statement + w.novelty
-        return (1 - breakdown.fit) * w.fit / sum * 100 * (0.85 + 0.15 * breakdown.kit)
+        return (1 - breakdown.fit) * w.fit / sum * 100 * (0.85 + 0.15 * breakdown.kit) * breakdown.clash
     }
 
     /// The relief is exactly what the silhouette cost, scaled as the blend scales it (the wrong kit for a hike
@@ -161,7 +161,7 @@ struct FitLeaningTests {
 
         let liked = scored(allLoose, relaxed)
         #expect(liked.kit == 1)
-        #expect(isClose(taken(liked), 0.45 * 0.06 / 1.31 * 100), "about two points for loose over loose")
+        #expect(isClose(taken(liked), 0.45 * 0.06 / 1.37 * 100), "about two points for loose over loose")
         #expect(isClose(liked.ranked - scored(allLoose, StylePreferences()).ranked, share + taken(liked)))
         #expect(isClose(liked.fitPoints, share + taken(liked)))
         #expect(liked.fitLeaning == .relaxed)

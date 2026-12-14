@@ -5,6 +5,9 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **Outfits whose pieces don't belong together no longer rate Great.** Running shoes with a wool shirt jacket, or
+  a linen shirt under a varsity jacket, now rate lower and come further down. Running kit is still fine for a run,
+  a hike, the beach and a trip, and a rain jacket over linen is fine on a rainy day.
 - **Fewer "Apple couldn't verify this iPhone" rows when you add many photos at once.** FitMe now asks Apple to
   confirm one request at a time and quietly tries again when that fails, before showing anything.
 - **After deleting and reinstalling FitMe, AI features work again by themselves.** A reinstalled copy could fail

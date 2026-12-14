@@ -252,8 +252,9 @@ public enum Finishing {
         return belt == shoes
     }
 
-    /// The extra's aesthetic against each tagged piece of clothing, the weakest counting as much as the average
-    /// (as `OutfitScorer.styleCoherence` does between the clothes). Untagged pieces go with anything.
+    /// The extra's aesthetic against each tagged piece of clothing by their best-mixing pair of tags
+    /// (`StyleTag.bestMix`), the weakest counting as much as the average. Untagged pieces go with anything. The
+    /// clothes are judged among themselves by every tag (`StyleTag.mix`).
     static func styleFit(_ extra: Item, with clothes: [Item]) -> Double {
         guard !extra.styleTags.isEmpty else { return 1 }
         let mixes = clothes.map(\.styleTags).filter { !$0.isEmpty }.map { StyleTag.bestMix(extra.styleTags, $0) }

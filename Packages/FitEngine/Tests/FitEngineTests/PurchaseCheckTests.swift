@@ -332,21 +332,28 @@ struct PurchaseCheckTests {
     /// taken out of it, so a change to the baseline shows here.
     @Test func analyzeGivesWhatItGaveBefore() {
         let full = analyzer.analyze(Fixtures.closet)
-        #expect(full.totalLooks == 1586)
-        #expect(full.looksByItem["b04"] == 85)
+        #expect(full.totalLooks == 1574)
+        #expect(full.looksByItem["b04"] == 83)
         #expect(full.looksByItem["t12"] == 18)
         #expect(full.looksByItem["d04"] == 2)
         #expect(full.looksByItem["s01"] == 99)
         #expect(full.gaps.isEmpty)
 
         let coatless = analyzer.analyze(Fixtures.closet.filter { $0.category != .outerwear })
-        #expect(coatless.totalLooks == 1562)
+        #expect(coatless.totalLooks == 1548)
         #expect(coatless.gaps.map(\.item.id) == ["gap-camel-overcoat", "gap-rain-jacket", "gap-denim-jacket"])
         #expect(coatless.gaps.map(\.newOutfits) == [50, 13, 1])
         let examples = coatless.gaps.first?.examples ?? []
         #expect(examples.map { ClosetAnalyzer.lookKey($0.outfit) } == ["t17+b01+s01", "t07+b03+s02", "t11+b06+s06"])
         #expect(examples.map(\.context.occasion) == [.casual, .smartCasual, .formal])
         #expect(examples.allSatisfy { $0.context.weather.feelsLikeC == 4 })
+    }
+
+    /// The fixture's grey hoodie, tagged sporty before the tag meant "made for exercise", with beige chinos and white
+    /// sneakers: an everyday look that a clash of kinds of clothes must not take out of the closet's looks.
+    @Test func aHoodieWithChinosStaysALook() {
+        let looks = analyzer.baseline(for: Fixtures.closet).outfits.keys.map(\.look)
+        #expect(looks.contains("t19+b04+s01"))
     }
 }
 

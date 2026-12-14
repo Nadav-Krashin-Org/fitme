@@ -5,6 +5,30 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-14: Every style tag counts, and a clash of kinds of clothes keeps an outfit below great
+
+- **Context:** Nadav was suggested a Lakers varsity jacket over a navy linen band-collar shirt, and lime Hoka
+  running shoes with a brown wool shirt jacket, both rated well. Matching "needs style compatibility, not just dress
+  code".
+- **Decision:**
+  - Two pieces' tags mix by every tag (`StyleTag.mix`: each tag's best match on the other piece, averaged both
+    ways), not by their best-mixing pair, so one broad tag (outdoor) can't make running shoes go with a wool shirt
+    jacket. The style weight goes from 0.10 to 0.16; from 0.17 a rainy-day look without a rain jacket gets in.
+  - A new factor, `clash` (`OutfitScorer.clash`), scales the blend to 0.88 when exercise kit sits beside a refined
+    piece, or linen sits under a heavy jacket. A perfect outfit then scores 88, below great; learned liking can
+    still lift it.
+  - Exercise kit is a sporty piece that is trainers (shoes up to warmth 3) or technical cloth not also tagged
+    outdoor. Old loose sporty tags on cotton hoodies, sweatshirts and fleeces don't count, nor do boots, technical
+    hiking trousers or any jacket. Refined is formality 4 and up, or clothing in linen, wool, cashmere, silk,
+    flannel, suede or corduroy, never a sporty formality-1 piece.
+  - Sport, hike, beach and travel have no exercise-kit clash. A water-resistant jacket on a rainy day is no linen
+    clash.
+- **Left out:** extras still mix by best pair (`StyleTag.bestMix`); untagged running shoes escape (the tagging
+  prompt tags them sporty). Existing item tags are not rewritten.
+- **Reviewed by:** the session, Codex (sol) and Fable over four rounds.
+- **Supersedes:** in "2026-11-14: Style coherence from the pieces' style tags", the weight 0.10 and "each pair of
+  tagged pieces takes its best-mixing tags".
+
 ### 2026-12-14: CI boots the Simulator before the app tests need it
 
 - **Context:** with β waiting for the checks, push to TestFlight took about 31 minutes, 15.5 of them the app
