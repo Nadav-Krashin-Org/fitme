@@ -5,6 +5,15 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-14: "Why this outfit" says only what the scoring backs
+
+Nadav asked for a short explanation of each outfit. The engine decides what is true (`OutfitScorer.reasons`);
+the app only words it. Each reason needs evidence beyond a high score (measured colors whose shown names match the
+engine's buckets; the pieces that stay on comfortable at the temperature named; no dress-code rule broken), and no
+reason is said when it can't be backed: no sentence beats a false one. Weak points are never listed; the rating
+word already says that. Trip days give no weather reason (the plan dresses for the middle of the day; the card
+shows the range). "Like outfits you've worn" is left out: the engine folds likes and wears into one affinity.
+
 ### 2026-12-14: A layer asked for gets its jacket, and long trousers lose ground in real heat
 
 - **Context:** at feels-like +8° with "runs warm", "Outfits with this" for Nadav's olive half-zip said nothing in his

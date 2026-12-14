@@ -70,14 +70,17 @@ struct TripPlanner: Sendable {
     ) -> ScoredOutfit? {
         let outfit = Outfit(items: planned.itemIDs.compactMap { itemsByID[$0] })
         // Its clothes may have been deleted since; a bag alone isn't an outfit.
-        guard !outfit.items.isEmpty, let day = details.days[safe: planned.dayIndex] else { return nil }
-        let context = OutfitContext(
-            occasion: planned.occasion,
-            weather: day.weather.dressFor,
-            date: day.date,
-            profile: profile
-        )
+        guard !outfit.items.isEmpty, let context = context(for: planned, in: details, profile: profile) else {
+            return nil
+        }
         return ScoredOutfit(outfit: outfit, breakdown: OutfitScorer().score(outfit, context: context))
+    }
+
+    /// The day and occasion a planned outfit is for, as the plan dressed it: the middle of the day's range.
+    static func context(for planned: PlannedOutfit, in details: TripDetails, profile: StyleProfile?) -> OutfitContext? {
+        details.days[safe: planned.dayIndex].map { day in
+            OutfitContext(occasion: planned.occasion, weather: day.weather.dressFor, date: day.date, profile: profile)
+        }
     }
 
     /// Per item: how many finished trips it was packed for and never worn.

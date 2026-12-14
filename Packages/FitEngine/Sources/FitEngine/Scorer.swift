@@ -105,14 +105,7 @@ public struct OutfitScorer: Sendable {
     /// classic accent both score well; neither wins by itself. More than two accent colors, or more than three colors
     /// in all, looks busy. `palette` is how much color the user is in the mood for.
     public static func colorHarmony(_ outfit: Outfit, palette: Palette = .balanced) -> Double {
-        // One representative shade per named color.
-        var colors: [(style: StyleColor, lch: OKLCH)] = []
-        for color in outfit.items.flatMap(\.significantColors) {
-            let style = StyleColor(color.lch)
-            if !colors.contains(where: { $0.style == style }) {
-                colors.append((style, color.lch))
-            }
-        }
+        let colors = shades(of: outfit).map { (style: $0.style, lch: $0.shade.lch) }
         var pairs: [Double] = []
         for (i, a) in colors.enumerated() {
             for b in colors[(i + 1)...] {

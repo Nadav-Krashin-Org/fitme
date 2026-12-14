@@ -136,7 +136,7 @@ struct OutfitPlanner: View {
         }
         .toast(model.toast) { model.toast = nil }
         .sheet(item: $selection) {
-            OutfitDetailView(outfit: $0.outfit, occasion: $0.occasion, swapping: $0.swapping)
+            OutfitDetailView(outfit: $0.outfit, occasion: $0.occasion, context: $0.context, swapping: $0.swapping)
         }
         .sheet(isPresented: $isShowingGuide) {
             DressCodeGuideView()
@@ -228,17 +228,29 @@ struct OutfitPlanner: View {
                 }
             },
             onOpen: {
-                selection = OutfitSelection(outfit: outfit.outfit, occasion: model.occasion, swapping: swapping)
+                // What this card's outfit was scored for: the stylist's picks come from a search of their own.
+                let scoredFor = reason == nil ? model.suggestedFor : model.pickedFor
+                selection = OutfitSelection(
+                    outfit: outfit.outfit,
+                    occasion: scoredFor?.occasion ?? model.occasion,
+                    context: scoredFor,
+                    swapping: swapping(scoredFor: scoredFor)
+                )
             },
             openLabel: "See pieces or swap one"
         )
     }
 
-    /// Swaps on Today come from the whole closet and replace the suggestion in place.
-    private var swapping: OutfitDetailView.Swapping {
+    /// Swaps on Today come from the whole closet and replace the suggestion in place. They are scored for the day
+    /// the outfit was (`scoredFor`), which the open detail explains them by, whatever the controls say by then.
+    private func swapping(scoredFor: OutfitContext?) -> OutfitDetailView.Swapping {
         .init(
-            options: { piece, outfit in model.swaps(replacing: piece, in: outfit, closet: closet, profile: profile) },
-            additions: { kind, outfit in model.additions(of: kind, to: outfit, closet: closet, profile: profile) },
+            options: { piece, outfit in
+                model.swaps(replacing: piece, in: outfit, closet: closet, profile: profile, scoredFor: scoredFor)
+            },
+            additions: { kind, outfit in
+                model.additions(of: kind, to: outfit, closet: closet, profile: profile, scoredFor: scoredFor)
+            },
             apply: { from, swapped in model.replace(from, with: swapped) },
             isCurrent: { model.isSuggested($0) }
         )

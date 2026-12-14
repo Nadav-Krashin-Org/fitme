@@ -5,6 +5,9 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **The outfit screen says why an outfit works,** in a sentence or two: its colors, whether it's warm or light
+  enough and what comes off later, the dress code, shoes that go with the trousers, and what you chose in Your
+  style. Each part shows only when the outfit's scoring backs it up.
 - **"Lounge" is now "Gym & lounge",** and a short guide explains the dress codes, the occasions and the styles. It
   opens from the ⓘ next to Today's occasions and next to the Closet filter's dress codes.
 - **"Outfits with this" for a fleece or half-zip on a cold morning puts a jacket over it,** instead of saying

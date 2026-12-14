@@ -123,7 +123,7 @@ Goal: at least 70% of top-5 suggestions rated "I'd wear that" over two weeks.
         "Great" at 31°.
   - [ ] C. Tagging: retro trainers aren't sporty, running gear isn't lounge, two color misses.
   - [x] D. "Lounge" as "Gym & lounge", and a guide to dress codes, occasions and styles (ⓘ on Today and the filter).
-  - [ ] E. A short "why this outfit" line.
+  - [x] E. A short "why this outfit" line on the outfit screen.
   - [ ] Extras mix by every tag too (they still use the best pair).
   - [ ] "Wear this piece on a trip day" (`TripInProgress`) gets no jacket allowance for a mid layer asked for.
   - [ ] A denim jacket with no rain cover still rates great on a rainy day; only the weather score keeps it out.

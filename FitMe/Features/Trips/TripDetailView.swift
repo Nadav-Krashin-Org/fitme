@@ -275,12 +275,8 @@ private struct TripOutfitCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Badge(text: planned.occasion.title, tint: Theme.tint(for: planned.occasion))
-            if let scored = TripPlanner.scored(
-                planned,
-                in: details,
-                itemsByID: itemsByID,
-                profile: .wardrobeOnly(wardrobe)
-            ) {
+            let profile = StyleProfile.wardrobeOnly(wardrobe)
+            if let scored = TripPlanner.scored(planned, in: details, itemsByID: itemsByID, profile: profile) {
                 TripWearReader(planned: planned, outfitID: scored.outfit.id) { wear in
                     // Worn: this wear's own photo, which the control below adds or removes. Not worn yet: the
                     // latest photo kept of the outfit, from whenever it was worn before.
@@ -289,7 +285,16 @@ private struct TripOutfitCard: View {
                         image: { recordsByID[$0]?.cutout },
                         height: 200,
                         entry: wear,
-                        onOpen: { selection = OutfitSelection(outfit: scored.outfit, occasion: planned.occasion) }
+                        onOpen: {
+                            // Explained by what the card's rating was scored with, less the weather: the
+                            // card shows the day's range, and the plan dressed it for the middle of that.
+                            selection = OutfitSelection(
+                                outfit: scored.outfit,
+                                occasion: planned.occasion,
+                                context: TripPlanner.context(for: planned, in: details, profile: profile),
+                                explainsWeather: false
+                            )
+                        }
                     )
                 }
                 Text(OutfitCard.title(for: scored.outfit))
@@ -343,7 +348,11 @@ private struct TripOutfitCard: View {
             }
         }
         .card()
-        .sheet(item: $selection) { OutfitDetailView(outfit: $0.outfit, occasion: $0.occasion) }
+        .sheet(item: $selection) {
+            OutfitDetailView(
+                outfit: $0.outfit, occasion: $0.occasion, context: $0.context, explainsWeather: $0.explainsWeather
+            )
+        }
     }
 }
 

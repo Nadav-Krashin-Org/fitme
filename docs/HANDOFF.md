@@ -2616,7 +2616,14 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
   `FitMe/UI/DressCodeGuide.swift`, each occasion line citing the engine rule it reflects; keep them true when a rule
   changes. Also held for the Simulator check: Today's chips row with the ⓘ, the guide sheet, the guide over the
   Closet filter (picks kept), "Gym & lounge" in the filter and editor at large text sizes.
-- **Left:** C (tagging prompt) and E (a "why this outfit" line); the roadmap lists them with the leftovers.
+- **E, "why this outfit"** (the commit after D): the engine's `OutfitScorer.reasons` (OutfitReasons.swift) says
+  only what the scoring backs; `FitMe/UI/OutfitExplanation.swift` words it, at most two sentences. Three review
+  rounds (the session, Codex, Fable) removed false sentences: colors named differently from the engine's buckets,
+  "light enough" with a hoodie or suit jacket on, the rain jacket "coming off", trip days quoting the plan's
+  midpoint (trips now say nothing about weather), taste credited on cold fallbacks, "dressed right" for an outfit
+  the dress-code rules reject. Today keeps the context each suggestion, pick and swap was scored with. Held for the
+  Simulator check: the line under the title, wrapping at large text, a swap, a trip outfit after editing a piece.
+- **Left:** C (tagging prompt); the roadmap lists it with the leftovers.
 
 ## CI boots the Simulator early (2026-12-14)
 

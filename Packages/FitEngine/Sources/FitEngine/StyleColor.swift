@@ -116,3 +116,18 @@ extension Item {
         fabric == .denim || primaryColor.map { StyleColor($0.lch) == .denim } == true
     }
 }
+
+extension OutfitScorer {
+    /// The colors an outfit is judged by: one representative shade per named color, in the order worn from the
+    /// outside in.
+    static func shades(of outfit: Outfit) -> [(style: StyleColor, shade: ItemColor)] {
+        var shades: [(style: StyleColor, shade: ItemColor)] = []
+        for color in outfit.items.flatMap(\.significantColors) {
+            let style = StyleColor(color.lch)
+            if !shades.contains(where: { $0.style == style }) {
+                shades.append((style, color))
+            }
+        }
+        return shades
+    }
+}

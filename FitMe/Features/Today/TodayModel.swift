@@ -48,6 +48,12 @@ final class TodayModel {
     private var forecastNowC: Double?
     private var forecastRange: ClosedRange<Double>?
     private(set) var suggestions: [ScoredOutfit] = []
+    /// The day, occasion and taste `suggestions` were found for. Not always what the controls show now: while a
+    /// search runs after a change of occasion or temperature the old outfits stay on screen, and one opened then
+    /// is explained by what it was suggested for.
+    private(set) var suggestedFor: OutfitContext?
+    /// The same for the stylist's picks: they come from a search of their own, made when the stylist was asked.
+    private(set) var pickedFor: OutfitContext?
     /// Outfits hidden with 👎 this session.
     private(set) var dismissed: Set<String> = []
     /// The latest confirmation to show, if any.
@@ -138,8 +144,10 @@ final class TodayModel {
         latestStylistRequest += 1
         stylist = .idle
         closetBeingSearched = closet
-        let found = await search(closet, context(profile: profile), Self.suggestionCount, anchor(in: closet))
+        let context = context(profile: profile)
+        let found = await search(closet, context, Self.suggestionCount, anchor(in: closet))
         guard refresh == latestRefresh else { return }
+        suggestedFor = context
         closetBeingSearched = nil
         // `dismissed` as it is now: an outfit hidden while the search ran isn't in the profile the search used.
         suggestions = found.filter { !dismissed.contains($0.id) }
@@ -238,31 +246,6 @@ final class TodayModel {
     }
 
     // MARK: Swap one piece
-
-    /// Versions of an outfit with one piece changed, for today's occasion and weather. On "Outfits with this" they
-    /// are judged as the outfit was, so one whose layer got a jacket over it can still change its shoes.
-    func swaps(replacing piece: Item, in outfit: Outfit, closet: [Item], profile: StyleProfile) -> [ScoredOutfit] {
-        generator.swaps(
-            replacing: piece,
-            in: outfit,
-            from: closet,
-            context: context(profile: profile),
-            builtAround: anchor,
-            coldCause: coldCause(of: outfit)
-        )
-    }
-
-    /// Versions of an outfit with an extra of a kind it goes without, for today's occasion and weather.
-    func additions(of kind: ItemCategory, to outfit: Outfit, closet: [Item], profile: StyleProfile) -> [ScoredOutfit] {
-        let context = context(profile: profile)
-        return generator.additions(
-            of: kind,
-            to: outfit,
-            from: closet,
-            context: context,
-            coldCause: coldCause(of: outfit)
-        )
-    }
 
     /// Puts a swapped version where the suggestion was. When only the extras changed, the card keeps its score (a ♥
     /// since then mustn't move its match), and a stylist pick of the same clothes changes with it: its reason is
@@ -374,6 +357,7 @@ final class TodayModel {
             guard request == latestStylistRequest else { return }
             // A pick of clothes already suggested wears the extras that suggestion has now (the user may have
             // changed them), so the two cards for one outfit never disagree.
+            pickedFor = context
             stylist = .picked(picks.map { pick in
                 guard let shown = suggestions.first(where: { $0.id == pick.outfit.id }) else { return pick }
                 return StylistPick(outfit: pick.outfit.wearing(shown.outfit), reason: pick.reason)
@@ -404,6 +388,46 @@ private extension Double {
 }
 
 extension TodayModel {
+    /// Versions of an outfit with one piece changed, for today's occasion and weather. On "Outfits with this" they
+    /// are judged as the outfit was, so one whose layer got a jacket over it can still change its shoes.
+    ///
+    /// `scoredFor` is the day the outfit was suggested for, when its detail holds one: the versions are scored
+    /// for that day, not for controls changed since, so the detail explains them by what they were scored with.
+    func swaps(
+        replacing piece: Item,
+        in outfit: Outfit,
+        closet: [Item],
+        profile: StyleProfile,
+        scoredFor: OutfitContext? = nil
+    ) -> [ScoredOutfit] {
+        generator.swaps(
+            replacing: piece,
+            in: outfit,
+            from: closet,
+            context: scoredFor ?? context(profile: profile),
+            builtAround: anchor,
+            coldCause: coldCause(of: outfit)
+        )
+    }
+
+    /// Versions of an outfit with an extra of a kind it goes without, for today's occasion and weather.
+    func additions(
+        of kind: ItemCategory,
+        to outfit: Outfit,
+        closet: [Item],
+        profile: StyleProfile,
+        scoredFor: OutfitContext? = nil
+    ) -> [ScoredOutfit] {
+        let context = scoredFor ?? context(profile: profile)
+        return generator.additions(
+            of: kind,
+            to: outfit,
+            from: closet,
+            context: context,
+            coldCause: coldCause(of: outfit)
+        )
+    }
+
     /// Why the suggestion in these clothes is shown though it's too cold for the day, if it is: a version of it with
     /// another bag is too cold for the same reason.
     private func coldCause(of outfit: Outfit) -> ColdCause? {

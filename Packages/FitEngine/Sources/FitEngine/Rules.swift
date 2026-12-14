@@ -208,7 +208,7 @@ public enum Rules {
     }
 
     /// More than a step short of the warmth the coolest part of the day calls for.
-    private static func isTooCold(_ outfit: Outfit, weather: Weather) -> Bool {
+    static func isTooCold(_ outfit: Outfit, weather: Weather) -> Bool {
         upperWarmth(of: outfit) < Weather.warmthTarget(at: weather.coolestC).lowerBound - 1
     }
 

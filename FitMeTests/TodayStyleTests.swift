@@ -66,6 +66,46 @@ struct TodayStyleTests {
         #expect(model.suggestions.map(\.id) == ["t07+b04+s03"])
     }
 
+    /// The occasion changes and the new search is still out: the outfits on screen are the casual ones, and one
+    /// opened now is explained as a casual outfit, not by the occasion the controls show.
+    @Test func outfitsStillOnScreenKeepTheDayTheyWereSuggestedFor() async {
+        let gate = GatedSearch()
+        let model = makeTodayModel(search: gate.search)
+        await model.refresh(closet: closet, profile: StyleProfile())
+        #expect(model.suggestedFor?.occasion == .casual)
+        let shown = model.suggestions.map(\.id)
+        gate.hold()
+
+        model.occasion = .work
+        let search = Task { [closet] in await model.refresh(closet: closet, profile: StyleProfile()) }
+        await waitUntil { gate.arrived == 1 }
+        #expect(model.suggestions.map(\.id) == shown)
+        #expect(model.suggestedFor?.occasion == .casual)
+
+        gate.release(0)
+        await search.value
+        #expect(model.suggestedFor?.occasion == .work)
+    }
+
+    /// The stylist is asked on a casual day, then the occasion changes: its picks stay casual ones. And a swap in an
+    /// outfit's detail is scored for the day the outfit was suggested for, not for the controls as they are now.
+    @Test func picksAndSwapsKeepTheDayTheirOutfitWasScoredFor() async throws {
+        let model = makeTodayModel()
+        await model.refresh(closet: closet, profile: StyleProfile())
+        await model.askStylist(closet: closet, profile: StyleProfile())
+        let day = try #require(model.suggestedFor)
+        let outfit = try #require(model.suggestions.first?.outfit)
+        let shoes = try #require(outfit.shoes)
+
+        model.occasion = .work
+        model.feelsLikeC = 2
+        #expect(model.pickedFor?.occasion == .casual)
+        let swaps = model.swaps(replacing: shoes, in: outfit, closet: closet, profile: StyleProfile(), scoredFor: day)
+        #expect(!swaps.isEmpty)
+        #expect(swaps == OutfitGenerator().swaps(replacing: shoes, in: outfit, from: closet, context: day))
+        #expect(swaps != model.swaps(replacing: shoes, in: outfit, closet: closet, profile: StyleProfile()))
+    }
+
     /// Hide an outfit, change the day (a new search starts, with the outfit still hidden), and tap Undo before that
     /// search is back. The outfit stays: not when the search under way arrives, and not after the one Undo started.
     @Test func anUndoWhileSuggestionsLoadIsKept() async throws {

@@ -19,8 +19,14 @@ struct OutfitDetailView: View {
     }
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(TemperatureUnitModel.self) private var temperatureUnit
     @Query private var records: [ItemRecord]
     var occasion: Occasion?
+    /// The day and occasion the outfit was suggested for, where that is known (Today, "Outfits with this", a trip
+    /// day): what its explanation is judged against. A saved or worn outfit, or one from the chat, has none.
+    var context: OutfitContext?
+    /// False on a trip day: its card shows the day's weather, and the plan dressed it for the middle of that.
+    var explainsWeather = true
     var swapping: Swapping?
     /// The swaps on offer: none once the outfit is no longer where it came from.
     private var offered: Swapping? {
@@ -33,9 +39,17 @@ struct OutfitDetailView: View {
     /// The kind of extra whose choices are showing under "Add a …".
     @State private var addingKind: ItemCategory?
 
-    init(outfit: Outfit, occasion: Occasion? = nil, swapping: Swapping? = nil) {
+    init(
+        outfit: Outfit,
+        occasion: Occasion? = nil,
+        context: OutfitContext? = nil,
+        explainsWeather: Bool = true,
+        swapping: Swapping? = nil
+    ) {
         _outfit = State(initialValue: outfit)
         self.occasion = occasion
+        self.context = context
+        self.explainsWeather = explainsWeather
         self.swapping = swapping
     }
 
@@ -56,6 +70,18 @@ struct OutfitDetailView: View {
                         Text(Self.howToWear(outfit))
                             .font(.callout)
                             .foregroundStyle(Theme.inkMuted)
+                        // From the outfit as it is now, so a swap or an edited piece changes what is said.
+                        if let why = OutfitExplanation.text(
+                            for: outfit,
+                            context: context,
+                            sayingWeather: explainsWeather,
+                            unit: temperatureUnit.unit
+                        ) {
+                            Text(why)
+                                .font(.callout)
+                                .foregroundStyle(Theme.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(Self.wearingOrder(outfit)) { item in
@@ -90,13 +116,19 @@ struct OutfitDetailView: View {
             .editorialCanvas()
             .navigationTitle("The outfit")
             .navigationBarTitleDisplayMode(.inline)
-            // Only where swaps are offered: a saved or worn outfit shows what it was.
+            // Only an outfit made of the closet as it is. One that can be swapped keeps its clothes; a trip day's
+            // (a day, and no swaps here) is rebuilt as its card is, and closes when the card has nothing left to
+            // show. A saved or worn outfit shows what it was.
             .onChange(of: records.map { EditableItem($0.item) }) {
-                guard swapping != nil else { return }
-                outfit = Self.current(
-                    outfit,
-                    in: Dictionary(records.map { ($0.itemID, $0.item) }) { first, _ in first }
-                )
+                let closet = Dictionary(records.map { ($0.itemID, $0.item) }) { first, _ in first }
+                if swapping != nil {
+                    outfit = Self.current(outfit, in: closet)
+                } else if context != nil {
+                    outfit = Self.asPlanned(outfit, in: closet)
+                    if outfit.items.isEmpty {
+                        dismiss()
+                    }
+                }
             }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
@@ -104,6 +136,13 @@ struct OutfitDetailView: View {
                 }
             }
         }
+    }
+
+    /// A planned outfit as the closet has its pieces now, the way a trip day's card builds it: a piece filed under
+    /// another category since takes its new place (the card rates it there, so the explanation must too), and one
+    /// deleted is gone.
+    static func asPlanned(_ outfit: Outfit, in closet: [String: Item]) -> Outfit {
+        Outfit(items: (outfit.items + outfit.extras).compactMap { closet[$0.id] })
     }
 
     private func pieceRow(_ item: Item, record: ItemRecord?) -> some View {
@@ -300,6 +339,7 @@ struct OutfitDetailView: View {
     let items = PreviewData.items
     OutfitDetailView(outfit: Outfit(items: [items[0], items[2], items[4], items[6]]), occasion: .casual)
         .environment(\.dependencies, .preview())
+        .environment(PreviewData.temperatureUnit)
         .modelContainer(PreviewData.container)
 }
 #endif
@@ -308,6 +348,9 @@ struct OutfitDetailView: View {
 struct OutfitSelection: Identifiable {
     let outfit: Outfit
     var occasion: Occasion?
+    /// The day it was suggested for, when it was (`OutfitDetailView.context`).
+    var context: OutfitContext?
+    var explainsWeather = true
     var swapping: OutfitDetailView.Swapping?
 
     var id: String {
