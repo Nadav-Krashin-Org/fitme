@@ -29,6 +29,9 @@ final class ItemRecord: StudioPhotoHolding {
 
     /// Original photo (JPEG) and the item cut out on a transparent square (PNG). Stored outside the database file.
     @Attribute(.externalStorage) var photo: Data?
+    /// A photo of the piece's back (JPEG), shown beside the front on its screen. Nothing styles, colors or tags the
+    /// piece from it. Nil when there isn't one, as for every piece from before it could be added.
+    @Attribute(.externalStorage) var backPhoto: Data?
     /// The cutout shown: the phone's, or the studio photo (see `StudioPhotoHolding`). Pieces from before studio
     /// photos have only this.
     @Attribute(.externalStorage) var cutout: Data?

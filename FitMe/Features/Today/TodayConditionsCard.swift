@@ -28,6 +28,15 @@ struct TodayConditionsCard: View {
                 .foregroundStyle(Theme.terracotta)
                 .accessibilityLabel(isOpen ? "Done changing" : "Change temperature, rain and colors")
             }
+            // On a line of its own under the summary: beside "Change" it would leave the summary a narrow column. Above
+            // the controls when they're open, so it's in the same place either way.
+            if model.isOffForecast {
+                Button("Use today's weather", systemImage: "arrow.uturn.backward") {
+                    withAnimation(.easeInOut(duration: 0.2)) { model.resetToForecast() }
+                }
+                .buttonStyle(.pill(.quiet))
+                .accessibilityLabel("Set temperature and rain back to today's forecast")
+            }
             if isOpen {
                 controls
             }

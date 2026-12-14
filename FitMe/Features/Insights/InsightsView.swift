@@ -12,6 +12,8 @@ struct InsightsView: View {
     @State private var model: InsightsModel?
     /// The suggested piece whose example outfits are showing.
     @State private var openGap: GapSuggestion?
+    /// A closet piece opened from its preview's menu, which can't hold a navigation link.
+    @State private var openedItemID: String?
 
     /// How many resting pieces to list before summarizing the rest.
     private static let restingLimit = 8
@@ -44,6 +46,11 @@ struct InsightsView: View {
         .navigationTitle("Insights")
         .navigationBarTitleDisplayMode(.inline)
         .editorialCanvas()
+        .navigationDestination(item: $openedItemID) { id in
+            if let record = recordsByID[id] {
+                ItemDetailView(record: record)
+            }
+        }
         .sheet(item: $openGap) { gap in
             GapExamplesView(gap: gap, wardrobe: Wardrobe(chosen: wardrobe), closetImage: { recordsByID[$0]?.cutout })
         }
@@ -88,7 +95,8 @@ struct InsightsView: View {
                     gap: gap,
                     wardrobe: Wardrobe(chosen: wardrobe),
                     record: { recordsByID[$0] },
-                    onOpen: { openGap = gap }
+                    onOpen: { openGap = gap },
+                    openItem: { openedItemID = $0 }
                 )
                 .disabled(model?.isRefreshing ?? false)
             }
@@ -111,7 +119,11 @@ struct InsightsView: View {
                     .foregroundStyle(Theme.inkMuted)
                     .padding(.bottom, 6)
                 ForEach(hard) { record in
-                    ItemLinkRow(record: record, detail: Self.looksText(insights.looksByItem[record.itemID] ?? 0))
+                    ItemLinkRow(
+                        record: record,
+                        detail: Self.looksText(insights.looksByItem[record.itemID] ?? 0),
+                        open: { openedItemID = record.itemID }
+                    )
                 }
             }
             .card()
@@ -125,7 +137,11 @@ struct InsightsView: View {
             SectionTitle(text: "Easiest to style")
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(top) { record in
-                    ItemLinkRow(record: record, detail: Self.looksText(insights.looksByItem[record.itemID] ?? 0))
+                    ItemLinkRow(
+                        record: record,
+                        detail: Self.looksText(insights.looksByItem[record.itemID] ?? 0),
+                        open: { openedItemID = record.itemID }
+                    )
                 }
             }
             .card()
@@ -149,7 +165,11 @@ struct InsightsView: View {
             SectionTitle(text: "Resting in the closet")
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(resting.prefix(Self.restingLimit)) { record in
-                    ItemLinkRow(record: record, detail: Self.restingText(record))
+                    ItemLinkRow(
+                        record: record,
+                        detail: Self.restingText(record),
+                        open: { openedItemID = record.itemID }
+                    )
                 }
                 if resting.count > Self.restingLimit {
                     Text("and \(resting.count - Self.restingLimit) more")
@@ -169,10 +189,12 @@ struct InsightsView: View {
     }
 }
 
-/// An item with a one-line note, opening its detail screen.
+/// An item with a one-line note, opening its detail screen. Pressed and held, it shows the piece up close.
 private struct ItemLinkRow: View {
     let record: ItemRecord
     let detail: String
+    /// Opens the detail screen from the preview's menu.
+    let open: () -> Void
 
     var body: some View {
         NavigationLink(value: record.itemID) {
@@ -191,6 +213,7 @@ private struct ItemLinkRow: View {
             .contentShape(.rect)
         }
         .buttonStyle(.plain)
+        .itemPreview(record.item, image: record.cutout, perform: open)
     }
 }
 

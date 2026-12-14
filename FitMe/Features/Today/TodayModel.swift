@@ -127,11 +127,10 @@ final class TodayModel {
     /// starting point, not weather, and one set by hand is for today's suggestions.
     var knownWeather: Weather? {
         guard case let .loaded(forecast) = weather else { return nil }
-        let (low, high) = (forecast.feelsLikeMinC, forecast.feelsLikeMaxC)
         return Weather(
             feelsLikeC: forecast.feelsLikeNowC,
             precipitationChance: forecast.precipitationChance,
-            dayRange: min(low, high) ... max(low, high)
+            dayRange: Self.dayRange(of: forecast)
         )
     }
 
@@ -293,18 +292,24 @@ final class TodayModel {
         weather = .loading
         do {
             let forecast = try await weatherService.forecastHere()
-            feelsLikeC = forecast.feelsLikeNowC.rounded().clamped(to: Self.temperatureRange)
-            forecastNowC = feelsLikeC
-            let (low, high) = (forecast.feelsLikeMinC, forecast.feelsLikeMaxC)
-            forecastRange = min(low, high) ... max(low, high)
-            isRainy = Weather(feelsLikeC: forecast.feelsLikeNowC, precipitationChance: forecast.precipitationChance)
-                .isRainy
             weather = .loaded(forecast)
+            resetToForecast()
         } catch WeatherError.locationDenied {
             weather = .locationOff
         } catch {
             weather = .failed((error as? WeatherError)?.userMessage ?? WeatherError.unavailable.userMessage)
         }
+    }
+
+    /// Sets the temperature and rain to the loaded forecast's, as when it arrived: also "Use today's weather", after
+    /// either was changed by hand. The day's range applies again with it. Without a forecast there is nothing to go
+    /// back to, and what was set stays.
+    func resetToForecast() {
+        guard case let .loaded(forecast) = weather else { return }
+        feelsLikeC = Self.feelsLike(in: forecast)
+        forecastNowC = feelsLikeC
+        forecastRange = Self.dayRange(of: forecast)
+        isRainy = Self.isRainy(in: forecast)
     }
 
     // MARK: Calendar
@@ -378,12 +383,6 @@ final class TodayModel {
         anchor: Item?
     ) async -> [ScoredOutfit] {
         generator.suggest(from: closet, context: context, limit: limit, mustInclude: anchor)
-    }
-}
-
-private extension Double {
-    func clamped(to range: ClosedRange<Double>) -> Double {
-        min(max(self, range.lowerBound), range.upperBound)
     }
 }
 

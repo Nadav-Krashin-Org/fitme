@@ -26,6 +26,7 @@ struct ClosetFileFixture {
         item.originalCutout = Self.photo(3)
         item.studioCutout = Self.photo(4)
         item.studioSource = Self.photo(5)
+        item.backPhoto = Self.photo(12)
         item.ownerColors = Self.ownerColors
         context.insert(item)
         let draft = CaptureDraft(originalImage: Self.photo(6), createdAt: Self.now)

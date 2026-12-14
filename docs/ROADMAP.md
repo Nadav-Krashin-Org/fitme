@@ -132,6 +132,14 @@ Goal: at least 70% of top-5 suggestions rated "I'd wear that" over two weeks.
       Changing them moves them out of Sport and Hike days: needs its own check.
     - [ ] The Style ⓘ opens the guide at its top, not at Styles.
   - [ ] Today can flash "Nothing in your closet suits…" just after launch, before its suggestions.
+  - Batch 4 (Nadav, 2026-12-14: small UI):
+    - [x] Long-press a piece in Insights for a bigger preview ("Open" goes to its screen; a staple offers "See
+      examples").
+    - [x] "Use today's weather" on Today after the temperature or rain was changed by hand.
+    - [x] A back photo for an item (shown beside the front on its screen; carried in closet exports).
+  - [ ] "Outfits with this" on the item screen shows a faint mark where its chevron should be (before batch 4 too).
+  - [ ] At larger text Today's "Mixed" color chip breaks as "Mixe / d" (not checked against earlier builds).
+  - Batch 3 (sleeves; a tee under a long sleeve): waits for Nadav's answer on what he meant (asked 2026-12-14).
   - [x] D. "Lounge" as "Gym & lounge", and a guide to dress codes, occasions and styles (ⓘ on Today and the filter).
   - [x] E. A short "why this outfit" line on the outfit screen.
   - [ ] "Gym & lounge" (a dress code) and "sporty" (a style) read like the same thing (Nadav, 2026-12-14: "What

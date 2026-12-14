@@ -88,9 +88,8 @@ func loaders(_ images: [Data?]) -> [@Sendable () async -> Data?] {
 }
 
 struct FakeWeather: WeatherProviding {
-    var result: Result<DayForecast, WeatherError> = .success(
-        DayForecast(feelsLikeNowC: 8.6, feelsLikeMinC: 5, feelsLikeMaxC: 12, precipitationChance: 0.7)
-    )
+    /// What the next request gets; a test can change it, as when the forecast later fails.
+    let result: Box<Result<DayForecast, WeatherError>>
     /// What the system says about location; a test can change it, as someone does in Settings.
     let access = Box(LocationAccess.granted)
     /// How often the forecast (and with it, the location) was asked for.
@@ -102,7 +101,7 @@ struct FakeWeather: WeatherProviding {
         ),
         locationAccess: LocationAccess = .granted
     ) {
-        self.result = result
+        self.result = Box(result)
         access.value = locationAccess
     }
 
@@ -112,7 +111,7 @@ struct FakeWeather: WeatherProviding {
 
     func forecastHere() async throws -> DayForecast {
         requests.add()
-        return try result.get()
+        return try result.value.get()
     }
 }
 

@@ -2676,6 +2676,19 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
   prompt still say "sporty", so no piece's tags changed. The guide's Styles part opens with how a style differs from
   a dress code. Checked in the Simulator (filter, guide, item editor, larger text); not looked at: Your style's list
   and a stylist reply (covered by tests).
+- **Batch 4 (Nadav's small UI batch):** a long-press preview on Insights' pieces (shared `ItemPreview`, also used by
+  the trip packing list; a catalog staple offers "See examples", since a context menu with no action shows no
+  preview); "Use today's weather" on Today when the temperature or rain was moved off a loaded forecast (also on
+  Outfits with this, same card); and an optional back photo per item (`ItemRecord.backPhoto`, external storage; no
+  cutout, studio, tags or colors from it), with a paged header and Add / Replace / Remove. Changes to a piece's back
+  photo are ordered across screens (`BackPhotoChanges` in AppDependencies), so a slow pick can't undo a later
+  remove. Simulator: Today and the item screen checked by the builder; the staple preview not seen (the demo closet
+  has no gaps); the camera path not tried (no camera in the Simulator).
+- **Batch 3 waits for Nadav:** the tagger already files overshirts, open flannels, cardigans and zip-ups as mid
+  layers, and the engine already puts a tee under those. Asked whether he meant a tee under an open shirt tagged as
+  a top (re-tag those few to mid layer, with his yes) or a tee under a pulled-on long sleeve (two tops in one
+  outfit: a large change across rules, swaps, packing, saved outfits and the outfit screens), and whether "split
+  tops by sleeve" is for the Closet screen or the engine only. Plan and Codex's review in the session's notes.
 - **The closet replay** (`make closet-replay FILE=<.fitmecloset> OUT=<folder outside any checkout>`): runs every
   occasion at 3/9/18/25/32°, dry and in rain, plus "Outfits with this" for each mid layer and jacket at 3° and 9°,
   on the export and on the demo closet, and writes `closet-replay.md` (owner-only) with six kinds of finding and what

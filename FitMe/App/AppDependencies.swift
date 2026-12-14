@@ -35,6 +35,8 @@ struct AppDependencies: Sendable {
     let thumbnails: ThumbnailCache
     /// Whether Settings offers "Export closet".
     let exportVisibility: any ClosetExportVisibility
+    /// The order pieces' back photos were changed in, shared by every item screen.
+    let backPhotoChanges = BackPhotoChanges()
 
     static func live() -> AppDependencies {
         let secrets = KeychainSecretStore(service: Bundle.main.bundleIdentifier ?? "FitMe")

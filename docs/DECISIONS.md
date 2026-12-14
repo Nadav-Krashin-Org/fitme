@@ -5,6 +5,12 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-14: A back photo is only shown
+
+The back photo is kept as taken and shown beside the front on the item screen; nothing is cut out, tagged or
+measured from it, so outfits, colors and the closet stay as the front makes them. It travels in closet exports with
+the rest of the store.
+
 ### 2026-12-14: The closet replay reads a private copy and reports only to a folder outside any checkout
 
 His closet names his pieces and the repository is public. The replay unpacks the export into an owner-only temporary

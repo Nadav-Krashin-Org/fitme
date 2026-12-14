@@ -130,42 +130,18 @@ struct TripPackingList: View {
                 }
                 Button(leaveOutTitle, systemImage: "minus.circle", action: leaveOut)
             } preview: {
-                PackedItemPreview(
+                ItemPreview(
                     item: item,
                     image: recordsByID[item.id]?.cutout,
-                    dayNumbers: model.details.plannedDayNumbers(wearing: item.id)
+                    details: OutfitDetailView.details(of: item),
+                    note: (Self.plannedText(model.details.plannedDayNumbers(wearing: item.id)), "calendar")
                 )
             }
         }
     }
-}
 
-/// A packed piece up close, shown while pressing and holding its row.
-private struct PackedItemPreview: View {
-    let item: Item
-    let image: Data?
-    /// The days whose planned outfits wear it.
-    let dayNumbers: [Int]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ItemThumbnail(item: item, image: image, size: 280)
-            Text(item.name)
-                .font(Theme.title(20))
-                .foregroundStyle(Theme.ink)
-            Text(OutfitDetailView.details(of: item))
-                .font(.footnote)
-                .foregroundStyle(Theme.inkMuted)
-            Label(plannedText, systemImage: "calendar")
-                .font(.footnote)
-                .foregroundStyle(Theme.ink)
-        }
-        .padding(16)
-        .frame(width: 312, alignment: .leading)
-        .background(Theme.card)
-    }
-
-    private var plannedText: String {
+    /// Under a packed piece up close: the days whose planned outfits wear it.
+    private static func plannedText(_ dayNumbers: [Int]) -> String {
         switch dayNumbers.count {
         case 0: "Not planned for any day yet"
         case 1: "Planned for day \(dayNumbers[0])"

@@ -39,6 +39,7 @@ struct ClosetFileTests {
         #expect(item.originalCutout == ClosetFileFixture.photo(3))
         #expect(item.studioCutout == ClosetFileFixture.photo(4))
         #expect(item.studioSource == ClosetFileFixture.photo(5))
+        #expect(item.backPhoto == ClosetFileFixture.photo(12))
         #expect(item.ownerColors == ClosetFileFixture.ownerColors)
         #expect(try context.fetchCount(FetchDescriptor<StyleProfileRecord>()) == 1)
         #expect(try context.fetch(FetchDescriptor<SavedOutfit>()).map(\.itemIDs) == [["tee"]])

@@ -1,13 +1,17 @@
 import FitEngine
 import SwiftUI
 
-/// A piece the closet lacks, what it would unlock, and the owned pieces it goes with. Opens examples.
+/// A piece the closet lacks, what it would unlock, and the owned pieces it goes with. Opens examples. Each picture,
+/// pressed and held, shows its piece up close: the staple's offers its examples, an owned piece's its screen. A tap
+/// anywhere still opens the examples.
 struct GapCard: View {
     let gap: GapSuggestion
     /// Whose clothes the closet holds: a women's closet sees the women's cut of a staple both wardrobes share.
     let wardrobe: Wardrobe
     let record: (String) -> ItemRecord?
     let onOpen: () -> Void
+    /// Opens a closet piece's screen, from its preview's menu.
+    let openItem: (String) -> Void
 
     /// How many of the pieces it goes with are pictured.
     private static let partnerLimit = 4
@@ -15,15 +19,15 @@ struct GapCard: View {
     var body: some View {
         let partners = gap.pairsWith.compactMap(record)
         let rescued = Self.list(gap.rescues.compactMap { record($0)?.name.lowercased() })
+        let photo = StaplePhotos.cutout(for: gap.item.id, wardrobe: wardrobe)
 
         Button(action: onOpen) {
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .top, spacing: 14) {
-                    ItemThumbnail(
-                        item: gap.item,
-                        image: StaplePhotos.cutout(for: gap.item.id, wardrobe: wardrobe),
-                        size: 72
-                    )
+                    ItemThumbnail(item: gap.item, image: photo, size: 72)
+                        .itemPreview(gap.item, image: photo, action: "See examples", systemImage: "square.grid.2x2") {
+                            onOpen()
+                        }
                     VStack(alignment: .leading, spacing: 8) {
                         Text(gap.item.name)
                             .font(Theme.title(18))
@@ -64,6 +68,7 @@ struct GapCard: View {
             HStack(spacing: 6) {
                 ForEach(partners.prefix(Self.partnerLimit)) { partner in
                     ItemThumbnail(item: partner.item, image: partner.cutout, size: 44)
+                        .itemPreview(partner.item, image: partner.cutout) { openItem(partner.itemID) }
                 }
                 if partners.count > Self.partnerLimit {
                     Text("+\(partners.count - Self.partnerLimit)")
