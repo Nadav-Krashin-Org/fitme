@@ -65,6 +65,10 @@ very end is old; where they disagree with this section, this section is right.
 - **Every change is tried in the Simulator by the session (2026-12-14).** After lint and tests pass, run the app
   in the Simulator, try each change there by hand, and keep screenshots of the screens checked, before pushing. His
   words: "the session should run the simulator and test there".
+- **Fable for demanding work (2026-12-14).** His words, to the dispatcher's question whether to use a Fable helper
+  for the matching logic and its code review: "Yes, use Fable". So outfit-matching logic (style, warmth, scoring) is
+  reviewed by a Fable agent (Agent tool, `model: "fable"`) next to Codex and the session's own read, and new matching
+  work is built by a Fable builder (`fitme-builder` with `model: "fable"`). Slower and uses his limits faster.
 - **Nudge the FitMe coordinator (2026-12-14).** His words: "Message the Fitme coordinator session whenever you
   finish a turn with a plan, a result or a question for me or the dispatcher." A few lines: what's ready and what's
   needed; nothing for turns that are only progress. Find it by its title (Project coordinator, "fitme") in the
