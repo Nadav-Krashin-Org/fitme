@@ -16,3 +16,5 @@
 --ifdef no-indent
 
 --disable redundantReturn,wrapMultilineStatementBraces,preferKeyPath
+# On in CI's newer swiftformat by default, off in Homebrew's 0.64.8: named here so both agree.
+--enable wrapIfExpressionBodies,wrapIfStatementBodies
