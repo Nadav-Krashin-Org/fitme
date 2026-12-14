@@ -124,7 +124,13 @@ struct OutfitReasonsTests {
         for scored in offered {
             #expect(scored.coldCause == .closet)
             let reasons = OutfitScorer.reasons(for: scored.outfit, context: context)
-            #expect(!reasons.contains { if case .warmEnough = $0 { true } else { false } }, "\(scored.id)")
+            #expect(!reasons.contains {
+                if case .warmEnough = $0 {
+                    true
+                } else {
+                    false
+                }
+            }, "\(scored.id)")
         }
     }
 

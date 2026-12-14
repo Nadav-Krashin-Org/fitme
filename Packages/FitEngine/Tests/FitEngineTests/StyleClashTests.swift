@@ -121,8 +121,12 @@ struct StyleClashTests {
             for (onJacket, onShirt) in [(true, false), (false, true), (true, true)] {
                 var jacket = Self.varsity(jacketTags)
                 var shirt = Self.linenShirt
-                if onJacket { jacket.styleTags.insert(extra) }
-                if onShirt { shirt.styleTags.insert(extra) }
+                if onJacket {
+                    jacket.styleTags.insert(extra)
+                }
+                if onShirt {
+                    shirt.styleTags.insert(extra)
+                }
                 let scored = Self.score([jacket, shirt, Self.chinos, Self.whiteSneakers], context)
                 #expect(scored.rating < .great, "\(jacket.styleTags) / \(shirt.styleTags): \(scored.score)")
             }
@@ -136,8 +140,12 @@ struct StyleClashTests {
             for (onJacket, onShoes) in [(true, false), (false, true), (true, true)] {
                 var shirtJacket = Self.woolShirtJacket(jacketTags)
                 var hokas = Self.limeHokas
-                if onJacket { shirtJacket.styleTags.insert(extra) }
-                if onShoes { hokas.styleTags.insert(extra) }
+                if onJacket {
+                    shirtJacket.styleTags.insert(extra)
+                }
+                if onShoes {
+                    hokas.styleTags.insert(extra)
+                }
                 let scored = Self.score([shirtJacket, Self.cottonTee, Self.jeans, hokas], context)
                 #expect(scored.rating < .great, "\(shirtJacket.styleTags) / \(hokas.styleTags): \(scored.score)")
             }

@@ -128,7 +128,13 @@ extension OutfitReasonsTests {
         let context = OutfitContext(occasion: .casual, date: Fixtures.startDate, profile: profile)
         #expect(OutfitScorer().score(outfit, context: context).affinity > 0.5)
         let reasons = OutfitScorer.reasons(for: outfit, context: context)
-        #expect(!reasons.contains { if case .statedTaste = $0 { true } else { false } })
+        #expect(!reasons.contains {
+            if case .statedTaste = $0 {
+                true
+            } else {
+                false
+            }
+        })
     }
 
     // MARK: Shoes
