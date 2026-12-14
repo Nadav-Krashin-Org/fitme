@@ -64,7 +64,11 @@ very end is old; where they disagree with this section, this section is right.
   tasks to the channel instead of Apple Notes.
 - **Every change is tried in the Simulator by the session (2026-12-14).** After lint and tests pass, run the app
   in the Simulator, try each change there by hand, and keep screenshots of the screens checked, before pushing. His
-  words: "the session should run the simulator and test there". A batch from the channel need not ship as one:
+  words: "the session should run the simulator and test there".
+- **Nudge the FitMe coordinator (2026-12-14).** His words: "Message the Fitme coordinator session whenever you
+  finish a turn with a plan, a result or a question for me or the dispatcher." A few lines: what's ready and what's
+  needed; nothing for turns that are only progress. Find it by its title (Project coordinator, "fitme") in the
+  sessions this one can list; on 2026-12-14 it wasn't among them, so the session said so instead of guessing an id. A batch from the channel need not ship as one:
   "not every task needs a batch … Its you call to decide based on what you think will bring the best results". A
   large task (the try-on, say) goes on its own.
 - **Secrets are his.** Never read, enter or repeat an API key, a `.p8`, or wrangler's stored login. If one is

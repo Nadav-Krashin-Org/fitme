@@ -5,7 +5,7 @@ public struct ScoreWeights: Equatable, Sendable {
     public var occasion = 0.12
     public var weather = 0.18
     public var shoes = 0.12
-    public var style = 0.10
+    public var style = 0.18
     public var fit = 0.06
     public var statement = 0.06
     public var novelty = 0.12
