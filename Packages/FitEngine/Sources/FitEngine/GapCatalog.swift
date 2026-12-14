@@ -99,7 +99,7 @@ public enum GapCatalog {
 
     private static let whiteTee = Staple(
         id: "white-tee", name: "White crew tee", category: .top, hex: "#F5F5F2",
-        formality: 1, warmth: 1, tags: [.minimal]
+        formality: 2, warmth: 1, tags: [.minimal]
     ).item
     private static let whiteOxford = Staple(
         id: "white-oxford", name: "White oxford shirt", category: .top, hex: "#F7F7F5",

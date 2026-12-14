@@ -50,6 +50,16 @@ struct WomenswearAnalyzerTests {
         #expect(!GapCatalog.staples(for: .both).contains { $0.isSkirt && $0.id != skirt.id })
     }
 
+    /// Level 1 is gym and lounge wear; a plain white tee is everyday Casual wear, as the tagging prompt puts it.
+    @Test func onlyTheSportyStaplesAreGymAndLounge() throws {
+        let staples = GapCatalog.staples(for: .both)
+        let levelOne = staples.filter { $0.formality == 1 }
+        #expect(Set(levelOne.map(\.id)) == ["gap-running-shoes", "gap-running-shorts", "gap-training-tee"])
+        #expect(levelOne.allSatisfy { $0.styleTags.contains(.sporty) })
+        let whiteTee = try #require(staples.first { $0.id == "gap-white-tee" })
+        #expect(whiteTee.formality == 2)
+    }
+
     /// The typical days are the same kinds of day for everyone; only whose dress codes they use differs.
     @Test func typicalDaysCarryTheWardrobe() {
         for wardrobe in FitEngine.Wardrobe.allCases {

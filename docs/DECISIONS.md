@@ -5,6 +5,15 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-14: The demo closet's levels follow the guide; hiking gear stays at 1
+
+Since "Gym & lounge" names level 1, the demo's tees, sandals and canvas sneakers at 1 read as gym wear and
+contradicted the guide (Casual: "T-shirts, jeans and sneakers"). Eleven everyday pieces moved to 2, matching how the
+tagger sets real closets. The hiking boots and pants stay at 1: at 2 the boots led the demo's casual days, an engine
+weakness (outdoor gear on city days) left for the closet replay to measure rather than hidden by the demo. Bring-back
+was not changed to subtract the ✕'s color nudge (2026-12-04: learned taste fades, corrections are dated); its test
+checks eligibility, and the top-five miss is logged.
+
 ### 2026-12-14: Sporty is what a piece is made for
 
 Nadav's Onitsuka Tiger Mexico 66 was tagged sporty and his Nike running half-zip read as lounge. The tagging prompt

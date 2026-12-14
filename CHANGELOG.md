@@ -5,6 +5,7 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **Insights suggests a white tee as Casual,** not as gym wear.
 - **New pieces are tagged sporty only when they're made for exercise.** Retro trainers worn every day, like
   Onitsuka Tiger Mexico 66 or Adidas Samba, count as casual, and running tops, joggers and hoodies as Gym & lounge.
   Pieces already in your closet keep their tags.

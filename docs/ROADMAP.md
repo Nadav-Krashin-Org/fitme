@@ -126,6 +126,13 @@ Goal: at least 70% of top-5 suggestions rated "I'd wear that" over two weeks.
   - [ ] C, the rest: the two color misses (brown wool shirt jacket as Black, lime Hokas as Beige), after his photos.
   - [x] D. "Lounge" as "Gym & lounge", and a guide to dress codes, occasions and styles (ⓘ on Today and the filter).
   - [x] E. A short "why this outfit" line on the outfit screen.
+  - [ ] "Gym & lounge" (a dress code) and "sporty" (a style) read like the same thing (Nadav, 2026-12-14: "What
+        does gym and lounge mean? And what is the difference from sporty"). A running tee is both, a hoodie is Gym &
+        lounge but not sporty, and nothing explains it. Plan first (rename the style, explain it in the ⓘ guide, or
+        reshape the two), reviewed with Codex; build only on his yes. Existing item tags change only with his yes.
+  - [x] Demo closet: everyday pieces are Casual, not "Gym & lounge" (found in the Simulator check).
+  - [ ] Outdoor gear at Casual ranks high on city casual days (hiking boots with jeans); check with the closet replay.
+  - [ ] An outfit brought back after ✕ can stay out of Today's top five (its color nudge fades; see HANDOFF).
   - [ ] Extras mix by every tag too (they still use the best pair).
   - [ ] "Wear this piece on a trip day" (`TripInProgress`) gets no jacket allowance for a mid layer asked for.
   - [ ] A denim jacket with no rain cover still rates great on a rainy day; only the weather score keeps it out.

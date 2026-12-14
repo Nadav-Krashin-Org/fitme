@@ -20,6 +20,35 @@ struct DemoClosetTests {
         }
     }
 
+    /// Level 1 reads "Gym & lounge" in the app, and the guide puts T-shirts, jeans and sneakers at 2. The demo closet
+    /// once had tees, sandals and canvas sneakers at 1, so they showed as gym wear. The fleece and rain shell are
+    /// tagged sporty but are everyday wear, which is why the levels are named here rather than read off the tag. The
+    /// hiking boots and pants stay at 1 so the demo's casual days don't lead with trail gear.
+    @Test func onlyGymAndLoungePiecesAreAtLevelOne() throws {
+        let items = try DemoCloset.items()
+        let gymAndLounge = [
+            "Grey hoodie", "Black training tee", "Black running shorts", "Grey running shoes", "Black gym duffel",
+            "Black fitness tracker", "Brown hiking boots", "Grey hiking pants",
+        ]
+        let everyday = [
+            "White crew tee", "Black crew tee", "Grey marl tee", "Navy tee", "Olive cargo pants", "Denim shorts",
+            "Tan leather sandals", "Navy canvas sneakers", "Black puffer jacket", "Green fleece", "Navy rain shell",
+        ]
+        let formalityByName = Dictionary(uniqueKeysWithValues: items.map { ($0.name, $0.formality) })
+
+        for name in gymAndLounge {
+            #expect(formalityByName[name] == 1, "\(name)")
+        }
+        for name in everyday {
+            #expect(formalityByName[name] == 2, "\(name)")
+        }
+        let levelOne = items.filter { $0.formality == 1 }
+        #expect(Set(levelOne.map(\.name)) == Set(gymAndLounge))
+        for item in levelOne {
+            #expect(item.styleTags.contains(.sporty) || item.subcategory == "hoodie", "\(item.name)")
+        }
+    }
+
     @Test func loadReplacesTheClosetAndClearEmptiesIt() throws {
         let container = try Persistence.makeInMemoryContainer()
         let context = container.mainContext

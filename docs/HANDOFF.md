@@ -2637,6 +2637,18 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
     his photos.
   - The builder's last test run hung in `xcodebuild` for 75 minutes (the hang above) and it ended its turn waiting
     on it; the session stopped both and ran the checks itself.
+- **The Simulator check (2026-12-14, iPhone 18 Pro Max, demo closet):** A, B, D and E behave as built (screenshots
+  kept on the Mac mini, outside the repo). It found everyday demo pieces reading "Gym & lounge" since D; Nadav chose
+  "Fix first, then push".
+- **Demo closet dress codes** (the commit after C): 11 everyday demo pieces move from 1 to 2 (four tees, cargo pants,
+  denim shorts, sandals, canvas sneakers, puffer, fleece, rain shell), and Insights' white-tee staple too. The hiking
+  boots and pants stay at 1: at 2 the boots led the demo's casual days. New tests pin the levels by name.
+  - **Known, not fixed:** an outfit brought back after ✕ can stay out of Today's top five. Bring-back leaves the ✕'s
+    color nudge to fade (learned taste is a faded sum; DECISIONS 2026-12-04), and with outfits tied near 100 that
+    nudge plus Today's variety rule keeps it just out. It was already so on date, smart casual and work days; the
+    test now checks that the outfit can be suggested again (not excluded, ranked by the generator).
+  - **Engine question for later:** outdoor gear tagged Casual (2) ranks high on city casual days (hiking boots with
+    jeans). Real closets can hit it; measure with the closet replay.
 - **Left:** the leftovers on the roadmap.
 
 ## CI boots the Simulator early (2026-12-14)

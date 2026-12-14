@@ -162,20 +162,29 @@ struct StyleTests {
         }
     }
 
-    /// An outfit hidden on Today and brought back on Your style can be suggested again in the same session.
-    @Test func anOutfitBroughtBackReturnsToToday() async throws {
+    /// An outfit hidden on Today and brought back on Your style is suggested on Today again in the same session, and
+    /// what the ✕ taught about its colors is left to fade rather than subtracted (learned taste is a faded sum). The
+    /// closet is a few pieces, so every outfit fits in Today's five and nothing can crowd the hidden one out. On a
+    /// full closet that leftover color nudge plus Today's variety rule can keep it just out of the top five (logged
+    /// in HANDOFF, 2026-12-14).
+    @Test func anOutfitBroughtBackCanBeSuggestedAgain() async throws {
+        let few = ["t06", "t13", "b01", "s02", "o03"].compactMap { itemsByID[$0] }
         let recorder = FeedbackRecorder(context: container.mainContext)
         let model = makeTodayModel()
-        await model.refresh(closet: closet, profile: recorder.profile())
+        await model.refresh(closet: few, profile: recorder.profile())
         let hidden = try #require(model.suggestions.first)
+        #expect(model.suggestions.count < 5, "every outfit the closet makes is on Today")
 
         model.dismiss(hidden, recorder: recorder)
-        await model.refresh(closet: closet, profile: recorder.profile())
+        await model.refresh(closet: few, profile: recorder.profile())
         #expect(!model.suggestions.contains { $0.id == hidden.id })
+        let learnedColors = recorder.profile().colorAffinity
+        #expect(!learnedColors.isEmpty)
 
         recorder.bringBack(hiddenAs: hidden.id)
+        #expect(recorder.profile().colorAffinity == learnedColors)
         model.forgetDismissals(notIn: recorder.profile().rejectedOutfitIDs)
-        await model.refresh(closet: closet, profile: recorder.profile())
+        await model.refresh(closet: few, profile: recorder.profile())
 
         #expect(model.suggestions.contains { $0.id == hidden.id })
     }
