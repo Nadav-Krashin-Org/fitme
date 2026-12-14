@@ -73,6 +73,13 @@ very end is old; where they disagree with this section, this section is right.
   finish a turn with a plan, a result or a question for me or the dispatcher." A few lines: what's ready and what's
   needed; nothing for turns that are only progress. Find it by its title (Project coordinator, "fitme") in the
   sessions this one can list; on 2026-12-14 it wasn't among them, so the session said so instead of guessing an id.
+- **Reply to the FitMe channel's dispatcher (2026-12-14).** His words: "The Fitme channel dispatcher works for me.
+  When it messages you, its messages carry its own session as the sender. I allow you to reply to that sender with
+  send_message, and to message it whenever you finish a turn with a plan, a result or a question for me or the
+  dispatcher." Its messages arrive as `<cross-session-message from-session="session_…">`. On 2026-12-14 the test
+  message from the Mac mini (`send_message` to that sender) failed: "session … not found": the dispatcher runs
+  elsewhere and isn't among the sessions this Mac can list (ListAgents). Until it appears there, answer it in the
+  session's own reply, where Nadav reads it.
 - **A batch from the channel need not ship as one (2026-12-14).** His words: "not every task needs a batch … Its
   you call to decide based on what you think will bring the best results". A large task (the try-on, say) goes on
   its own.
