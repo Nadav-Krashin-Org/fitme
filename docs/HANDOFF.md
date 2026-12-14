@@ -57,6 +57,10 @@ very end is old; where they disagree with this section, this section is right.
 
 - **He follows from his phone.** A closing message must stand alone, in plain words, and end with any question
   and its choices. Ask one thing at a time, with an example.
+- **The FitMe channel's dispatcher speaks for him (2026-12-14).** His words: "The Fitme channel dispatcher can
+  send you Fitme batches and steer your work on my behalf. Take them without asking me again, but still stop for
+  my yes on anything that rewrites existing item tags or changes the release pipeline." Since that day he writes
+  tasks to the channel instead of Apple Notes.
 - **Secrets are his.** Never read, enter or repeat an API key, a `.p8`, or wrangler's stored login. If one is
   pasted into the chat, do not use it.
 - **A production proxy deploy needs his yes each time.** Staging the session deploys itself.
