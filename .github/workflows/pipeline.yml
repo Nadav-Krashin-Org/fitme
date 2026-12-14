@@ -37,6 +37,32 @@ jobs:
         with:
           xcode-version: latest-stable
 
+      # The Simulator boots while tools install, lint and the engine tests run, instead of inside the app tests, where
+      # xcodebuild has stalled for minutes on it ("unable to connect … timed out after 120 seconds"). Both Simulator
+      # steps are best effort and time-limited: if either fails, the app tests start the Simulator themselves, as
+      # before. Whether they pass is unchanged, and so is what the deploy jobs wait for.
+      - name: Start the Simulator
+        continue-on-error: true
+        timeout-minutes: 2
+        run: |
+          set -o pipefail
+          name=$(make -s print-simulator)
+          found=$(xcrun simctl list devices available -j | jq -r --arg name "$name" '
+            [.devices | to_entries[]
+             | select(.key | startswith("com.apple.CoreSimulator.SimRuntime.iOS-"))
+             | (.key | ltrimstr("com.apple.CoreSimulator.SimRuntime.iOS-") | match("^[0-9]+(-[0-9]+)*").string
+                | split("-") | map(tonumber)) as $os
+             | .value[] | select(.name == $name) | {os: $os, udid}]
+            | sort_by(.os) | last | if . then "\(.udid) \(.os | map(tostring) | join("."))" else empty end')
+          read -r udid os <<< "$found"
+          if [[ -z "$udid" ]]; then
+            echo "::warning title=Simulator not started::No available \"$name\" found; the app tests will start one."
+            exit 0
+          fi
+          echo "Booting $name, iOS $os ($udid)"
+          xcrun simctl boot "$udid" || xcrun simctl list devices | grep -F "$udid" | grep -q Booted
+          echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
+
       - name: Install tools
         run: brew bundle --file=Brewfile
 
@@ -50,8 +76,21 @@ jobs:
       - name: Engine tests
         run: make test-engine
 
+      - name: Wait for the Simulator
+        if: env.SIM_UDID != ''
+        continue-on-error: true
+        timeout-minutes: 3
+        run: |
+          xcrun simctl bootstatus "$SIM_UDID" -b
+          echo "SIM_READY=true" >> "$GITHUB_ENV"
+
       - name: App tests
-        run: make test-app
+        run: |
+          if [[ "$SIM_READY" == true ]]; then
+            make test-app DESTINATION="platform=iOS Simulator,id=$SIM_UDID"
+          else
+            make test-app
+          fi
 
       - name: Release build contains no demo data
         run: make verify-release

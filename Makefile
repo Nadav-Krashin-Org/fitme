@@ -14,7 +14,7 @@ DESTINATION = platform=iOS Simulator,name=$(SIMULATOR)
 XCODEBUILD := xcodebuild -project $(PROJECT) -derivedDataPath $(DERIVED)
 
 .PHONY: help bootstrap project open format lint test test-engine test-app test-proxy build-runner ingestion-run \
-	verify-release screenshots icons release usage clean
+	verify-release screenshots icons release usage clean print-simulator
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -46,6 +46,9 @@ test-proxy: ## Claude proxy (server/claude-proxy): typecheck and tests, no Cloud
 
 test-app: project ## App tests on the iOS Simulator
 	$(PIPEFAIL) $(XCODEBUILD) -scheme $(SCHEME) -destination '$(DESTINATION)' test | xcbeautify
+
+print-simulator: ## The simulator `make test-app` picks (CI boots it early)
+	@echo "$(SIMULATOR)"
 
 RUNNER := $(DERIVED)/Build/Products/Release/IngestionRunner
 
