@@ -283,7 +283,7 @@ extension String {
 enum ScaleLabels {
     static func formality(_ value: Int) -> String {
         switch value {
-        case 1: "Lounge"
+        case 1: "Gym & lounge"
         case 2: "Casual"
         case 3: "Smart casual"
         case 4: "Dressy"

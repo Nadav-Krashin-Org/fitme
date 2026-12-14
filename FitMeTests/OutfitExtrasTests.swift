@@ -115,7 +115,7 @@ struct OutfitExtrasTests {
 
         #expect(OutfitDetailView.details(of: steel) == "Silver · Smart casual")
         #expect(OutfitDetailView.details(of: unknown) == "Smart casual")
-        #expect(OutfitDetailView.details(of: tracker) == "Black · Lounge")
+        #expect(OutfitDetailView.details(of: tracker) == "Black · Gym & lounge")
         #expect(ClaudeStylist.describe(steel).contains("silver metal"))
         #expect(!ClaudeStylist.describe(steel).contains("#"))
         #expect(ClaudeStylist.describe(unknown).contains("metal tone not known"))

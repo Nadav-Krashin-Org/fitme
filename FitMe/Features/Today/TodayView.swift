@@ -55,6 +55,7 @@ struct OutfitPlanner: View {
     @Query private var savedOutfits: [SavedOutfit]
     @Query(sort: \WearEntry.wornOn, order: .reverse) private var wears: [WearEntry]
     @State private var selection: OutfitSelection?
+    @State private var isShowingGuide = false
 
     private var closet: [Item] {
         records.map(\.item)
@@ -137,6 +138,9 @@ struct OutfitPlanner: View {
         .sheet(item: $selection) {
             OutfitDetailView(outfit: $0.outfit, occasion: $0.occasion, swapping: $0.swapping)
         }
+        .sheet(isPresented: $isShowingGuide) {
+            DressCodeGuideView()
+        }
         // After onboarding, which asks for location when its reason is on screen.
         .task(id: onboarding.isDone) {
             if onboarding.isDone, model.weather == .idle {
@@ -166,22 +170,30 @@ struct OutfitPlanner: View {
 
     // MARK: Plans
 
+    /// The chips run to the screen's leading edge; the guide's button stays put at the trailing one, outside the
+    /// scroller, so it can't scroll out of reach.
     private var occasionChips: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                ForEach(Occasion.allCases, id: \.self) { occasion in
-                    ChipButton(
-                        title: occasion.title,
-                        isOn: model.occasion == occasion,
-                        tint: Theme.tint(for: occasion)
-                    ) {
-                        model.occasion = occasion
+        HStack(spacing: 4) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(Occasion.allCases, id: \.self) { occasion in
+                        ChipButton(
+                            title: occasion.title,
+                            isOn: model.occasion == occasion,
+                            tint: Theme.tint(for: occasion)
+                        ) {
+                            model.occasion = occasion
+                        }
                     }
                 }
+                .padding(.leading, Theme.gutter)
+                .padding(.trailing, 8)
             }
-            .padding(.horizontal, Theme.gutter)
+            CircleIconButton(symbol: "info.circle", label: "About occasions and dress codes") {
+                isShowingGuide = true
+            }
         }
-        .padding(.horizontal, -Theme.gutter)
+        .padding(.leading, -Theme.gutter)
     }
 
     // MARK: Suggestions

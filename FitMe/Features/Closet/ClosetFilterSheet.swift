@@ -8,6 +8,7 @@ struct ClosetFilterSheet: View {
     let options: ClosetFilter.Options
     /// Pieces the current filter shows, for the Done button.
     let matchingCount: Int
+    @State private var isShowingGuide = false
 
     var body: some View {
         NavigationStack {
@@ -18,10 +19,21 @@ struct ClosetFilterSheet: View {
                             colorChip(family)
                         }
                     }
-                    section("Dress code") {
-                        ForEach(options.formality, id: \.self) { level in
-                            ChipButton(title: ScaleLabels.formality(level), isOn: filter.formality.contains(level)) {
-                                filter.formality.formSymmetricDifference([level])
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            SectionTitle(text: "Dress code")
+                            CircleIconButton(symbol: "info.circle", label: "About dress codes and occasions") {
+                                isShowingGuide = true
+                            }
+                        }
+                        FlowLayout {
+                            ForEach(options.formality, id: \.self) { level in
+                                ChipButton(
+                                    title: ScaleLabels.formality(level),
+                                    isOn: filter.formality.contains(level)
+                                ) {
+                                    filter.formality.formSymmetricDifference([level])
+                                }
                             }
                         }
                     }
@@ -55,6 +67,10 @@ struct ClosetFilterSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(matchingCount == 1 ? "Show 1 piece" : "Show \(matchingCount) pieces") { dismiss() }
                 }
+            }
+            // The picks live in the closet's filter, not here, so they're kept while the guide is open.
+            .sheet(isPresented: $isShowingGuide) {
+                DressCodeGuideView()
             }
         }
     }

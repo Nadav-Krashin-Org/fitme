@@ -2611,8 +2611,12 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
 - **A failing app test can hang `xcodebuild` on the Mac mini:** the test host sits at 0% CPU symbolicating the
   failure and never prints it (one run sat 18 minutes). If `make test` stalls, that is what it means; stop only
   your own run.
-- **Left:** C (tagging prompt), D ("Gym & lounge" on Today, explanation screens), E (a "why this outfit" line); the
-  roadmap lists them with the two leftovers from A and B.
+- **D, the guide** (the commit after B): dress code 1 reads "Gym & lounge" everywhere, including the stylist's
+  prompts ("gym & lounge dress code" in the picks, chat and capsule review). The guide's text is in
+  `FitMe/UI/DressCodeGuide.swift`, each occasion line citing the engine rule it reflects; keep them true when a rule
+  changes. Also held for the Simulator check: Today's chips row with the ⓘ, the guide sheet, the guide over the
+  Closet filter (picks kept), "Gym & lounge" in the filter and editor at large text sizes.
+- **Left:** C (tagging prompt) and E (a "why this outfit" line); the roadmap lists them with the leftovers.
 
 ## CI boots the Simulator early (2026-12-14)
 

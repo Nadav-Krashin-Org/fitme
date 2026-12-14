@@ -5,6 +5,8 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **"Lounge" is now "Gym & lounge",** and a short guide explains the dress codes, the occasions and the styles. It
+  opens from the ⓘ next to Today's occasions and next to the Closet filter's dress codes.
 - **"Outfits with this" for a fleece or half-zip on a cold morning puts a jacket over it,** instead of saying
   nothing in your closet is warm enough. When only that piece can't make a warm enough outfit, FitMe now says so.
 - **Long trousers on a very hot casual day no longer rate Great,** and shorts come first. Work days are unchanged.
