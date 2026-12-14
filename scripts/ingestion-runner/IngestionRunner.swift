@@ -7,9 +7,6 @@ import Foundation
 /// checkout. The report and the console hold measurements only, never image bytes.
 @main
 enum IngestionRunner {
-    /// The FitMe checkout this was built from (this file is `scripts/ingestion-runner/IngestionRunner.swift`).
-    private static let checkout = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     private static let photoTypes: Set<String> = ["jpg", "jpeg", "png", "heic"]
 
     static func main() async {
@@ -22,20 +19,20 @@ enum IngestionRunner {
     }
 
     private static func run(_ options: RunnerOptions) async throws {
-        let out = resolved(options.out)
-        let root = resolved(checkout)
-        guard !isWithin(out, root) else { throw RunnerError.outInsideCheckout(out.path) }
+        let out = CheckoutGuard.resolved(options.out)
+        guard !CheckoutGuard.isWithin(out, CheckoutGuard.checkout)
+        else { throw RunnerError.outInsideCheckout(out.path) }
         // Not in any other checkout either: the repository is public and the photos are private, so one `git add`
         // too many would publish them.
-        if let repository = gitCheckout(holding: out) {
+        if let repository = CheckoutGuard.gitCheckout(holding: out) {
             throw RunnerError.outInsideGitCheckout(out.path, repository: repository.path)
         }
         // The photos, or an earlier run being replayed, must never be inside the output or hold it.
         let input = switch options.mode {
-        case let .live(photos, _): resolved(photos)
-        case let .replay(earlier, _, _), let .redraw(earlier, _): resolved(earlier)
+        case let .live(photos, _): CheckoutGuard.resolved(photos)
+        case let .replay(earlier, _, _), let .redraw(earlier, _): CheckoutGuard.resolved(earlier)
         }
-        guard !isWithin(out, input), !isWithin(input, out) else {
+        guard !CheckoutGuard.isWithin(out, input), !CheckoutGuard.isWithin(input, out) else {
             throw RunnerError.usage("--out must be apart from \(input.path): not it, inside it, or holding it")
         }
         try OutputFolder.claim(out)
@@ -115,36 +112,6 @@ enum IngestionRunner {
     /// read from an earlier report must never lead out of it.
     private static func isPhotoName(_ name: String) -> Bool {
         !name.contains("/") && photoTypes.contains(URL(fileURLWithPath: name).pathExtension.lowercased())
-    }
-
-    /// Whether `path` is `folder` or inside it; both resolved.
-    private static func isWithin(_ path: URL, _ folder: URL) -> Bool {
-        path.path == folder.path || path.path.hasPrefix(folder.path + "/")
-    }
-
-    /// The git checkout `path` is in: the nearest folder, itself or above, holding a `.git` (a folder, or the file a
-    /// worktree or submodule has). Nil when there's none.
-    private static func gitCheckout(holding path: URL) -> URL? {
-        var folder = path
-        while true {
-            if FileManager.default.fileExists(atPath: folder.appending(path: ".git").path) {
-                return folder
-            }
-            guard folder.pathComponents.count > 1 else { return nil }
-            folder.deleteLastPathComponent()
-        }
-    }
-
-    /// The path with every symbolic link in it resolved (`/tmp` is `/private/tmp`), including for a folder that
-    /// doesn't exist yet: its nearest existing parent is resolved.
-    private static func resolved(_ url: URL) -> URL {
-        var existing = url.standardizedFileURL
-        var rest: [String] = []
-        while !FileManager.default.fileExists(atPath: existing.path), existing.pathComponents.count > 1 {
-            rest.insert(existing.lastPathComponent, at: 0)
-            existing.deleteLastPathComponent()
-        }
-        return rest.reduce(existing.resolvingSymlinksInPath()) { $0.appending(path: $1) }
     }
 }
 

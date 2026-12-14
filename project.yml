@@ -117,6 +117,7 @@ targets:
     deploymentTarget: "15.0"
     sources:
       - path: scripts/ingestion-runner
+      - path: scripts/shared
       - path: FitMe/Models/Neckline.swift
       - path: FitMe/Services/Logging.swift
       - path: FitMe/Services/SecretStore.swift
@@ -145,6 +146,62 @@ targets:
     settings:
       base:
         PRODUCT_NAME: IngestionRunner
+        # Ad hoc: it runs only on this Mac and needs no entitlements.
+        CODE_SIGN_IDENTITY: "-"
+        CODE_SIGN_STYLE: Manual
+        DEVELOPMENT_TEAM: ""
+
+  # Runs the outfit engine over a grid of days on a closet exported from FitMe, and writes what looks wrong
+  # (make closet-replay). It compiles the app's closet-file reader and its whole SwiftData schema, so it opens an
+  # export as the app does. STAGING only because the reader lives in DemoData/. Never part of the app, and never run
+  # on private data in CI: `make test` runs it on a sample made from the demo closet.
+  ClosetReplay:
+    type: tool
+    platform: macOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: scripts/closet-replay
+      - path: scripts/shared
+      - path: FitMe/Models
+      - path: FitMe/Services/Logging.swift
+      - path: FitMe/Services/ClosetFile/ClosetFile.swift
+      - path: FitMe/Services/ClosetFile/ClosetArchiveWriter.swift
+      - path: FitMe/Services/ClosetFile/ClosetSnapshot.swift
+      - path: FitMe/Services/Preferences/TemperatureUnit.swift
+      - path: FitMe/Services/Claude/AppAttest.swift
+      - path: FitMe/Services/Claude/ClaudeAccess.swift
+      - path: FitMe/Services/Claude/ClaudeClient.swift
+      - path: FitMe/Services/Claude/DecodingError+Summary.swift
+      - path: FitMe/Services/Claude/SignedRequest.swift
+      - path: FitMe/Services/Privacy/AIConsent.swift
+      - path: FitMe/Services/SecretStore.swift
+      - path: FitMe/Services/Tagging/TaggingService.swift
+      - path: FitMe/Services/ImagePipeline/ImagePipeline.swift
+      - path: FitMe/Services/ImagePipeline/ImagePipeline+Lift.swift
+      - path: FitMe/Services/ImagePipeline/ImagePipeline+Studio.swift
+      - path: FitMe/Services/ImagePipeline/ImagePipeline+CloseUp.swift
+      - path: FitMe/Services/ImagePipeline/ImagePipeline+Turning.swift
+      - path: FitMe/Services/ImagePipeline/ImagePipeline+Faces.swift
+      - path: FitMe/Services/ImagePipeline/PhotoReading.swift
+      - path: FitMe/Services/ImagePipeline/PhotoCorrection.swift
+      - path: FitMe/Services/ImagePipeline/SubjectInstances.swift
+      - path: FitMe/Services/ImagePipeline/SubjectMask.swift
+      - path: FitMe/Services/Studio/StudioFidelity.swift
+      - path: FitMe/Services/Studio/StudioService.swift
+      - path: FitMe/Services/Studio/StudioRequest+Preparing.swift
+      - path: FitMe/Services/Stylist/OutfitStylist.swift
+      - path: FitMe/Services/Stylist/StylistChat.swift
+      - path: FitMe/Services/Weather/TripWeather.swift
+      - path: FitMe/Services/Weather/WeatherService.swift
+      - path: FitMe/DemoData/ClosetImportReader.swift
+      - path: FitMe/UI/EngineDisplay.swift
+      - path: FitMe/UI/OutfitExplanation.swift
+    dependencies:
+      - package: FitEngine
+    settings:
+      base:
+        PRODUCT_NAME: ClosetReplay
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: STAGING
         # Ad hoc: it runs only on this Mac and needs no entitlements.
         CODE_SIGN_IDENTITY: "-"
         CODE_SIGN_STYLE: Manual
@@ -197,6 +254,12 @@ schemes:
     build:
       targets:
         IngestionRunner: all
+    run:
+      config: Release
+  ClosetReplay:
+    build:
+      targets:
+        ClosetReplay: all
     run:
       config: Release
   FitMeScreenshots:

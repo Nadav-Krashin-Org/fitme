@@ -140,7 +140,15 @@ Goal: at least 70% of top-5 suggestions rated "I'd wear that" over two weeks.
         reshape the two), reviewed with Codex; build only on his yes. Existing item tags change only with his yes.
   - [x] Demo closet: everyday pieces are Casual, not "Gym & lounge" (found in the Simulator check).
   - [x] Heavy coats lose ground on mild days (found in the same check).
-  - [ ] Outdoor gear at Casual ranks high on city casual days (hiking boots with jeans); check with the closet replay.
+  - [x] The closet replay (`make closet-replay FILE= OUT=`): the engine over a fixed grid of days on an exported
+    closet, with a report of what looks wrong. First run on Nadav's export of 2026-12-14: nothing flagged except no
+    outfit on any Formal day.
+  - [ ] Formal days offer nothing on Nadav's closet (replay, 2026-12-14): check whether the closet has nothing formal
+    enough, and if so whether Today should say so instead of "Nothing suits".
+  - [ ] The replay's smoke check (`make test-replay`) isn't in CI, which runs its checks one by one: a step in the
+    pipeline needs Nadav's yes (asked 2026-12-14).
+  - [ ] Outdoor gear at Casual ranks high on city casual days (hiking boots with jeans); not seen on Nadav's closet in the replay (his casual days lead
+    with sneakers); still true of the demo closet.
   - [ ] An outfit brought back after ✕ can stay out of Today's top five (its color nudge fades; see HANDOFF).
   - [ ] Extras mix by every tag too (they still use the best pair).
   - [ ] "Wear this piece on a trip day" (`TripInProgress`) gets no jacket allowance for a mid layer asked for.

@@ -5,6 +5,14 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-14: The closet replay reads a private copy and reports only to a folder outside any checkout
+
+His closet names his pieces and the repository is public. The replay unpacks the export into an owner-only temporary
+folder, opens that copy read-write so an older export can migrate (read-only would refuse), deletes it after, and
+refuses a report folder or a temporary folder inside any git checkout. The terminal gets counts, never names or
+paths. Findings are reported, not fixed in the same change. No cleanup on Ctrl-C: the folder is owner-only in his
+temp folder; the help text says so.
+
 ### 2026-12-14: The style "sporty" is shown as "Workout"; the stored tag stays
 
 Nadav read the style Sporty and the dress code Gym & lounge as one thing, and chose "Workout" for the style. Only

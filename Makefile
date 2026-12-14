@@ -14,7 +14,7 @@ DESTINATION = platform=iOS Simulator,name=$(SIMULATOR)
 XCODEBUILD := xcodebuild -project $(PROJECT) -derivedDataPath $(DERIVED)
 
 .PHONY: help bootstrap project open format lint test test-engine test-app test-proxy build-runner ingestion-run \
-	verify-release screenshots icons release usage clean print-simulator
+	build-replay test-replay closet-replay verify-release screenshots icons release usage clean print-simulator
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -36,7 +36,7 @@ lint: ## Check formatting and lint (what CI runs)
 	swiftformat --lint .
 	swiftlint lint --strict --quiet
 
-test: test-engine test-proxy test-app build-runner ## Run all tests, and build the ingestion runner
+test: test-engine test-proxy test-app build-runner test-replay ## Run all tests, and build the Mac tools
 
 test-engine: ## FitEngine package tests (fast, no simulator)
 	cd Packages/FitEngine && swift test
@@ -61,6 +61,21 @@ ingestion-run: build-runner ## The app's photo pipeline on a folder: PHOTOS=<dir
 	@test -n "$(PHOTOS)" -o -n "$(findstring --replay,$(ARGS))" || { echo "PHOTOS=<folder> is required"; exit 1; }
 	@test -n "$(OUT)" || { echo "OUT=<folder> is required"; exit 1; }
 	"$(RUNNER)" $(if $(PHOTOS),--photos "$(PHOTOS)") --out "$(OUT)" $(ARGS)
+
+REPLAY := $(DERIVED)/Build/Products/Release/ClosetReplay
+
+build-replay: project ## Build the closet replay (macOS)
+	$(PIPEFAIL) $(XCODEBUILD) -scheme ClosetReplay -configuration Release -destination 'platform=macOS' build \
+		| xcbeautify
+
+test-replay: build-replay ## Replay a sample export of the demo closet, so a model change can't break the replay unseen
+	"$(REPLAY)" --check
+
+# The report names the closet's pieces; the replay refuses an OUT inside any git checkout.
+closet-replay: build-replay ## The engine's grid on an exported closet: FILE=<.fitmecloset> OUT=<folder outside the repo>
+	@test -n "$(FILE)" || { echo "FILE=<closet file> is required"; exit 1; }
+	@test -n "$(OUT)" || { echo "OUT=<folder> is required"; exit 1; }
+	@"$(REPLAY)" --file "$(FILE)" --out "$(OUT)"
 
 verify-release: project ## Build Release and fail if any demo data made it into the app
 	$(PIPEFAIL) $(XCODEBUILD) -scheme $(SCHEME) -configuration Release -destination 'generic/platform=iOS Simulator' \

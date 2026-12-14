@@ -2676,6 +2676,15 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
   prompt still say "sporty", so no piece's tags changed. The guide's Styles part opens with how a style differs from
   a dress code. Checked in the Simulator (filter, guide, item editor, larger text); not looked at: Your style's list
   and a stylist reply (covered by tests).
+- **The closet replay** (`make closet-replay FILE=<.fitmecloset> OUT=<folder outside any checkout>`): runs every
+  occasion at 3/9/18/25/32°, dry and in rain, plus "Outfits with this" for each mid layer and jacket at 3° and 9°,
+  on the export and on the demo closet, and writes `closet-replay.md` (owner-only) with six kinds of finding and what
+  each day leads with. The terminal gets counts only. The engine half (`ReplayGrid`) runs in CI on the fixture and
+  women's closets; the Mac tool's self-check (`make test-replay`, part of `make test`) runs only locally until CI
+  gets a step for it (asked Nadav). An interrupted run can leave an owner-only `fitme-closet-replay-*` folder in the
+  temp folder. Run on his export of 2026-12-14 (an older schema, migrated in the private copy): 160 pieces, 154
+  searches, nothing flagged except no outfit on any Formal day. Not tested: a store needing migration in the
+  self-check (building one failed four ways; see the builder's notes in the commit).
 - **CI and the Mac mini's formatter:** the runner's swiftformat is newer than the Mac mini's 0.64.8 and flagged
   one-line if bodies that passed here (fixed in 21160ab). Updating the Mac mini's copy is a download: asked Nadav.
   The next run's "Lint & test" was cancelled after 15 minutes without starting (no logs); rerun.
