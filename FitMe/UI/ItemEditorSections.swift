@@ -18,6 +18,9 @@ struct EditableItem: Equatable {
 /// Form sections for editing an item's tags. Used when reviewing a new item and when editing an existing one.
 struct ItemEditorSections: View {
     @Binding var item: Item
+    /// Set on the item screen only: the Colors row names the colors and opens a picker. Review and Store Check show
+    /// the colors as they were measured.
+    var editColors: (() -> Void)?
 
     var body: some View {
         Group {
@@ -53,7 +56,9 @@ struct ItemEditorSections: View {
                     Text("Draws the eye on its own. FitMe prefers one in an outfit, not two.")
                 }
                 // Not for metal: what a photo measures on it is a reflection, and its Metal says what it looks like.
-                if !item.colors.isEmpty, !item.isJudgedByMetal {
+                if let editColors, !item.isJudgedByMetal {
+                    colorsRow(editColors)
+                } else if !item.colors.isEmpty, !item.isJudgedByMetal {
                     LabeledContent("Colors") {
                         HStack(spacing: 4) {
                             ForEach(item.colors, id: \.hex) { color in
@@ -97,6 +102,41 @@ struct ItemEditorSections: View {
         .tint(Theme.terracotta)
     }
 
+    private func colorsRow(_ edit: @escaping () -> Void) -> some View {
+        let line = Self.colorsLine(for: item)
+        return Button(action: edit) {
+            LabeledContent {
+                HStack(spacing: 6) {
+                    Text(line)
+                        .multilineTextAlignment(.trailing)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote)
+                }
+                .foregroundStyle(Theme.inkMuted)
+            } label: {
+                HStack(spacing: 8) {
+                    Text("Colors")
+                    HStack(spacing: -4) {
+                        ForEach(item.trustedColors, id: \.hex) { color in
+                            Circle()
+                                .fill(color.swiftUIColor)
+                                .overlay(Circle().strokeBorder(Theme.line))
+                                .frame(width: 16, height: 16)
+                        }
+                    }
+                }
+                .foregroundStyle(Theme.ink)
+            }
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Colors")
+        .accessibilityValue(line)
+        .accessibilityHint("Opens the colors to choose from")
+        .accessibilityAddTraits(.isButton)
+    }
+
     /// In the open and one tap to change, not a menu: "Regular" is also what a piece gets when nobody looked, and a
     /// photo of a piece lying flat doesn't always show its cut.
     private var fit: some View {
@@ -118,6 +158,14 @@ struct ItemEditorSections: View {
         return category == .top || category == .bottom
             ? cut + " FitMe balances a loose piece with a fitted one."
             : cut
+    }
+
+    /// The Colors row: the families the closet's filter finds the piece by, "Dark brown and white".
+    static func colorsLine(for item: Item) -> String {
+        let families = item.shownColorFamilies
+        guard !families.isEmpty else { return "Not set" }
+        return families.map(\.name).formatted(.list(type: .and).locale(Locale(identifier: "en_US")))
+            .capitalizingFirstLetter
     }
 
     private var subcategory: Binding<String> {

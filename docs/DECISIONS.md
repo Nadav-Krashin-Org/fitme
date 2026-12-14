@@ -5,6 +5,14 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-14: The owner's colors are kept apart from the measured ones
+
+His pick is stored beside the measurement (`ownerColors`), not over it, so "Use the photo's colors" always has the
+latest measurement to go back to (Codex, on the first plan, where the pick replaced it). Automatic measurement keeps
+running underneath and never replaces the pick; a shop's photo he chooses with Find online does, since its colors come
+with the photo he chose. The pick is stored as the families' swatches (0.7 and 0.3), so it reads back as the family he
+chose in the engine, the closet filter and the names.
+
 ### 2026-12-14: A heavy coat loses ground on a mild day
 
 Today led with a tee under a puffer on a 15–22° day: layers had no comfort band, the outfit's warmth added up, and

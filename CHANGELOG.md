@@ -5,6 +5,7 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **Fix a piece's colors by hand.** On an item's screen, tap Colors to pick its main color and a second one. FitMe keeps your choice over what the photo measured, and "Use the photo's colors" goes back.
 - **A puffer or heavy wool coat is no longer suggested over a tee on a mild day.** It's kept for cooler days, or a rainy one.
 - **Insights suggests a white tee as Casual,** not as gym wear.
 - **New pieces are tagged sporty only when they're made for exercise.** Retro trainers worn every day, like

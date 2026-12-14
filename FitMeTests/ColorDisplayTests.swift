@@ -57,6 +57,39 @@ struct ColorDisplayTests {
         #expect(shown(150) == .green)
     }
 
+    /// An owner's pick is stored as the family's swatch, so it has to be shown and filtered as that family, and the
+    /// item screen names it as the closet's filter does.
+    @Test(arguments: ColorFamily.allCases)
+    func eachSwatchIsShownAndNamedAsItsFamily(family: ColorFamily) {
+        let swatch = ItemColor(hex: family.swatchHex)
+        #expect(swatch.displayFamily == family)
+        #expect(colorsLine([swatch]) == family.title)
+    }
+
+    private func colorsLine(_ colors: [ItemColor]) -> String {
+        ItemEditorSections.colorsLine(for: Item(
+            id: "x", name: "Piece", category: .top, colors: colors, formality: 2, warmth: 1
+        ))
+    }
+
+    @Test func theColorsRowNamesTheColorsTheClosetFindsThePieceBy() {
+        let brown = ColorFamily.brown.swatchHex, white = ColorFamily.white.swatchHex
+        #expect(colorsLine([
+            ItemColor(hex: brown, proportion: 0.7), ItemColor(hex: white, proportion: 0.3),
+        ]) == "Dark brown and white")
+        #expect(colorsLine([
+            ItemColor(hex: brown, proportion: 0.5),
+            ItemColor(hex: "#5A3E2B", proportion: 0.3),
+            ItemColor(hex: white, proportion: 0.2),
+        ]) == "Dark brown", "once a family, and not a sliver too small to see")
+        #expect(colorsLine([
+            ItemColor(hex: "#191D28", proportion: 0.4),
+            ItemColor(hex: "#3F7A52", proportion: 0.3),
+            ItemColor(hex: "#E3C04A", proportion: 0.3),
+        ]) == "Navy, green, and yellow", "a list as the app writes others")
+        #expect(colorsLine([]) == "Not set")
+    }
+
     @Test func aNavySweaterIsFoundUnderNavy() {
         let sweater = Item(
             id: "s", name: "Navy sweater", category: .top, colors: [ItemColor(hex: "#191D28")], formality: 2, warmth: 3

@@ -328,6 +328,17 @@ extension ItemColor {
     }
 }
 
+extension Item {
+    /// The families the piece is shown and found by (`trustedColors`), each once, main first.
+    var shownColorFamilies: [ColorFamily] {
+        var families: [ColorFamily] = []
+        for family in trustedColors.map(\.displayFamily) where !families.contains(family) {
+            families.append(family)
+        }
+        return families
+    }
+}
+
 extension ColorFamily {
     /// A dark neutral is named by its hue for display when it's darker than this (OKLab lightness)...
     private static let darkHue = 0.45
@@ -365,29 +376,8 @@ extension ColorFamily {
         name.capitalizingFirstLetter
     }
 
-    /// A typical shade of the family, for showing a learned pairing.
+    /// The family's swatch, for showing a learned pairing or a choice of family.
     var swatch: Color {
-        let hex = switch self {
-        case .black: "#1A1A1A"
-        case .charcoal: "#4A4A4C"
-        case .grey: "#9A9A9A"
-        case .white: "#F5F5F2"
-        case .navy: "#1F2A44"
-        case .denim: "#6F8FAF"
-        case .beige: "#E3D5BC"
-        case .brown: "#5C3B26"
-        case .camel: "#C19A6B"
-        case .khaki: "#C3B091"
-        case .olive: "#5A6140"
-        case .pink: "#E7A1B0"
-        case .red: "#B83A32"
-        case .orange: "#D9772E"
-        case .yellow: "#E3C04A"
-        case .green: "#3F7A52"
-        case .teal: "#2F7F7A"
-        case .blue: "#3A6EA5"
-        case .purple: "#6E4C8C"
-        }
-        return ItemColor(hex: hex).swiftUIColor
+        ItemColor(hex: swatchHex).swiftUIColor
     }
 }

@@ -44,6 +44,10 @@ final class ItemRecord: StudioPhotoHolding {
     var studioAttempt: String?
     /// The colors the phone measured, kept once a studio photo's replace them (`StudioPhotoHolding.phoneColors`).
     var phoneColors: [StoredColor]?
+    /// The colors the owner picked on the item screen, when the photo's were wrong (a brown jacket measured black).
+    /// They win over `colors`, which always hold the latest photo's measurement, so clearing them goes back to that.
+    /// Nil when not set, as for every piece from before they could be.
+    var ownerColors: [StoredColor]?
     /// SHA-256 of the photo this item was created from, so adding the same photo again is skipped.
     var sourceFingerprint: String?
     /// Set when the item was matched to its product page online.
@@ -91,11 +95,12 @@ final class ItemRecord: StudioPhotoHolding {
         isAvailable = item.isAvailable
     }
 
-    /// An editor's copy written back: the owner's edits, with the colors as they are now. No editor changes colors,
-    /// and a studio photo that landed while the editor was open replaced them after the copy was made.
+    /// An editor's copy written back: the owner's edits, with the measured colors as they are now. The copy's colors
+    /// may be the owner's pick, which is saved apart (`ColorEdit`), and a studio photo that landed while the editor
+    /// was open replaced the measured ones after the copy was made.
     func applyEdits(_ item: Item) {
         var edited = item
-        edited.colors = self.item.colors
+        edited.colors = photoColors
         update(from: edited)
     }
 
@@ -105,7 +110,9 @@ final class ItemRecord: StudioPhotoHolding {
 
     /// Everything a product photo replaces, so it can be put back.
     struct Snapshot {
+        /// With the measured colors: the owner's are kept apart, so Undo doesn't make them the measurement.
         let item: Item
+        let ownerColors: [StoredColor]?
         let photo: Data?
         let studio: StudioPhotos
         let brand: String?
@@ -113,24 +120,47 @@ final class ItemRecord: StudioPhotoHolding {
     }
 
     var snapshot: Snapshot {
-        Snapshot(item: item, photo: photo, studio: studioPhotos, brand: brand, productURL: productURL)
+        Snapshot(
+            item: item(colors: colors),
+            ownerColors: ownerColors,
+            photo: photo,
+            studio: studioPhotos,
+            brand: brand,
+            productURL: productURL
+        )
     }
 
     func restore(_ snapshot: Snapshot) {
         update(from: snapshot.item)
+        ownerColors = snapshot.ownerColors
         photo = snapshot.photo
         takeStudio(from: snapshot.studio)
         brand = snapshot.brand
         productURL = snapshot.productURL
     }
 
+    /// The latest photo's colors, whatever the owner picked: what "Use the photo's colors" goes back to.
+    var photoColors: [ItemColor] {
+        colors.map(\.itemColor)
+    }
+
+    /// The piece as it's styled, shown and found: in the owner's colors when he picked them.
     var item: Item {
+        item(colors: currentColors)
+    }
+
+    /// The colors the piece goes by: the owner's pick, else the latest photo's.
+    var currentColors: [StoredColor] {
+        ownerColors ?? colors
+    }
+
+    private func item(colors: [StoredColor]) -> Item {
         Item(
             id: itemID,
             name: name,
             category: category,
             subcategory: subcategory,
-            colors: colors.map { ItemColor(hex: $0.hex, proportion: $0.proportion) },
+            colors: colors.map(\.itemColor),
             pattern: pattern,
             formality: formality,
             warmth: warmth,
@@ -155,5 +185,9 @@ struct StoredColor: Codable, Hashable {
     init(_ color: ItemColor) {
         hex = color.hex
         proportion = color.proportion
+    }
+
+    var itemColor: ItemColor {
+        ItemColor(hex: hex, proportion: proportion)
     }
 }

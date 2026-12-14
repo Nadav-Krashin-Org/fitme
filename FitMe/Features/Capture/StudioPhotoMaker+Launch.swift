@@ -15,8 +15,10 @@ extension StudioPhotoMaker {
         )
     }
 
+    /// With the measured colors, not the owner's pick: the drawing is of the photographed piece, and its background
+    /// is chosen from what the photo shows.
     func job(for record: ItemRecord) -> Job? {
-        job(for: record, id: record.itemID, category: record.category, name: record.name, colors: record.item.colors)
+        job(for: record, id: record.itemID, category: record.category, name: record.name, colors: record.photoColors)
     }
 
     /// The studio photos the last run lost (the app was closed while they were on their way), asked for again.

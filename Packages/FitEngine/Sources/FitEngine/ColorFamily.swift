@@ -52,6 +52,34 @@ public enum ColorFamily: String, Codable, CaseIterable, Sendable {
     }
 }
 
+public extension ColorFamily {
+    /// A typical shade of the family, as a hex color that the engine files under this family: what a learned pairing
+    /// is shown in, and what an owner's pick of this family is stored as.
+    var swatchHex: String {
+        switch self {
+        case .black: "#1A1A1A"
+        case .charcoal: "#4A4A4C"
+        case .grey: "#9A9A9A"
+        case .white: "#F5F5F2"
+        case .navy: "#1F2A44"
+        case .denim: "#6F8FAF"
+        case .beige: "#E3D5BC"
+        case .brown: "#5C3B26"
+        case .camel: "#C19A6B"
+        case .khaki: "#C3B091"
+        case .olive: "#5A6140"
+        case .pink: "#E7A1B0"
+        case .red: "#B83A32"
+        case .orange: "#D9772E"
+        case .yellow: "#E3C04A"
+        case .green: "#3F7A52"
+        case .teal: "#2F7F7A"
+        case .blue: "#3A6EA5"
+        case .purple: "#6E4C8C"
+        }
+    }
+}
+
 public extension ItemColor {
     var family: ColorFamily {
         ColorFamily(lch)

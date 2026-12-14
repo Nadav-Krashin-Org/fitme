@@ -124,6 +124,11 @@ Goal: at least 70% of top-5 suggestions rated "I'd wear that" over two weeks.
   - [x] C. Tagging: retro trainers aren't sporty, running gear is formality 1 ("Gym & lounge"). New pieces only;
         existing tags wait for Nadav's yes.
   - [ ] C, the rest: the two color misses (brown wool shirt jacket as Black, lime Hokas as Beige), after his photos.
+  - Batch 2 (Nadav, 2026-12-14: tags and labels):
+    - [x] Set an item's colors by hand on its screen (dress code and style were already editable there).
+    - [ ] A style filter in the Closet, beside color, dress code and brand.
+    - [ ] Show the style "sporty" as "Workout" (Nadav: "Workout is good") and explain dress code vs style in the guide.
+  - [ ] Today can flash "Nothing in your closet suits…" just after launch, before its suggestions.
   - [x] D. "Lounge" as "Gym & lounge", and a guide to dress codes, occasions and styles (ⓘ on Today and the filter).
   - [x] E. A short "why this outfit" line on the outfit screen.
   - [ ] "Gym & lounge" (a dress code) and "sporty" (a style) read like the same thing (Nadav, 2026-12-14: "What

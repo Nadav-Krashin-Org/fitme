@@ -14,6 +14,9 @@ struct ItemDetailView: View {
         editable.item
     }
 
+    /// The owner's change to the colors, saved with the other edits (see `ColorEdit`).
+    @State private var colorEdit = ColorEdit.unchanged
+    @State private var isPickingColors = false
     @State private var isConfirmingDelete = false
     @State private var isDeleted = false
     @State private var isFindingOnline = false
@@ -45,7 +48,7 @@ struct ItemDetailView: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
 
-            ItemEditorSections(item: $editable.item)
+            ItemEditorSections(item: $editable.item) { isPickingColors = true }
 
             Section {
                 Toggle("Available (not in the laundry)", isOn: $editable.item.isAvailable)
@@ -78,14 +81,22 @@ struct ItemDetailView: View {
                 apply: useProductPhoto
             )
         }
+        .sheet(isPresented: $isPickingColors) {
+            ItemColorPicker(item: item, isOwnerPick: colorEdit.isOwnerPick(on: record)) { edit in
+                colorEdit = edit
+                showColors()
+            }
+        }
         .onDisappear {
             // `Item ==` compares ids only, so save unconditionally rather than diffing.
             if !isDeleted {
-                record.applyEdits(item)
+                save()
             }
         }
-        // A studio photo kept while the screen is open brings its colors.
-        .onChange(of: record.colors) { editable.item.colors = record.item.colors }
+        // A studio photo kept while the screen is open brings its colors, unless a pick waits here. So does a pick
+        // saved on this piece's screen opened from inside this one (Outfits with this, then the piece).
+        .onChange(of: record.colors) { showColors() }
+        .onChange(of: record.ownerColors) { showColors() }
     }
 
     private var header: some View {
@@ -107,7 +118,7 @@ struct ItemDetailView: View {
     private var productMatch: some View {
         ProductMatchCard(brand: record.brand, productURL: record.productURL) {
             // Keep edits made so far; the product's tags replace them only if the owner goes through with it.
-            record.applyEdits(item)
+            save()
             isFindingOnline = true
         }
     }
@@ -117,7 +128,20 @@ struct ItemDetailView: View {
         editable.item = record.item
         toast = .productPhoto(from: page, isRetagged: change.taggingMessage == nil) {
             capture.restore(record, to: change.previous)
+            // Undo puts back the colors saved before Find online; a pick made over the shop's photo would otherwise
+            // be saved over them on leaving.
+            colorEdit = .unchanged
             editable.item = record.item
         }
+    }
+
+    private func showColors() {
+        editable.item.colors = colorEdit.colors(of: record)
+    }
+
+    private func save() {
+        record.applyEdits(item)
+        colorEdit.save(to: record)
+        colorEdit = .unchanged
     }
 }

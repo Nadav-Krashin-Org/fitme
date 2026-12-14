@@ -2658,6 +2658,21 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
     flagged it, and the cut is far from the 62-point trip cutoff.
   - **Not changed, a matter of taste:** the fitness tracker is the watch on some casual outfits ("any watch
     elsewhere").
+- **Batch 2, part 1: an item's colors can be set by hand** (Nadav, 2026-12-14: the brown jacket tagged Black, the lime
+  Hokas Beige). The item screen's Colors row names the colors and opens a picker (a main color and an optional
+  second, from the 19 named ones). The pick is kept apart (`ItemRecord.ownerColors`) and wins over the measured
+  colors everywhere the piece is styled, shown and filtered; studio photos and the launch repair keep measuring but
+  never replace it; "Use the photo's colors" clears it; a shop's photo from Find online clears it, and its Undo puts
+  it back. A studio attempt still chooses its background from the measured colors. Inbox and Store Check unchanged.
+  Checked in the Simulator (demo closet, larger text); not tried by hand: a studio photo landing with the picker
+  open, Undo after a real shop photo, VoiceOver.
+  - **Names:** brown shows as "Dark brown", as the app already names it; lime has no family of its own (yellow or
+    green).
+  - **Seen, not fixed:** just after launch Today can flash "Nothing in your closet suits this occasion and weather
+    yet" before its suggestions appear (seen twice in the Simulator; existed before this batch).
+- **CI and the Mac mini's formatter:** the runner's swiftformat is newer than the Mac mini's 0.64.8 and flagged
+  one-line if bodies that passed here (fixed in 21160ab). Updating the Mac mini's copy is a download: asked Nadav.
+  The next run's "Lint & test" was cancelled after 15 minutes without starting (no logs); rerun.
 - **Left:** the leftovers on the roadmap.
 
 ## CI boots the Simulator early (2026-12-14)

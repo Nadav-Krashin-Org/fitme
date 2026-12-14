@@ -206,7 +206,8 @@ private struct ItemLinkRow: View {
 #endif
 
 /// What the insights are worked out from: the closet's pieces and whose clothes they are.
-/// Colors included: a studio photo kept, or measured at launch, changes a piece's colors and nothing else.
+/// Colors included: a studio photo kept, or measured at launch, or the owner's pick, changes a piece's colors and
+/// nothing else.
 struct InsightsAnalysisKey: Equatable {
     let itemIDs: [String]
     let colors: [[StoredColor]]
@@ -214,7 +215,7 @@ struct InsightsAnalysisKey: Equatable {
 
     init(records: [ItemRecord], wardrobe: Wardrobe?) {
         itemIDs = records.map(\.itemID)
-        colors = records.map(\.colors)
+        colors = records.map(\.currentColors)
         self.wardrobe = wardrobe
     }
 }

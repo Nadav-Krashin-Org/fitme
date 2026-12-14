@@ -186,7 +186,8 @@ final class CaptureModel {
     }
 
     /// Gives a closet item the shop's photo and tags. Wear history and availability stay as they are.
-    /// If only the tagging fails, the item keeps its tags and takes the new photo and colors.
+    /// If only the tagging fails, the item keeps its tags and takes the new photo and colors. Either way the owner's
+    /// colors are cleared: he chose this photo, and its colors come with it.
     /// - Returns: What the item was before, for Undo, and why it wasn't re-tagged, if it wasn't.
     func useProductPhoto(at imageURL: URL, from page: ProductPage, for record: ItemRecord) async throws
         -> ProductPhotoChange<ItemRecord.Snapshot> {
@@ -196,6 +197,7 @@ final class CaptureModel {
         item.colors = photo.colors
         item.isAvailable = record.isAvailable
         record.update(from: item)
+        record.ownerColors = nil
         record.photo = photo.photoJPEG
         record.startStudio(phoneCutout: photo.cutoutPNG, source: nil)
         record.brand = page.brand

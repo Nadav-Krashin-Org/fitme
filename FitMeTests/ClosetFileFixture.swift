@@ -11,6 +11,11 @@ struct ClosetFileFixture {
     let container: ModelContainer
 
     static let now = Date(timeIntervalSince1970: 1_796_731_200)
+    /// The owner's pick of the tee's colors: brown, with some white.
+    static let ownerColors = [
+        StoredColor(ItemColor(hex: ColorFamily.brown.swatchHex, proportion: 0.7)),
+        StoredColor(ItemColor(hex: ColorFamily.white.swatchHex, proportion: 0.3)),
+    ]
 
     init() throws {
         folder = URL.temporaryDirectory.appending(path: "ClosetFile-\(UUID().uuidString)")
@@ -21,6 +26,7 @@ struct ClosetFileFixture {
         item.originalCutout = Self.photo(3)
         item.studioCutout = Self.photo(4)
         item.studioSource = Self.photo(5)
+        item.ownerColors = Self.ownerColors
         context.insert(item)
         let draft = CaptureDraft(originalImage: Self.photo(6), createdAt: Self.now)
         draft.photo = Self.photo(7)
