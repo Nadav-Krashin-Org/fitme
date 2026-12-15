@@ -2732,8 +2732,9 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
   grey marl tee (18°).
   - **Not verified yet:** a short-over-long outfit on screen (the demo closet has none); whether Nadav likes the
     black tee over the waffle henley.
-  - CI: Phase 2's "Lint & test" was cancelled at 46 minutes, past its 45-minute limit (engine and app tests ran
-    slower than on Phase 1's run). Raising it needs Nadav's yes (pipeline change).
+  - CI: Phase 2's "Lint & test" was cancelled twice at its 45-minute limit, the second time in its last step with
+    everything before it passed (GitHub's Macs ran engine and app tests ~5 minutes slower each that day). With
+    Nadav's yes the job's limit is 60 minutes (2026-12-15); `beta` and `deploy` keep 45.
   Out of scope: the tagging prompt, the stylist chat suggesting layered tops.
 - **The closet replay** (`make closet-replay FILE=<.fitmecloset> OUT=<folder outside any checkout>`): runs every
   occasion at 3/9/18/25/32°, dry and in rain, plus "Outfits with this" for each mid layer and jacket at 3° and 9°,

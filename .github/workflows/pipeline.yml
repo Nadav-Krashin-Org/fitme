@@ -29,7 +29,9 @@ jobs:
   checks:
     name: Lint & test
     runs-on: xcode-27
-    timeout-minutes: 45
+    # 60, not 45: on 2026-12-15 GitHub's Macs ran the same tests 5 minutes slower each and twice cut a passing run
+    # off in its last step (Nadav's yes, 2026-12-15).
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
 
