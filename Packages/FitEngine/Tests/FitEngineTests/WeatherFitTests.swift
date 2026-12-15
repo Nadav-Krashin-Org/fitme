@@ -36,6 +36,30 @@ struct WeatherFitTests {
         }
     }
 
+    /// A rule, not a matter of rank: at 22° a cable sweater and shorts are each right for the day, and the pair of
+    /// them scored 99 and was shown on half the dates tried. A knit with a skirt is a look and stays.
+    @Test func aWarmTopWithShortsIsRefusedAndWithASkirtIsNot() {
+        let piece = { (name: String, category: ItemCategory, warmth: Int) in
+            Item(id: name, name: name, category: category, colors: [], formality: 2, warmth: warmth)
+        }
+        let sweater = piece("Cream cable sweater", .top, 3)
+        let tee = piece("White tee", .top, 1)
+        let shorts = piece("Khaki shorts", .bottom, 1)
+        let miniSkirt = piece("Black mini skirt", .bottom, 1)
+        let chinos = piece("Beige chinos", .bottom, 2)
+        let sneakers = piece("White sneakers", .shoes, 2)
+        let context = Fixtures.context(.casual, Weather(feelsLikeC: 22))
+        let violations = { (top: Item, bottom: Item) in
+            Rules.violations(of: Outfit(items: [top, bottom, sneakers]), context: context)
+        }
+
+        #expect(violations(sweater, shorts) == [.warmTopWithShorts])
+        #expect(Rules.compositionViolations(of: Outfit(items: [sweater, shorts, sneakers])) == [.warmTopWithShorts])
+        #expect(violations(sweater, miniSkirt).isEmpty)
+        #expect(violations(sweater, chinos).isEmpty)
+        #expect(violations(tee, shorts).isEmpty)
+    }
+
     @Test func coldDaysGetWarmShoesAndARealBaseLayer() throws {
         let best = try #require(suggest(.casual, 0).first)
         #expect((best.outfit.shoes?.warmth ?? 0) >= 3, "\(best.id)")

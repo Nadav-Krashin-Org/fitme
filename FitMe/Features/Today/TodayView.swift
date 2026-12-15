@@ -263,7 +263,7 @@ struct OutfitPlanner: View {
                 .font(Theme.title(18))
                 .foregroundStyle(Theme.ink)
             ForEach(wornToday) { entry in
-                let outfit = Outfit(items: entry.itemIDs.compactMap { recordsByID[$0]?.item })
+                let outfit = Outfit(orderedIDs: entry.itemIDs) { recordsByID[$0]?.item } ?? Outfit(items: [])
                 WornOutfitRow(
                     entry: entry,
                     outfit: outfit,

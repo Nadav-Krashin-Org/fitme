@@ -135,11 +135,12 @@ public struct OutfitGenerator: Sendable {
             .map { $0.wearing(Finishing.finish($0.outfit, from: pool, context: context)) }
     }
 
-    /// The same outfit with one piece replaced by another from the closet, best first. For a layer or an extra, going
-    /// without it is offered too when the outfit still works. After a clothes swap the outfit's extras are refitted
-    /// (`Finishing.refit`): new shoes get the belt that follows them. `builtAround` is the piece the outfit was asked
-    /// to include, so its versions keep what it was allowed (`Rules.violations`). `coldCause` is why the outfit is
-    /// offered though it's too cold, if it is: a version that only changes an extra is too cold for the same reason.
+    /// The same outfit with one piece replaced by another from the closet, best first. For a layer, an extra or either
+    /// of two tops, going without it is offered too when the outfit still works. After a clothes swap
+    /// the outfit's extras are refitted (`Finishing.refit`): new shoes get the belt that follows them. `builtAround`
+    /// is the piece the outfit was asked to include, so its versions keep what it was allowed (`Rules.violations`).
+    /// `coldCause` is why the outfit is offered though it's too cold, if it is: a version that only changes an extra
+    /// is too cold for the same reason.
     public func swaps(
         replacing piece: Item,
         in outfit: Outfit,
@@ -158,11 +159,15 @@ public struct OutfitGenerator: Sendable {
             )
             return more + [scoredAsWorn(rest, context: context, coldCause: coldCause)]
         }
-        let rest = outfit.items.filter { $0 != piece }
+        // The replacement takes the piece's place, so of two tops the other stays over or under it.
         let replacements = closet
-            .filter { $0.category == piece.category && $0 != piece && Rules.isEligible($0, for: context) }
-            .map { Outfit(items: rest + [$0]) }
-        let withoutLayer = [ItemCategory.midLayer, .outerwear].contains(piece.category) ? [Outfit(items: rest)] : []
+            .filter { $0.category == piece.category && !outfit.items.contains($0) && Rules.isEligible($0, for: context)
+            }
+            .map { Outfit(items: outfit.clothes(replacing: piece, with: $0)) }
+        // Either of two tops can come off, leaving the other alone.
+        let isLayer = [ItemCategory.midLayer, .outerwear].contains(piece.category)
+            || (outfit.innerTop != nil && piece.category == .top)
+        let withoutLayer = isLayer ? [Outfit(items: outfit.clothes(replacing: piece, with: nil))] : []
         return (replacements + withoutLayer)
             .filter { context.profile?.rejects($0) != true }
             .filter { Rules.isValid($0, context: context, builtAround: asked) }
@@ -193,11 +198,18 @@ public struct OutfitGenerator: Sendable {
         keeping: (Outfit) -> Bool = { _ in true }
     ) -> [ScoredOutfit] {
         var eligible = pool.filter { Rules.isEligible($0, for: context) }
+        // Before a top asked for narrows them to itself: its partners over or under it come from all of them.
+        var tops = eligible.filter { $0.category == .top }
         if let must = mustInclude {
             guard Rules.isEligible(must, for: context) else { return [] }
+            // A top tried from outside the pool (a piece in a shop, one in the laundry) takes either role too.
+            if must.category == .top, !tops.contains(must) {
+                tops.append(must)
+            }
             eligible.removeAll { $0.category == must.category }
             eligible.append(must)
         }
+        tops.sort { $0.id < $1.id }
         var byCategory = Dictionary(grouping: eligible, by: \.category)
         for key in byCategory.keys {
             byCategory[key]?.sort { $0.id < $1.id }
@@ -225,7 +237,21 @@ public struct OutfitGenerator: Sendable {
         partials = pruned(partials)
         partials = pruned(extend(partials, with: pool(.shoes), optional: false))
         partials = pruned(extend(partials, with: pool(.midLayer), optional: mustInclude?.category != .midLayer))
-        let finished = extend(partials, with: pool(.outerwear), optional: mustInclude?.category != .outerwear)
+        let wearsJacket = mustInclude?.category == .outerwear
+        var finished = extend(partials, with: pool(.outerwear), optional: !wearsJacket)
+
+        // Two tops are searched apart from one, with a budget of their own, so the outfits found with one top are
+        // the ones found before there were pairs. No mid layer goes over a pair, so that step is skipped.
+        let pairs = layeredPairs(of: tops, around: mustInclude, context: searchContext, beam: beam)
+        if !pairs.isEmpty {
+            let pairBeam = beam.map { max(1, $0 / Self.layeredBeamDivisor) }
+            func prunedPairs(_ partials: [[Item]]) -> [[Item]] {
+                prune(partials, context: searchContext, beam: pairBeam, withinBeam: true, keeping: keeping)
+            }
+            var layered = prunedPairs(extend(pairs, with: pool(.bottom), optional: false))
+            layered = prunedPairs(extend(layered, with: pool(.shoes), optional: false))
+            finished += extend(layered, with: pool(.outerwear), optional: !wearsJacket)
+        }
 
         return finished
             .map(Outfit.init(items:))
@@ -247,30 +273,6 @@ public struct OutfitGenerator: Sendable {
             }
         }
         return result
-    }
-
-    private func prune(
-        _ partials: [[Item]],
-        context: OutfitContext,
-        beam: Int?,
-        keeping: (Outfit) -> Bool
-    ) -> [[Item]] {
-        let scored = partials
-            .map(Outfit.init(items:))
-            .filter { Rules.violations(of: $0, context: context, partial: true).isEmpty && keeping($0) }
-            .map { ScoredOutfit(outfit: $0, breakdown: scorer.score($0, context: context, partial: true)) }
-            .sorted(by: Self.ranking(on: context.date))
-        guard let beam else { return scored.map(\.outfit.items) }
-        // The best few for every pair of shoes survive too: otherwise one pair that suits everything (white sneakers)
-        // fills the whole beam, and nothing later can offer other shoes.
-        var kept = Array(scored.prefix(beam))
-        var perShoes = Dictionary(grouping: kept.compactMap(\.outfit.shoes), by: \.self).mapValues(\.count)
-        for candidate in scored.dropFirst(beam) {
-            guard let shoes = candidate.outfit.shoes, perShoes[shoes, default: 0] < Self.keptPerShoes else { continue }
-            kept.append(candidate)
-            perShoes[shoes, default: 0] += 1
-        }
-        return kept.map(\.outfit.items)
     }
 
     static let keptPerShoes = 3

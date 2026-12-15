@@ -2684,17 +2684,30 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
   photo are ordered across screens (`BackPhotoChanges` in AppDependencies), so a slow pick can't undo a later
   remove. Simulator: Today and the item screen checked by the builder; the staple preview not seen (the demo closet
   has no gaps); the camera path not tried (no camera in the Simulator).
-- **Batch 3 (planned 2026-12-15, Codex-reviewed):** Nadav: "usually a tee under an open shirt", a tee under a
-  pulled-on long sleeve also works, a short sleeve over a long sleeve "sometimes"; Closet groups tops by sleeve.
-  Nothing of his is re-tagged: an item's sleeve (sleeveless, short, long) and whether it opens at the front are read
-  from its name and type; of his 64 tops only a mesh jersey can't be read. Re-filing his shirts as mid layers was
-  rejected (they could no longer be worn alone). Phase 1 (next, Fable): an outfit may hold two tops, outer and inner,
-  kept in that order in `items`, `id` and every stored `itemIDs`, rebuilt through one constructor (trip
-  alternatives, wear undo and swaps lose the order today); an open shirt over a plain tee or tank (casual, travel,
-  date, smart casual, beach; the two together within the day's top warmth, no slack); pairs searched on their own
-  budget, measured on a 160-piece closet and a trip; `baseKey` stays the visible top; Closet's Tops split into
-  Short sleeves / Long sleeves / Sleeveless / Other tops; a "Sleeves" correction on the item screen
-  (`ownerSleeve`, set only by him). Phases 2 and 3 after. Out of scope: the tagging prompt, the stylist chat
+- **Batch 3 (2026-12-15):** Nadav: "usually a tee under an open shirt", a tee under a pulled-on long sleeve also
+  works, a short sleeve over a long sleeve "sometimes"; Closet groups tops by sleeve. Nothing of his is re-tagged:
+  an item's sleeve (sleeveless, short, long) and whether it opens at the front are read from its name and type
+  (`Sleeve.swift`, `TopWords`); of his 64 tops only a mesh jersey can't be read. Re-filing his shirts as mid layers
+  was rejected (they could no longer be worn alone). **Phase 1 is on main:**
+  - An outfit may hold two tops, `top` (outer) and `innerTop`, kept outer-first in `items`, `id` and every stored
+    `itemIDs`; every rebuild from ids goes through `Outfit(orderedIDs:item:)`. One-top outfits are unchanged.
+  - `Layering.isAllowed`: an open shirt over a tee or tank by its words (short or sleeveless, not a polo, not tagged
+    sporty, not a statement); casual, travel, date, smart casual and beach only; the pair's summed warmth within
+    the day's top warmth, no slack; a jacket may go over it, a mid layer may not.
+  - Pairs are searched on their own budget (`OutfitGenerator+Layered.swift`, half beam, at most 12 pairs, 60 when
+    packing); packing prefers one-top outfits (`sparingTops`) and counts a slot's choices after that.
+  - New hard rule: a top of warmth 3+ with shorts is refused (`Violation.warmTopWithShorts`); a skirt is fine.
+  - Stylist chat still takes one top only.
+  - Closet's Tops show Short sleeves / Long sleeves / Sleeveless / Other tops; the item screen has a Sleeves row
+    (`ItemRecord.ownerSleeve`, written only by his choice).
+  - Replay counts: on his 2026-12-14 export a pair shows on 43 of 154 searches and leads 4 (his black oxford open
+    over a black tee, smart casual and date at 18°); the demo closet 35 of 114, leading 4.
+  - Simulator (Staging, demo closet, 18° casual): "Chambray shirt with dark indigo jeans" with the grey marl tee,
+    collage stacked shirt / tee / jeans, "Grey marl tee under the open chambray shirt", both swap pickers right.
+  - Release-build timings (160 pieces): casual 18° 31→47 ms, date 12° 38→63 ms, a 7-day pack 824→1158 ms.
+  - **Not verified yet:** on a phone; how often Nadav likes the pair it leads with.
+  Next: Phase 2 (a tee under a pulled-on long sleeve, only when the warmth is needed), then Phase 3 (short over
+  long, casual and travel, coolest < 18°, at most one in five). Out of scope: the tagging prompt, the stylist chat
   suggesting layered tops.
 - **The closet replay** (`make closet-replay FILE=<.fitmecloset> OUT=<folder outside any checkout>`): runs every
   occasion at 3/9/18/25/32°, dry and in rain, plus "Outfits with this" for each mid layer and jacket at 3° and 9°,

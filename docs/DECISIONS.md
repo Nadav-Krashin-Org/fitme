@@ -5,6 +5,19 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-15: Two tops in one outfit, read from names, never re-tagged
+
+- **Decision:** an outfit may hold an outer top and an inner one (`Outfit.top`, `Outfit.innerTop`), stored
+  outer-first in every id list and rebuilt only through `Outfit(orderedIDs:item:)`. Whether a top opens at the front
+  and its sleeve are read from its name and type; the owner can set the sleeve on the item screen (`ownerSleeve`).
+  Phase 1 allows an open shirt over a plain tee or tank, on casual, travel, date, smart casual and beach days, with
+  the pair's warmth within the day's top warmth and no slack. Pairs get their own search budget; packing prefers
+  one-top outfits. The stylist chat keeps taking one top until it's asked to suggest layers.
+- **Why:** Nadav (2026-12-15): "usually a tee under an open shirt". Re-filing his shirts as mid layers would stop
+  them being worn alone, and re-tagging his pieces needs his yes; reading words changes nothing stored.
+- **Also:** a top of warmth 3+ with shorts is now refused outright (`Violation.warmTopWithShorts`). The test that no
+  suggestion pairs a sweater with shorts had passed only by ranking; adding pairs moved the ranking and it failed.
+
 ### 2026-12-15: The replay's check runs in CI, on test closets only
 
 - **Decision:** a pipeline step "Closet replay check" runs `make test-replay` on every pipeline run: the demo closet

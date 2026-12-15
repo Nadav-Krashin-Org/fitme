@@ -17,6 +17,7 @@ struct ItemTests {
         ("waterResistant", { $0.waterResistant.toggle() }),
         ("fabric", { $0.fabric = $0.fabric == .wool ? .linen : .wool }),
         ("metal", { $0.metal = $0.metal == .gold ? .silver : .gold }),
+        ("ownerSleeve", { $0.ownerSleeve = $0.ownerSleeve == .long ? .short : .long }),
         ("isAvailable", { $0.isAvailable.toggle() }),
         ("wearCount", { $0.wearCount += 1 }),
         ("lastWorn", { $0.lastWorn = Date(timeIntervalSince1970: 0) }),
@@ -62,7 +63,8 @@ struct ItemTests {
     }
 
     @Test func everyFieldIsCompared() {
-        // A new stored property needs a line in `hasSameDetails` and in `edits` above.
-        #expect(Mirror(reflecting: Fixtures.item("t01")).children.count == Self.edits.count + 1)
+        // A new stored property needs a line in `hasSameDetails` and in `edits` above. Two have none: the id, and
+        // `topWords`, which is read from the name and type and changes only with them.
+        #expect(Mirror(reflecting: Fixtures.item("t01")).children.count == Self.edits.count + 2)
     }
 }

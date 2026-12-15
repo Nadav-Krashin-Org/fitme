@@ -112,7 +112,7 @@ enum StyleSummary {
         var seen = Set<String>()
         var found: [Outfit] = []
         for ids in itemIDLists where found.count < limit {
-            let outfit = Outfit(items: ids.compactMap { itemsByID[$0] })
+            guard let outfit = Outfit(orderedIDs: ids, item: { itemsByID[$0] }) else { continue }
             if profile.shows(pairing, in: outfit), seen.insert(outfit.id).inserted {
                 found.append(outfit)
             }
@@ -130,8 +130,10 @@ enum StyleSummary {
     /// The outfits hidden with ✕ whose every piece is still in the closet.
     static func hiddenOutfits(_ profile: StyleProfile, itemsByID: [String: Item]) -> [HiddenOutfit] {
         profile.rejectedOutfitIDs.sorted().compactMap { id in
-            guard let pieces = pieceIDs(ofHidden: id, inCloset: { itemsByID[$0] != nil }) else { return nil }
-            return HiddenOutfit(id: id, outfit: Outfit(items: pieces.compactMap { itemsByID[$0] }))
+            guard let pieces = pieceIDs(ofHidden: id, inCloset: { itemsByID[$0] != nil }),
+                  let outfit = Outfit(orderedIDs: pieces, item: { itemsByID[$0] })
+            else { return nil }
+            return HiddenOutfit(id: id, outfit: outfit)
         }
     }
 

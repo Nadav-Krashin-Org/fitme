@@ -394,10 +394,8 @@ extension TripModel {
         guard let planned = details.outfits[safe: index], planned.wornOn == nil else { return }
         var updated = details
         updated.outfits[index].wornOn = date
-        let items = planned.itemIDs.compactMap { itemsByID[$0] }
-        if !items.isEmpty {
-            let entry = FeedbackRecorder(context: context)
-                .wear(Outfit(items: items), occasion: planned.occasion, on: date)
+        if let outfit = Outfit(orderedIDs: planned.itemIDs, item: { itemsByID[$0] }), !outfit.allItems.isEmpty {
+            let entry = FeedbackRecorder(context: context).wear(outfit, occasion: planned.occasion, on: date)
             updated.outfits[index].wearID = entry.wearID
         }
         commit(updated)

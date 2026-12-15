@@ -290,7 +290,13 @@ struct PurchaseCheckTests {
 
         #expect(fit.similar.map(\.id) == ["navy shorts"])
         #expect(fit.newOutfits > 0)
-        #expect(fit.examples.first.map { $0.context.weather.feelsLikeC <= 13 } == true, "new outfits are for cool days")
+        // The first example is a day the shorts can't dress in its place. It was a 13° day until a jumper with
+        // shorts stopped being an outfit (`Violation.warmTopWithShorts`, 2026-12-15); now the jumper's 20° day is
+        // new too.
+        let example = try #require(fit.examples.first)
+        let inShorts = Outfit(items: example.outfit.items.map { $0 == chinos ? shorts : $0 })
+        #expect(example.outfit.contains(chinos))
+        #expect(!Rules.isValid(inShorts, context: example.context), "new outfits are for days the shorts don't suit")
     }
 
     // MARK: Hard-to-style pieces
@@ -330,19 +336,26 @@ struct PurchaseCheckTests {
 
     /// Insights is built on the same baseline as the check. Pinned to what `analyze` gave before the baseline was
     /// taken out of it, so a change to the baseline shows here.
+    ///
+    /// The counts rose on 2026-12-15, when a shirt worn open over a tee became an outfit: a look is still the top
+    /// that's seen with its trousers and shoes, and the search for pairs finds shirts with trousers and shoes that
+    /// the search for one top hadn't kept, or that are too cold for the day without the tee (1574 looks before, and
+    /// 83 with b04, 99 with s01; coatless 1548, and 50 new with the overcoat). The same day a sweater with shorts
+    /// stopped being an outfit and only a tee or a tank that isn't sportswear goes under a shirt, which took some
+    /// looks away again. The gaps and their examples are the same as before both.
     @Test func analyzeGivesWhatItGaveBefore() {
         let full = analyzer.analyze(Fixtures.closet)
-        #expect(full.totalLooks == 1574)
-        #expect(full.looksByItem["b04"] == 83)
+        #expect(full.totalLooks == 1637)
+        #expect(full.looksByItem["b04"] == 95)
         #expect(full.looksByItem["t12"] == 18)
         #expect(full.looksByItem["d04"] == 2)
-        #expect(full.looksByItem["s01"] == 99)
+        #expect(full.looksByItem["s01"] == 109)
         #expect(full.gaps.isEmpty)
 
         let coatless = analyzer.analyze(Fixtures.closet.filter { $0.category != .outerwear })
-        #expect(coatless.totalLooks == 1548)
+        #expect(coatless.totalLooks == 1613)
         #expect(coatless.gaps.map(\.item.id) == ["gap-camel-overcoat", "gap-rain-jacket", "gap-denim-jacket"])
-        #expect(coatless.gaps.map(\.newOutfits) == [50, 13, 1])
+        #expect(coatless.gaps.map(\.newOutfits) == [61, 13, 1])
         let examples = coatless.gaps.first?.examples ?? []
         #expect(examples.map { ClosetAnalyzer.lookKey($0.outfit) } == ["t17+b01+s01", "t07+b03+s02", "t11+b06+s06"])
         #expect(examples.map(\.context.occasion) == [.casual, .smartCasual, .formal])

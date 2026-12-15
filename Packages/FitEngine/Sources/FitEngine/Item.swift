@@ -172,9 +172,17 @@ public struct ItemColor: Codable, Hashable, Sendable {
 /// A piece of clothing in the closet.
 public struct Item: Identifiable, Codable, Hashable, Sendable {
     public var id: String
-    public var name: String
+    public var name: String {
+        didSet { topWords = TopWords(name: name, type: subcategory) }
+    }
+
     public var category: ItemCategory
-    public var subcategory: String?
+    public var subcategory: String? {
+        didSet { topWords = TopWords(name: name, type: subcategory) }
+    }
+
+    /// What the name and type say of the piece as a top (`sleeve`, `opensAtFront`): derived from them, never stored.
+    private(set) var topWords: TopWords
     /// Dominant colors, largest share first.
     public var colors: [ItemColor]
     public var pattern: ItemPattern
@@ -191,6 +199,9 @@ public struct Item: Identifiable, Codable, Hashable, Sendable {
     /// The metal a watch or a piece of jewelry shows. Nil when it isn't known, as for every piece from before it was
     /// recorded.
     public var metal: MetalTone?
+    /// The sleeve length the owner set by hand for a top whose name doesn't say it, or says it wrong. Nil when they
+    /// didn't, as for every piece from before it could be set: the sleeve is then read from the name (`sleeve`).
+    public var ownerSleeve: Sleeve?
     /// False while the item is in the laundry or otherwise unavailable.
     public var isAvailable: Bool
     public var wearCount: Int
@@ -211,6 +222,7 @@ public struct Item: Identifiable, Codable, Hashable, Sendable {
         waterResistant: Bool = false,
         fabric: Fabric? = nil,
         metal: MetalTone? = nil,
+        ownerSleeve: Sleeve? = nil,
         isAvailable: Bool = true,
         wearCount: Int = 0,
         lastWorn: Date? = nil
@@ -219,6 +231,7 @@ public struct Item: Identifiable, Codable, Hashable, Sendable {
         self.name = name
         self.category = category
         self.subcategory = subcategory
+        topWords = TopWords(name: name, type: subcategory)
         self.colors = colors.sorted { $0.proportion > $1.proportion }
         self.pattern = pattern
         self.formality = formality
@@ -229,6 +242,7 @@ public struct Item: Identifiable, Codable, Hashable, Sendable {
         self.waterResistant = waterResistant
         self.fabric = fabric
         self.metal = metal
+        self.ownerSleeve = ownerSleeve
         self.isAvailable = isAvailable
         self.wearCount = wearCount
         self.lastWorn = lastWorn
@@ -236,7 +250,7 @@ public struct Item: Identifiable, Codable, Hashable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, category, subcategory, colors, pattern, formality, warmth, fit
-        case isStatement, styleTags, waterResistant, fabric, metal, isAvailable, wearCount, lastWorn
+        case isStatement, styleTags, waterResistant, fabric, metal, ownerSleeve, isAvailable, wearCount, lastWorn
     }
 
     /// Optional fields fall back to defaults so hand-written fixtures and AI tagging output stay short.
@@ -257,6 +271,7 @@ public struct Item: Identifiable, Codable, Hashable, Sendable {
             waterResistant: c.decodeIfPresent(Bool.self, forKey: .waterResistant) ?? false,
             fabric: c.decodeIfPresent(Fabric.self, forKey: .fabric),
             metal: c.decodeIfPresent(MetalTone.self, forKey: .metal),
+            ownerSleeve: c.decodeIfPresent(Sleeve.self, forKey: .ownerSleeve),
             isAvailable: c.decodeIfPresent(Bool.self, forKey: .isAvailable) ?? true,
             wearCount: c.decodeIfPresent(Int.self, forKey: .wearCount) ?? 0,
             lastWorn: c.decodeIfPresent(Date.self, forKey: .lastWorn)
@@ -280,7 +295,7 @@ public struct Item: Identifiable, Codable, Hashable, Sendable {
             && colors == other.colors && pattern == other.pattern && formality == other.formality
             && warmth == other.warmth && fit == other.fit && isStatement == other.isStatement
             && styleTags == other.styleTags && waterResistant == other.waterResistant && fabric == other.fabric
-            && metal == other.metal && isAvailable == other.isAvailable
+            && metal == other.metal && ownerSleeve == other.ownerSleeve && isAvailable == other.isAvailable
     }
 
     public func hash(into hasher: inout Hasher) {

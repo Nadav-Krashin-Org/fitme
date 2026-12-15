@@ -70,8 +70,9 @@ struct OutfitCollage: View {
         }
     }
 
+    /// The shirt, then the tee under it when there is one, then the trousers.
     private var mainPieces: [Item] {
-        [outfit.top ?? outfit.onePiece, outfit.bottom].compactMap(\.self)
+        [outfit.top ?? outfit.onePiece, outfit.innerTop, outfit.bottom].compactMap(\.self)
     }
 
     private var sidePieces: [Item] {
@@ -203,9 +204,10 @@ struct OutfitCard: View {
         return main.dropFirst().reduce(first) { "\($0) with \($1.lowercased())" }
     }
 
-    /// The supporting clothes, if any: "Charcoal overcoat · Black chelsea boots".
+    /// The supporting clothes, if any: "Charcoal overcoat · Black chelsea boots". A tee under an open shirt comes
+    /// first: the title names the shirt.
     static func supportingPieces(for outfit: Outfit) -> String? {
-        let pieces = [outfit.outerwear, outfit.midLayer, outfit.shoes].compactMap(\.self).map(\.name)
+        let pieces = [outfit.innerTop, outfit.outerwear, outfit.midLayer, outfit.shoes].compactMap(\.self).map(\.name)
         return pieces.isEmpty ? nil : pieces.joined(separator: " · ")
     }
 

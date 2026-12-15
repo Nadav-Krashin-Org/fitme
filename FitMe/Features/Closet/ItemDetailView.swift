@@ -65,7 +65,7 @@ struct ItemDetailView: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
 
-            ItemEditorSections(item: $editable.item) { isPickingColors = true }
+            ItemEditorSections(item: $editable.item, editsSleeves: true) { isPickingColors = true }
 
             Section {
                 Toggle("Available (not in the laundry)", isOn: $editable.item.isAvailable)

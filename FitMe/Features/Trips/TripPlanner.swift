@@ -57,7 +57,10 @@ struct TripPlanner: Sendable {
             date: day.date,
             profile: profile
         )
-        let current = Outfit(items: packed.filter { planned.itemIDs.contains($0.id) })
+        // In the plan's order, not the bag's: of two tops it says which is worn over the other, and an outfit with
+        // them the other way round is another outfit, which would be offered as an alternative to itself.
+        let packedByID = Dictionary(packed.map { ($0.id, $0) }) { first, _ in first }
+        guard let current = Outfit(orderedIDs: planned.itemIDs, item: { packedByID[$0] }) else { return [] }
         return generator.alternatives(to: current, from: packed, context: context, limit: Self.swapLimit)
     }
 
@@ -68,11 +71,10 @@ struct TripPlanner: Sendable {
         itemsByID: [String: Item],
         profile: StyleProfile? = nil
     ) -> ScoredOutfit? {
-        let outfit = Outfit(items: planned.itemIDs.compactMap { itemsByID[$0] })
         // Its clothes may have been deleted since; a bag alone isn't an outfit.
-        guard !outfit.items.isEmpty, let context = context(for: planned, in: details, profile: profile) else {
-            return nil
-        }
+        guard let outfit = Outfit(orderedIDs: planned.itemIDs, item: { itemsByID[$0] }), !outfit.items.isEmpty,
+              let context = context(for: planned, in: details, profile: profile)
+        else { return nil }
         return ScoredOutfit(outfit: outfit, breakdown: OutfitScorer().score(outfit, context: context))
     }
 

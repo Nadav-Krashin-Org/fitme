@@ -18,6 +18,9 @@ struct EditableItem: Equatable {
 /// Form sections for editing an item's tags. Used when reviewing a new item and when editing an existing one.
 struct ItemEditorSections: View {
     @Binding var item: Item
+    /// Set on the item screen only: a top gets a Sleeves row, where the owner says what the name doesn't. A piece
+    /// under review has nobody's correction yet.
+    var editsSleeves = false
     /// Set on the item screen only: the Colors row names the colors and opens a picker. Review and Store Check show
     /// the colors as they were measured.
     var editColors: (() -> Void)?
@@ -35,6 +38,12 @@ struct ItemEditorSections: View {
                 LabeledContent("Type") {
                     TextField("Type", text: subcategory, prompt: Text("e.g. chinos"))
                         .multilineTextAlignment(.trailing)
+                }
+                if editsSleeves, item.category == .top {
+                    Picker("Sleeves", selection: $item.ownerSleeve) {
+                        Text(Self.sleevesFromName(of: item)).tag(Sleeve?.none)
+                        ForEach(Sleeve.pickerOrder, id: \.self) { Text($0.title).tag(Optional($0)) }
+                    }
                 }
             }
 
@@ -158,6 +167,12 @@ struct ItemEditorSections: View {
         return category == .top || category == .bottom
             ? cut + " FitMe balances a loose piece with a fitted one."
             : cut
+    }
+
+    /// The Sleeves row's first choice, which leaves it to the name and type and says what they give: "From its name
+    /// (Long sleeves)". A plain "White shirt" says neither.
+    static func sleevesFromName(of item: Item) -> String {
+        "From its name (\(item.sleeveFromWords?.title ?? "not clear"))"
     }
 
     /// The Colors row: the families the closet's filter finds the piece by, "Dark brown and white".

@@ -280,13 +280,12 @@ final class ChatModel {
     static func outfit(_ stored: StoredChatOutfit, in closet: [Item]) -> Outfit? {
         let byID = Dictionary(closet.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let pieces = stored.itemIDs.compactMap { byID[$0] }
-        guard !pieces.isEmpty, pieces.count == stored.itemIDs.count, pieces.allSatisfy(\.isAvailable) else {
-            return nil
-        }
-        let outfit = Outfit(items: pieces)
-        guard outfit.allItems.count == pieces.count, Rules.compositionViolations(of: outfit).isEmpty else {
-            return nil
-        }
+        guard !pieces.isEmpty, pieces.count == stored.itemIDs.count, pieces.allSatisfy(\.isAvailable),
+              let outfit = Outfit(orderedIDs: stored.itemIDs, item: { byID[$0] }),
+              outfit.allItems.count == pieces.count, Rules.compositionViolations(of: outfit).isEmpty,
+              // The chat proposes one top for now (`ClaudeStylistChat.decode`).
+              outfit.innerTop == nil
+        else { return nil }
         return outfit
     }
 

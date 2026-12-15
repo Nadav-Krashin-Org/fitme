@@ -20,6 +20,8 @@ public enum Violation: Equatable, Sendable {
     case bulkyUnderLayer
     /// Three pieces that read as denim (a denim jacket over a chambray shirt with jeans): a uniform, not an outfit.
     case tooMuchDenim
+    /// A sweater or sweatshirt worn as the top with shorts: dressed for two seasons at once.
+    case warmTopWithShorts
 }
 
 /// Hard constraints. Anything that passes here is ranked by `OutfitScorer`.
@@ -103,7 +105,10 @@ public enum Rules {
             let mean = Double(core.map(\.formality).reduce(0, +)) / Double(core.count)
             let range = context.occasion.formalityRange
             let underdressedShoes = context.occasion == .formal && (outfit.shoes?.formality ?? 5) < 4
-            if mean < range.lowerBound - 0.5 || mean > range.upperBound + 0.5 || underdressedShoes {
+            // Two tops are for the occasions an open shirt over a tee belongs at.
+            let layersWhereATeeShows = outfit.innerTop != nil && !Layering.occasions.contains(context.occasion)
+            if mean < range.lowerBound - 0.5 || mean > range.upperBound + 0.5 || underdressedShoes
+                || layersWhereATeeShows {
                 result.append(.occasionMismatch)
             }
         }
@@ -151,11 +156,20 @@ public enum Rules {
         return result
     }
 
-    /// The clothes' shape: a top and a bottom or a one-piece, and at most one of each layer.
+    /// The clothes' shape: a top and a bottom or a one-piece, and at most one of each layer. Two tops only as a pair
+    /// that layers (`Layering.isAllowed`), in the order worn, and with no mid layer over them: a hoodie over an open
+    /// shirt over a tee is three pieces piled up under any coat.
     private static func garmentViolations(of outfit: Outfit) -> [Violation] {
         let count = { (c: ItemCategory) in outfit.items(in: c).count }
         var result: [Violation] = []
-        let separates = count(.top) == 1 && count(.bottom) == 1 && count(.onePiece) == 0
+        var tops = count(.top) == 1
+        if count(.top) == 2, let outer = outfit.top, let inner = outfit.innerTop {
+            tops = Layering.isAllowed(outer: outer, inner: inner)
+            if count(.midLayer) > 0 {
+                result.append(.structure("no mid layer over two tops"))
+            }
+        }
+        let separates = tops && count(.bottom) == 1 && count(.onePiece) == 0
         let dress = count(.onePiece) == 1 && count(.top) == 0 && count(.bottom) == 0
         if !(separates || dress) {
             result.append(.structure("needs a top and bottom, or a one-piece"))
@@ -173,6 +187,11 @@ public enum Rules {
         }
         if outfit.items.count(where: \.readsAsDenim) >= 3 {
             result.append(.tooMuchDenim)
+        }
+        // Each is right for a 22° day, so no weather check parts them. A skirt is not shorts: a knit with one is a
+        // look.
+        if let top = outfit.top, top.warmth >= 3, let bottom = outfit.bottom, isShorts(bottom) {
+            result.append(.warmTopWithShorts)
         }
         return result
     }
@@ -196,8 +215,13 @@ public enum Rules {
             result.append(.tooCold)
         }
         let tooWarmWhenCool = weather.swing != nil && dressedWarmth(of: outfit, context: context) > cool.upperBound + 1
+        let pairTooWarm = if let outer = outfit.top, let inner = outfit.innerTop {
+            Layering.isTooWarm(outer: outer, inner: inner, weather: weather)
+        } else {
+            false
+        }
         if dressedWarmth(of: base(of: outfit, weather: weather), context: context) > warm.upperBound + 1
-            || tooWarmWhenCool {
+            || tooWarmWhenCool || pairTooWarm {
             result.append(.tooWarm)
         }
         let jacket = dressCodeJacket(in: outfit, context: context)
@@ -252,7 +276,8 @@ public enum Rules {
     }
 
     /// Layering as people wear it: a thin top (tee, shirt, long sleeve) under a hoodie, fleece or jacket, so only one
-    /// bulky piece sits under the coat. A knit under a tailored jacket is the exception.
+    /// bulky piece sits under the coat. A knit under a tailored jacket is the exception. Of two tops the outer is the
+    /// one next to the layer.
     static func hasBulkyUnderLayer(_ outfit: Outfit) -> Bool {
         guard let top = outfit.top, let layer = outfit.midLayer else { return false }
         return top.warmth >= 3 && layer.formality < 4

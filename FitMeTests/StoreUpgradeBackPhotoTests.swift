@@ -127,6 +127,7 @@ struct StoreUpgradeBackPhotoTests {
         #expect(record.cutout == cutout)
         #expect(record.studioState == .done)
         #expect(record.ownerColors == nil)
+        #expect(record.ownerSleeve == nil)
         #expect(record.backPhoto == nil)
 
         record.backPhoto = back

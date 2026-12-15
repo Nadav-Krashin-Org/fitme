@@ -191,16 +191,16 @@ public struct PackingOptimizer: Sendable {
         let reuseRank = { (outfit: ScoredOutfit) -> Double in
             outfit.rankScore + Self.reuseBonus * Double(outfit.outfit.items.filter(capsule.contains).count)
         }
-        return wide.build(from: closet, context: group.context, mustInclude: nil, beam: wide.beamWidth)
+        let usable = wide.build(from: closet, context: group.context, mustInclude: nil, beam: wide.beamWidth)
             .filter { $0.score >= options.scoreThreshold && !usedBases.contains($0.outfit.baseKey) }
             .filter { group.accepts($0.outfit) }
             .filter { fits($0.outfit.items.filter { !capsule.contains($0) }, into: capsule) }
-            .max { (reuseRank($0), $1.id) < (reuseRank($1), $0.id) }
+        return Self.sparingTops(usable).max { (reuseRank($0), $1.id) < (reuseRank($1), $0.id) }
     }
 
     // MARK: Objective
 
-    /// The outfit's pieces worn at most once per laundry cycle (`Item.isWornOncePerCycle`).
+    /// The outfit's pieces worn at most once per laundry cycle (`Item.isWornOncePerCycle`): both tops of a pair.
     static func oncePerCycle(_ outfit: Outfit) -> [String] {
         outfit.items.filter(\.isWornOncePerCycle).map(\.id).sorted()
     }
@@ -228,17 +228,18 @@ public struct PackingOptimizer: Sendable {
         for cycle in plan.cycles {
             var used = Set<String>()
             var bottomWears: [String: Int] = [:]
+            let choices = states.map { Self.choices(among: Array($0.values)) }
             let scarcestFirst = cycle.sorted {
-                (states[plan.slots[$0].group].count, $0) < (states[plan.slots[$1].group].count, $1)
+                (choices[plan.slots[$0].group], $0) < (choices[plan.slots[$1].group], $1)
             }
             for slotIndex in scarcestFirst {
                 let group = plan.slots[slotIndex].group
-                let pick = states[group].values
+                let fresh = states[group].values
                     .filter { used.isDisjoint(with: Self.oncePerCycle($0.outfit)) }
                     .filter {
                         $0.outfit.bottom.map { bottomWears[$0.id, default: 0] < options.maxWearsPerBottom } ?? true
                     }
-                    .max { OutfitGenerator.ranking($1, $0) }
+                let pick = Self.sparingTops(fresh).max { OutfitGenerator.ranking($1, $0) }
                 if let pick {
                     used.formUnion(Self.oncePerCycle(pick.outfit))
                     if let bottom = pick.outfit.bottom {
@@ -309,7 +310,8 @@ public struct PackingOptimizer: Sendable {
             for slotIndex in scarcestFirst {
                 let candidates = outfitsByGroup[plan.slots[slotIndex].group]
                 let withinLimits = candidates.filter { isWithinWearLimits($0.outfit, wears: wears) }
-                let pick = withinLimits.max { (adjusted($0, wears), $1.id) < (adjusted($1, wears), $0.id) }
+                let pick = Self.sparingTops(withinLimits)
+                    .max { (adjusted($0, wears), $1.id) < (adjusted($1, wears), $0.id) }
                     ?? candidates.min { leastWorn($0, $1, wears: wears) }
                 guard let pick else { continue }
                 for item in pick.outfit.items {
@@ -386,5 +388,23 @@ public struct PackingOptimizer: Sendable {
     func leastWorn(_ a: ScoredOutfit, _ b: ScoredOutfit, wears: [String: Int]) -> Bool {
         (wears[a.outfit.baseKey, default: 0], -a.rankScore, a.id)
             < (wears[b.outfit.baseKey, default: 0], -b.rankScore, b.id)
+    }
+}
+
+extension PackingOptimizer {
+    /// How many outfits a slot is chosen from (`sparingTops`): how scarce it is, for filling the scarcest first.
+    /// Counted this way a slot is as scarce as before there were pairs: three tees that go under its one shirt
+    /// would otherwise make it look easy to fill, and another slot would take the shirt first.
+    static func choices(among outfits: [ScoredOutfit]) -> Int {
+        sparingTops(outfits).count
+    }
+
+    /// The outfits that wear one top, when any does; all of them when each wears two. A tee under an open shirt is a
+    /// second top the cycle can't wear again, and a bag is the fewest pieces that dress every day: picked whenever
+    /// it scored best, a pair left a later day of a four-top bag without a fresh top. So a day is dressed in two
+    /// tops only when nothing with one dresses it.
+    static func sparingTops(_ outfits: [ScoredOutfit]) -> [ScoredOutfit] {
+        let withOneTop = outfits.filter { $0.outfit.innerTop == nil }
+        return withOneTop.isEmpty ? outfits : withOneTop
     }
 }

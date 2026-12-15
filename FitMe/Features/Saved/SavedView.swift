@@ -58,7 +58,7 @@ struct SavedView: View {
             )
         }
         ForEach(saved) { entry in
-            if let outfit = outfit(entry.itemIDs, recordsByID: recordsByID) {
+            if let outfit = Self.outfit(entry.itemIDs, recordsByID: recordsByID) {
                 savedCard(entry, outfit: outfit, image: { recordsByID[$0]?.cutout })
             }
         }
@@ -172,12 +172,13 @@ struct SavedView: View {
     /// What a wear's row shows. A wear whose pieces have since left the closet drops out of the list, unless it has
     /// a photo: that stays in reach, to look at or remove, with whatever pieces are left.
     private func wornOutfit(_ entry: WearEntry, recordsByID: [String: ItemRecord]) -> Outfit? {
-        outfit(entry.itemIDs, recordsByID: recordsByID)
-            ?? (entry.hasPhoto ? Outfit(items: entry.itemIDs.compactMap { recordsByID[$0]?.item }) : nil)
+        Self.outfit(entry.itemIDs, recordsByID: recordsByID)
+            ?? (entry.hasPhoto ? Outfit(orderedIDs: entry.itemIDs) { recordsByID[$0]?.item } : nil)
     }
 
-    private func outfit(_ itemIDs: [String], recordsByID: [String: ItemRecord]) -> Outfit? {
-        let outfit = Outfit(items: itemIDs.compactMap { recordsByID[$0]?.item })
+    /// In the order it was stored, which says which of two tops is worn over the other.
+    static func outfit(_ itemIDs: [String], recordsByID: [String: ItemRecord]) -> Outfit? {
+        guard let outfit = Outfit(orderedIDs: itemIDs, item: { recordsByID[$0]?.item }) else { return nil }
         return outfit.items.count >= 2 ? outfit : nil
     }
 }

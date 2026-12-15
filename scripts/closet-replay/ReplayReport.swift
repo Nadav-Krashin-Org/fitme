@@ -41,11 +41,20 @@ struct ReplayReport {
         let kinds = ReplayGrid.FindingKind.allCases.map { kind in
             "\(result.findings.count { $0.kind == kind }) \(kind.title.lowercased())"
         }
-        return "\(name): \(pieces) pieces, \(result.days.count) searches. " + kinds.joined(separator: "; ") + "."
+        return "\(name): \(pieces) pieces, \(result.days.count) searches. " + kinds.joined(separator: "; ")
+            + ". " + twoTops(result)
+    }
+
+    /// How often a shirt worn open over a tee shows: a count, no names.
+    static func twoTops(_ result: ReplayGrid.Result) -> String {
+        "Two tops shown on \(result.daysShowingTwoTops) of \(result.days.count) searches, leading "
+            + "\(result.daysLedByTwoTops)."
     }
 
     private func section(_ title: String, about: String, _ result: ReplayGrid.Result) -> [String] {
-        var lines = ["## \(title)", "", about, "", "| What looks wrong | Findings |", "| --- | --- |"]
+        var lines = [
+            "## \(title)", "", about, "", Self.twoTops(result), "", "| What looks wrong | Findings |", "| --- | --- |",
+        ]
         for kind in ReplayGrid.FindingKind.allCases {
             lines.append("| \(kind.title) | \(result.findings.count { $0.kind == kind }) |")
         }

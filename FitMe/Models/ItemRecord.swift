@@ -51,6 +51,10 @@ final class ItemRecord: StudioPhotoHolding {
     /// They win over `colors`, which always hold the latest photo's measurement, so clearing them goes back to that.
     /// Nil when not set, as for every piece from before they could be.
     var ownerColors: [StoredColor]?
+    /// The sleeve length the owner chose on the item screen, when the name doesn't say it or says it wrong
+    /// (`Item.sleeve`). Written only by that choice: re-tagging and a product photo leave it. Nil when not set, as for
+    /// every piece from before it could be.
+    var ownerSleeve: Sleeve?
     /// SHA-256 of the photo this item was created from, so adding the same photo again is skipped.
     var sourceFingerprint: String?
     /// Set when the item was matched to its product page online.
@@ -72,6 +76,7 @@ final class ItemRecord: StudioPhotoHolding {
         waterResistant = item.waterResistant
         fabric = item.fabric
         metal = item.metal
+        ownerSleeve = item.ownerSleeve
         isAvailable = item.isAvailable
         wearCount = item.wearCount
         lastWorn = item.lastWorn
@@ -80,7 +85,8 @@ final class ItemRecord: StudioPhotoHolding {
         self.addedAt = addedAt
     }
 
-    /// Copies everything the user can edit. Identity, photos and wear history stay as they are.
+    /// Copies everything the user can edit, but for the sleeve he chose, which only his own choice changes
+    /// (`applyEdits`): tags from a shop's page know nothing of it. Identity, photos and wear history stay as they are.
     func update(from item: Item) {
         name = item.name
         category = item.category
@@ -105,6 +111,7 @@ final class ItemRecord: StudioPhotoHolding {
         var edited = item
         edited.colors = photoColors
         update(from: edited)
+        ownerSleeve = item.ownerSleeve
     }
 
     var isJudgedByMetal: Bool {
@@ -135,6 +142,7 @@ final class ItemRecord: StudioPhotoHolding {
 
     func restore(_ snapshot: Snapshot) {
         update(from: snapshot.item)
+        ownerSleeve = snapshot.item.ownerSleeve
         ownerColors = snapshot.ownerColors
         photo = snapshot.photo
         takeStudio(from: snapshot.studio)
@@ -173,6 +181,7 @@ final class ItemRecord: StudioPhotoHolding {
             waterResistant: waterResistant,
             fabric: fabric,
             metal: metal,
+            ownerSleeve: ownerSleeve,
             isAvailable: isAvailable,
             wearCount: wearCount,
             lastWorn: lastWorn

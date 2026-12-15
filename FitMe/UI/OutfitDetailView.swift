@@ -67,9 +67,11 @@ struct OutfitDetailView: View {
                         Text(OutfitCard.title(for: outfit))
                             .font(Theme.title(22))
                             .foregroundStyle(Theme.ink)
-                        Text(Self.howToWear(outfit))
-                            .font(.callout)
-                            .foregroundStyle(Theme.inkMuted)
+                        if let layers = Self.howToWear(outfit) {
+                            Text(layers)
+                                .font(.callout)
+                                .foregroundStyle(Theme.inkMuted)
+                        }
                         // From the outfit as it is now, so a swap or an edited piece changes what is said.
                         if let why = OutfitExplanation.text(
                             for: outfit,
@@ -90,6 +92,7 @@ struct OutfitDetailView: View {
                                 options(
                                     swapping.options(item, outfit),
                                     of: item.category,
+                                    replacing: item,
                                     swapping: swapping,
                                     recordsByID: recordsByID
                                 )
@@ -212,11 +215,13 @@ struct OutfitDetailView: View {
         }
     }
 
-    /// Versions of the outfit to pick from, each shown by its piece of `category` (or "Without it").
+    /// Versions of the outfit to pick from, each shown by its piece of `category` (or "Without it"): the one that
+    /// takes the place of `swapped`, when a piece is being swapped and not added.
     @ViewBuilder
     private func options(
         _ options: [ScoredOutfit],
         of category: ItemCategory,
+        replacing swapped: Item? = nil,
         swapping: Swapping,
         recordsByID: [String: ItemRecord]
     ) -> some View {
@@ -230,7 +235,8 @@ struct OutfitDetailView: View {
                 HStack(alignment: .top, spacing: 12) {
                     // Options for an extra are the same clothes, so they're told apart by everything worn.
                     ForEach(options, id: \.outfit.compositionID) { option in
-                        let replacement = option.outfit.allItems.first { $0.category == category }
+                        let replacement = swapped.map { Self.shownPiece(of: option.outfit, replacing: $0, in: outfit) }
+                            ?? option.outfit.allItems.first { $0.category == category }
                         Button {
                             swapping.apply(outfit, option)
                             outfit = option.outfit
@@ -273,10 +279,30 @@ struct OutfitDetailView: View {
         }
     }
 
-    /// Base first, then layers from the inside out, then shoes, then the extras.
+    /// The piece a swap option is shown by: the one it puts where `swapped` is worn now. Of two tops that is the top
+    /// in the same place, over or under; the first top of the option is the shirt that stays, and every option for
+    /// the tee was shown as that shirt. Nil when the option goes without the piece ("Without it"), which for one of
+    /// two tops means the other is worn alone.
+    static func shownPiece(of option: Outfit, replacing swapped: Item, in current: Outfit) -> Item? {
+        guard swapped.category == .top, current.innerTop != nil else {
+            return option.allItems.first { $0.category == swapped.category }
+        }
+        guard option.innerTop != nil else { return nil }
+        return swapped == current.innerTop ? option.innerTop : option.top
+    }
+
+    /// Base first (an open shirt, then the tee under it), then layers from the inside out, then shoes, then the
+    /// extras.
     static func wearingOrder(_ outfit: Outfit) -> [Item] {
-        [outfit.top ?? outfit.onePiece, outfit.bottom, outfit.midLayer, outfit.outerwear, outfit.shoes]
-            .compactMap(\.self) + outfit.extras
+        [
+            outfit.top ?? outfit.onePiece,
+            outfit.innerTop,
+            outfit.bottom,
+            outfit.midLayer,
+            outfit.outerwear,
+            outfit.shoes,
+        ]
+        .compactMap(\.self) + outfit.extras
     }
 
     /// The outfit as the closet has it now: each piece with its tags of today (it can be edited from here, with the
@@ -317,9 +343,11 @@ struct OutfitDetailView: View {
         return details.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
-    /// How the layers go together, e.g. "Cardigan over the shirt, jacket on top."
-    static func howToWear(_ outfit: Outfit) -> String {
-        guard let base = outfit.top ?? outfit.onePiece else { return "" }
+    /// How the layers go together, e.g. "Cardigan over the shirt, jacket on top." Nil when there is nothing to say:
+    /// a shirt worn open over a tee with nothing on top isn't "No layers needed", and why it works says how the two
+    /// are worn.
+    static func howToWear(_ outfit: Outfit) -> String? {
+        guard let base = outfit.top ?? outfit.onePiece else { return nil }
         let baseName = base.name.lowercased()
         switch (outfit.midLayer, outfit.outerwear) {
         case let (mid?, outer?):
@@ -329,7 +357,7 @@ struct OutfitDetailView: View {
         case let (nil, outer?):
             return "\(outer.name) over the \(baseName)."
         case (nil, nil):
-            return "No layers needed."
+            return outfit.innerTop == nil ? "No layers needed." : nil
         }
     }
 }

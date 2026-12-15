@@ -257,8 +257,9 @@ public struct OutfitScorer: Sendable {
         return outfit.items.map { item in
             // The base top stays on all day; trousers and shoes see all of it.
             let feelsLike = [.top, .onePiece].contains(item.category) ? weather.warmestC : weather.legsC
+            // A tee under an open shirt is out of the wind like a top under any layer.
             let fit = min(
-                pieceFit(item, feelsLike: feelsLike, layered: layered),
+                pieceFit(item, feelsLike: feelsLike, layered: layered || item == outfit.innerTop),
                 heavyOuterwearFit(item, weather: weather)
             )
             return min(fit, longTrousersHeatFit(item, feelsLike: feelsLike, occasion: context.occasion) ?? fit)

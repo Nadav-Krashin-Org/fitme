@@ -39,6 +39,10 @@ enum OutfitExplanation {
     /// One reason, as the start of a sentence without its full stop. Nil when it can't be said plainly.
     static func clause(for reason: OutfitReason, unit: TemperatureUnit) -> String? {
         switch reason {
+        case let .layeredTops(inner, outer):
+            // The tee's name starts the sentence as its row has it; the shirt's is in lower case inside it, as a
+            // card's title writes "with beige chinos".
+            "\(inner.name) under the open \(outer.name.lowercased())"
         case let .colors(neutrals, accents):
             colors(neutrals: neutrals, accents: accents)
         case let .warmEnough(coolestC, comingOff):

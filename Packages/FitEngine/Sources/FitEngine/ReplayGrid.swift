@@ -82,6 +82,16 @@ public enum ReplayGrid {
         public let days: [DayResult]
         /// By kind, then in the grid's order.
         public let findings: [Finding]
+
+        /// On how many of the searches an outfit with two tops (a shirt open over a tee) is among those shown.
+        public var daysShowingTwoTops: Int {
+            days.count { $0.outfits.contains { $0.outfit.innerTop != nil } }
+        }
+
+        /// On how many it is the first.
+        public var daysLedByTwoTops: Int {
+            days.count { $0.outfits.first?.outfit.innerTop != nil }
+        }
     }
 
     /// The grid on `closet`, dressed for `profile` (wardrobe, temperature feel and what was learned) on `date`.

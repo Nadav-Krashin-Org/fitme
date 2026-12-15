@@ -238,33 +238,52 @@ struct ClosetView: View {
                     .font(.subheadline)
                     .foregroundStyle(Theme.inkMuted)
             }
-            LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
-                ForEach(records) { record in
-                    NavigationLink(value: record.itemID) {
-                        VStack(alignment: .leading, spacing: 6) {
-                            ItemThumbnail(
-                                item: record.item,
-                                image: record.cutout,
-                                size: 96,
-                                isFramed: record.cutout == nil
-                            )
-                            .frame(maxWidth: .infinity)
-                            .padding(8)
-                            .background(Theme.photoTile, in: .rect(cornerRadius: 18, style: .continuous))
-                            .shadow(color: Theme.shadow, radius: 8, y: 3)
-                            Text(record.name)
-                                .font(.caption)
-                                .foregroundStyle(Theme.ink)
-                                .lineLimit(2)
-                        }
+            if category == .top {
+                ForEach(TopsBySleeve.groups(of: records) { $0.item.sleeve }, id: \.group) { group in
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(group.group.title)
+                            .font(Theme.title(17))
+                            .foregroundStyle(Theme.ink)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityAddTraits(.isHeader)
+                        Text("\(group.tops.count)")
+                            .font(.subheadline)
+                            .foregroundStyle(Theme.inkMuted)
                     }
-                    .buttonStyle(.plain)
+                    .padding(.top, 4)
+                    grid(of: group.tops)
                 }
+            } else {
+                grid(of: records)
             }
         }
     }
 
-    // MARK: Import
+    private func grid(of records: [ItemRecord]) -> some View {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
+            ForEach(records) { record in
+                NavigationLink(value: record.itemID) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        ItemThumbnail(
+                            item: record.item,
+                            image: record.cutout,
+                            size: 96,
+                            isFramed: record.cutout == nil
+                        )
+                        .frame(maxWidth: .infinity)
+                        .padding(8)
+                        .background(Theme.photoTile, in: .rect(cornerRadius: 18, style: .continuous))
+                        .shadow(color: Theme.shadow, radius: 8, y: 3)
+                        Text(record.name)
+                            .font(.caption)
+                            .foregroundStyle(Theme.ink)
+                            .lineLimit(2)
+                    }
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
 
     private func importCameraShots() {
         guard !cameraShots.isEmpty else { return }

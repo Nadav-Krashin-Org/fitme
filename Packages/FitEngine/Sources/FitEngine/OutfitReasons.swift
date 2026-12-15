@@ -4,6 +4,8 @@ import Foundation
 /// because a score is high: several scores are high with nothing to go on (color with no colors measured, style with
 /// one tagged piece, shoes with none or with a dress).
 public enum OutfitReason: Equatable, Sendable {
+    /// Two tops are worn, `inner` under `outer` worn open: what the outfit is, said before why it works.
+    case layeredTops(inner: Item, outer: Item)
     /// The colors of the clothes and shoes go together (extras aren't judged). Each list is one color as
     /// `colorHarmony` sorts them, neutrals apart from accents, from the outside in, with every shade of it worn: the
     /// engine sorts more coarsely in places, and more finely in others, than the names shown on the pieces, so
@@ -44,7 +46,8 @@ public struct LayersComingOff: Equatable, Sendable {
 }
 
 public extension OutfitScorer {
-    /// Why an outfit works, most telling first: its colors, the weather, the stated taste, its styles, its dress
+    /// Why an outfit works, most telling first: how its two tops are worn if it has two, its colors, the weather, the
+    /// stated taste, its styles, its dress
     /// code, its shoes. Only what is good about it; what counts against it is left to the rating. Empty when
     /// nothing can be said on evidence. All of them: whoever words them says the first `mostReasons` it has words
     /// for, so one it can't word leaves its place to the next.
@@ -59,11 +62,18 @@ public extension OutfitScorer {
         context: OutfitContext?,
         sayingWeather: Bool = true
     ) -> [OutfitReason] {
+        let layers = outfit.innerTop.flatMap { inner in
+            outfit.top.flatMap { outer in
+                Layering.isAllowed(outer: outer, inner: inner) ? OutfitReason.layeredTops(inner: inner, outer: outer)
+                    : nil
+            }
+        }
         guard let context else {
-            return [colorReason(outfit, palette: .balanced)].compactMap(\.self)
+            return [layers, colorReason(outfit, palette: .balanced)].compactMap(\.self)
         }
         let taste = statedTasteReason(outfit, context: context)
         let all = [
+            layers,
             colorReason(outfit, palette: context.palette),
             sayingWeather ? weatherReason(outfit, context: context) : nil,
             taste,
@@ -167,7 +177,7 @@ extension OutfitScorer {
         context: OutfitContext
     ) -> Bool {
         outfit.items.filter { [.top, .onePiece, .bottom, .shoes].contains($0.category) }.allSatisfy { piece in
-            let fit = pieceFit(piece, feelsLike: feelsLike, layered: layered)
+            let fit = pieceFit(piece, feelsLike: feelsLike, layered: layered || piece == outfit.innerTop)
             return min(fit, longTrousersHeatFit(piece, feelsLike: feelsLike, occasion: context.occasion) ?? fit) >= 1
         }
     }

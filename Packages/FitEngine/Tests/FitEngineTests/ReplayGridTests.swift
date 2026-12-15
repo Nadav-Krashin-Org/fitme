@@ -215,6 +215,26 @@ struct ReplayGridTests {
         #expect(result.findings.allSatisfy { $0.kind != .brokenRule })
     }
 
+    /// How often two tops are among the outfits shown, and how often they lead: counted for the report.
+    @Test func theDaysThatShowTwoTopsAreCounted() {
+        let closet = LayeredCloset.basics + [LayeredCloset.navyTee, LayeredCloset.chambray, LayeredCloset.jeans]
+        let result = ReplayGrid.run(closet: closet, profile: StyleProfile(), date: LayeredCloset.date)
+        let shown = result.days.count { $0.outfits.contains { $0.outfit.innerTop != nil } }
+        let led = result.days.count { $0.outfits.first?.outfit.innerTop != nil }
+        #expect(shown > 0)
+        #expect(result.daysShowingTwoTops == shown)
+        #expect(result.daysLedByTwoTops == led)
+        #expect(result.daysLedByTwoTops <= result.daysShowingTwoTops)
+
+        let none = ReplayGrid.run(
+            closet: [Self.tee, Self.chinos, Self.sneakers],
+            profile: StyleProfile(),
+            date: LayeredCloset.date
+        )
+        #expect(none.daysShowingTwoTops == 0)
+        #expect(none.daysLedByTwoTops == 0)
+    }
+
     @Test func theSameClosetGivesTheSameFindings() {
         let closet = [Self.tee, Self.jeans, Self.chinos, Self.shorts, Self.sneakers, Self.boots, Self.fleece]
         #expect(Self.run(closet).findings == Self.run(closet.reversed()).findings)

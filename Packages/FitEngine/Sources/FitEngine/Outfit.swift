@@ -2,16 +2,63 @@ import Foundation
 
 /// Clothes worn together, with the extras that finish them.
 public struct Outfit: Identifiable, Hashable, Sendable {
-    /// The clothes and shoes, outermost first (the order a flat-lay collage stacks them). Rules and scores read these.
+    /// The top that's seen: the only one, or of two the one worn over the other (an open shirt over a tee).
+    public let top: Item?
+    /// The top worn under `top`, when two are worn.
+    public let innerTop: Item?
+    /// The clothes and shoes, outermost first (the order a flat-lay collage stacks them), with `top` before
+    /// `innerTop`. Rules and scores read these.
     public let items: [Item]
     /// The bag, hat, scarf and belt chosen to finish them, if any (`Finishing`).
     public let extras: [Item]
 
     /// Sorts the pieces into clothes and extras. Accessories that aren't styled yet are left out.
+    ///
+    /// Of two tops the first given is the one worn over the other: which is which can't be told from the pieces (a
+    /// short sleeve can go over a long one), so the order given is kept, and with it the order of `items`, of `id`
+    /// and of every list of ids stored from them.
     public init(items: [Item]) {
-        let ordered = items.sorted { ($0.category.layerOrder, $0.id) < ($1.category.layerOrder, $1.id) }
-        self.items = ordered.filter(\.category.isCore)
-        extras = ordered.filter(\.category.isExtra)
+        var clothes: [Item] = []
+        var extras: [Item] = []
+        for item in items {
+            if item.category.isCore {
+                Self.insert(item, into: &clothes)
+            } else if item.category.isExtra {
+                Self.insert(item, into: &extras)
+            }
+        }
+        let firstTop = clothes.firstIndex { $0.category == .top }
+        top = firstTop.map { clothes[$0] }
+        innerTop = firstTop.flatMap { index in
+            clothes.indices.contains(index + 1) && clothes[index + 1].category == .top ? clothes[index + 1] : nil
+        }
+        self.items = clothes
+        self.extras = extras
+    }
+
+    /// Puts a piece where it is worn: after the pieces over it, and among its own kind by id, except that a top
+    /// goes after the tops already there.
+    private static func insert(_ item: Item, into pieces: inout [Item]) {
+        let order = item.category.layerOrder
+        let index = pieces.firstIndex { other in
+            let otherOrder = other.category.layerOrder
+            return otherOrder > order || (otherOrder == order && item.category != .top && other.id > item.id)
+        }
+        pieces.insert(item, at: index ?? pieces.endIndex)
+    }
+
+    /// An outfit as it was stored (saved, worn, planned for a trip day, hidden): `orderedIDs` in the order they were
+    /// stored, which says which of two tops is worn over the other. A piece `item` no longer finds (deleted since) is
+    /// left out. Nil when an id is listed twice: no outfit wears a piece twice, so the list isn't one.
+    public init?(orderedIDs: [String], item: (String) -> Item?) {
+        guard Set(orderedIDs).count == orderedIDs.count else { return nil }
+        self.init(items: orderedIDs.compactMap(item))
+    }
+
+    /// The clothes with `piece` replaced where it is worn, so another top takes the place it had: over the tee, or
+    /// under the shirt. With nil the piece is left out.
+    public func clothes(replacing piece: Item, with replacement: Item?) -> [Item] {
+        items.compactMap { $0 == piece ? replacement : $0 }
     }
 
     /// Everything worn: what a screen shows and what's stored.
@@ -38,10 +85,6 @@ public struct Outfit: Identifiable, Hashable, Sendable {
         items.filter { $0.category == category }
     }
 
-    public var top: Item? {
-        item(in: .top)
-    }
-
     public var bottom: Item? {
         item(in: .bottom)
     }
@@ -62,7 +105,8 @@ public struct Outfit: Identifiable, Hashable, Sendable {
         item(in: .shoes)
     }
 
-    /// The piece that makes an outfit feel "different" from another: its top, or its one-piece.
+    /// The piece that makes an outfit feel "different" from another: its one-piece, or the top that's seen. The same
+    /// shirt with and without a tee under it is one look; a tee on its own and under a shirt are two.
     public var baseKey: String {
         (onePiece ?? top)?.id ?? id
     }

@@ -346,7 +346,11 @@ struct ClaudeStylistChat: StylistChat {
                   let pieces = closet.pieces(numbered: proposal.pieces)
             else { return nil }
             let outfit = Outfit(items: firstExtraOfEachKind(pieces))
-            guard Rules.compositionViolations(of: outfit).isEmpty, seen.insert(outfit.id).inserted else { return nil }
+            // One top: the engine layers a shirt over a tee, but the chat isn't told how yet, and whichever of two
+            // tops Claude listed first would be taken as the one worn over the other.
+            guard Rules.compositionViolations(of: outfit).isEmpty, outfit.innerTop == nil,
+                  seen.insert(outfit.id).inserted
+            else { return nil }
             return ChatOutfit(outfit: outfit, occasion: proposal.occasion, why: proposal.why)
         }
         let lookedAt = min(response.outfits.count, maxOutfits)

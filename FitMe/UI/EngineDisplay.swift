@@ -391,3 +391,16 @@ extension ColorFamily {
         ItemColor(hex: swatchHex).swiftUIColor
     }
 }
+
+extension Sleeve {
+    var title: String {
+        switch self {
+        case .short: "Short sleeves"
+        case .long: "Long sleeves"
+        case .sleeveless: "Sleeveless"
+        }
+    }
+
+    /// The order the item screen and the Closet list them in: the commonest first.
+    static let pickerOrder: [Sleeve] = [.short, .long, .sleeveless]
+}
