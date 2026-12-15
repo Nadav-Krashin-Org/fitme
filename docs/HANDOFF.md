@@ -2815,6 +2815,13 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
   - **The main account's home folder is owner-only** (`chmod 700 /Users/atlas`, Nadav's yes, 2026-12-15): it
     was 750 with group `staff`, which every standard account is in, so `ci-runner` could have read most of it,
     `~/.claude` included. Not yet checked from inside `ci-runner` (that account didn't exist yet).
+  - **The FitMe runner is registered** (`mac-mini-fitme`, labels self-hosted/macOS/ARM64/`fitme-mini`, group
+    Default; official v2.339.0, checksum checked; updates itself). Registered from atlas with a token the `gh`
+    login fetched (never printed), in `/Users/Shared/fitme-runner` (atlas only, 700), with a clean `.path`, the
+    login item for `ci-runner` prepared, and `/Users/Shared/fitme-runner-handover.sh`. Nadav runs that script
+    with sudo (it creates the standard account `ci-runner`, refuses an admin one, moves the runner into its
+    home, installs the login item, checks it can't read `/Users/atlas`), then logs in as CI runner once and
+    switches back. The runner is offline until then. No workflow uses `fitme-mini` yet.
 - **The closet replay** (`make closet-replay FILE=<.fitmecloset> OUT=<folder outside any checkout>`): runs every
   occasion at 3/9/18/25/32°, dry and in rain, plus "Outfits with this" for each mid layer and jacket at 3° and 9°,
   on the export and on the demo closet, and writes `closet-replay.md` (owner-only) with six kinds of finding and what
