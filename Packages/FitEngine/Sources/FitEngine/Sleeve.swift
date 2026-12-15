@@ -47,6 +47,8 @@ struct TopWords: Sendable {
     let isPolo: Bool
     /// A tee or a tank by its words: "t-shirt", "tee", "tank top", "singlet", "camisole".
     let isTeeOrTank: Bool
+    /// What the words say for a tee under a pulled-on long sleeve (`Layering`).
+    let pulledOn: Layering.PulledOnWords
 
     init(name: String, type: String?) {
         let words = GarmentWords(name: name, type: type)
@@ -54,12 +56,13 @@ struct TopWords: Sendable {
         opensAtFront = words.opensAtFront
         isPolo = words.has("polo")
         isTeeOrTank = words.isTee || words.hasAny(of: ["tank", "singlet", "camisole", "cami"])
+        pulledOn = Layering.PulledOnWords(words)
     }
 }
 
 /// A piece's name and type as whole words, so "tee" isn't found in "steel" or "cami" in "camp". Hyphens separate
 /// words ("t-shirt", "long-sleeve") and a plural or "-ed" ending is dropped ("tees", "sleeved").
-private struct GarmentWords {
+struct GarmentWords {
     private let words: [String]
 
     init(name: String, type: String?) {

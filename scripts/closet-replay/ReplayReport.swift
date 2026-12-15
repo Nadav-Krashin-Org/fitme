@@ -45,10 +45,13 @@ struct ReplayReport {
             + ". " + twoTops(result)
     }
 
-    /// How often a shirt worn open over a tee shows: a count, no names.
+    /// How often two tops show, and how often each way of wearing them: counts, no names.
     static func twoTops(_ result: ReplayGrid.Result) -> String {
-        "Two tops shown on \(result.daysShowingTwoTops) of \(result.days.count) searches, leading "
-            + "\(result.daysLedByTwoTops)."
+        let byKind = Layering.Kind.allCases.map { kind in
+            "\(kind.inASentence) on \(result.daysShowing(kind)), leading \(result.daysLed(by: kind))"
+        }
+        return "Two tops shown on \(result.daysShowingTwoTops) of \(result.days.count) searches, leading "
+            + "\(result.daysLedByTwoTops): " + byKind.joined(separator: "; ") + "."
     }
 
     private func section(_ title: String, about: String, _ result: ReplayGrid.Result) -> [String] {
@@ -123,6 +126,15 @@ struct ReplayReport {
     /// A table cell: a `|` in a piece's name would end it.
     private static func cell(_ text: String) -> String {
         text.replacingOccurrences(of: "|", with: "\\|")
+    }
+}
+
+private extension Layering.Kind {
+    var inASentence: String {
+        switch self {
+        case .openShirt: "an open shirt over a tee"
+        case .pulledOn: "a tee under a pulled-on long sleeve"
+        }
     }
 }
 

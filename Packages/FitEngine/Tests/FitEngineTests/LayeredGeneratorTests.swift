@@ -56,14 +56,18 @@ struct LayeredGeneratorTests {
     @Test func outfitsWithThisFindThePairFromEitherTop() {
         let closet = Worn.basics + [Worn.navyTee, Worn.chambray, Worn.henley]
         let day = Worn.day(.casual, 18)
+        // The thin henley over the white tee joined these with phase 2 (a tee under a pulled-on long sleeve): at 18°
+        // the henley alone is a step short of the day's warmth.
         #expect(worn(closet, day, with: Worn.whiteTee) == [
             "White tee", "Blue oxford shirt over White tee", "Chambray shirt over White tee",
+            "Olive henley over White tee",
         ])
         #expect(worn(closet, day, with: Worn.blueOxford) == [
             "Blue oxford shirt", "Blue oxford shirt over White tee", "Blue oxford shirt over Navy tee",
         ])
-        // A top with no partner is offered alone, as before.
-        #expect(worn(closet, day, with: Worn.henley) == ["Olive henley"])
+        // A top with no partner is offered alone, as before: on a day warm enough without a tee, the henley.
+        #expect(worn(closet, day, with: Worn.henley) == ["Olive henley", "Olive henley over White tee"])
+        #expect(worn(closet, Worn.day(.casual, 23), with: Worn.henley) == ["Olive henley"])
         // Asked for trousers, both kinds of outfit are still found.
         #expect(worn(closet, day, with: Worn.chinos).contains("Blue oxford shirt over White tee"))
     }
@@ -89,7 +93,7 @@ struct LayeredGeneratorTests {
         let found = generator.build(from: closet, context: Worn.day(.casual, 18), mustInclude: nil, beam: 8)
         let pairs = found.filter { $0.outfit.innerTop != nil }
         #expect(!pairs.isEmpty)
-        #expect(pairs.count <= 8 / OutfitGenerator.layeredBeamDivisor)
+        #expect(pairs.count <= 8 / OutfitGenerator.budget(for: .openShirt).beamDivisor)
         // Within it, more than one pair of shoes still gets through.
         #expect(Set(pairs.compactMap(\.outfit.shoes)).count > 1)
     }
@@ -100,14 +104,17 @@ struct LayeredGeneratorTests {
         let shirts = (10 ..< 16).map { Worn.piece("Oxford shirt \($0)", .top, "#A9C4E0", formality: 3, warmth: 2) }
         let context = Worn.day(.casual, 18)
         let pairs = generator.layeredPairs(
+            .openShirt,
             of: (tees + shirts).sorted { $0.id < $1.id },
             around: nil,
             context: context,
             beam: nil
         )
-        #expect(pairs.count == OutfitGenerator.mostPairsUnpruned)
+        let most = OutfitGenerator.budget(for: .openShirt).mostPairsUnpruned
+        #expect(most == 60)
+        #expect(pairs.count == most)
         let every = shirts.flatMap { shirt in tees.map { [shirt.id, $0.id] } }
-        #expect(pairs.map { $0.map(\.id) } == Array(every.prefix(OutfitGenerator.mostPairsUnpruned)))
+        #expect(pairs.map { $0.map(\.id) } == Array(every.prefix(most)))
     }
 
     @Test func aHiddenPairIsHiddenAsWorn() {
@@ -155,9 +162,9 @@ struct LayeredGeneratorTests {
 
     @Test func thePairIsSaidInTheReasons() {
         let reasons = OutfitScorer.reasons(for: Worn.pair, context: Worn.day(.casual, 18))
-        #expect(reasons.first == .layeredTops(inner: Worn.whiteTee, outer: Worn.blueOxford))
+        #expect(reasons.first == .layeredTops(inner: Worn.whiteTee, outer: Worn.blueOxford, kind: .openShirt))
         #expect(OutfitScorer.reasons(for: Worn.pair, context: nil).first
-            == .layeredTops(inner: Worn.whiteTee, outer: Worn.blueOxford))
+            == .layeredTops(inner: Worn.whiteTee, outer: Worn.blueOxford, kind: .openShirt))
         let alone = Outfit(items: [Worn.blueOxford, Worn.chinos, Worn.sneakers])
         #expect(!OutfitScorer.reasons(for: alone, context: Worn.day(.casual, 18)).contains {
             if case .layeredTops = $0 {
@@ -182,8 +189,10 @@ struct LayeredSwapTests {
             from: closet,
             context: Worn.day(.casual, 18)
         )
-        // And the tee alone, which 18° allows.
-        #expect(Set(swaps.map(\.outfit.topsAsWorn)) == ["Chambray shirt over White tee", "White tee"])
+        // And the tee alone, which 18° allows. Since phase 2 the thin henley goes over the tee too.
+        #expect(Set(swaps.map(\.outfit.topsAsWorn)) == [
+            "Chambray shirt over White tee", "Olive henley over White tee", "White tee",
+        ])
     }
 
     @Test func swappingTheTeePutsAnotherUnderTheShirtOrGoesWithout() {

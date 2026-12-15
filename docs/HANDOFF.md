@@ -2706,7 +2706,18 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
     collage stacked shirt / tee / jeans, "Grey marl tee under the open chambray shirt", both swap pickers right.
   - Release-build timings (160 pieces): casual 18° 31→47 ms, date 12° 38→63 ms, a 7-day pack 824→1158 ms.
   - **Not verified yet:** on a phone; how often Nadav likes the pair it leads with.
-  Next: Phase 2 (a tee under a pulled-on long sleeve, only when the warmth is needed), then Phase 3 (short over
+  **Phase 2 is on main:** a tee under a pulled-on long sleeve (`Layering.Kind.pulledOn`): a henley or long-sleeve
+  tee (warmth <= 2, no sportswear, buttons, knits or 3/4 sleeves by its words; the owner's sleeve wins) over a plain
+  short-sleeve tee, main colors at least 0.25 apart in OKLab lightness; casual, travel and date only; only when the
+  tee is needed (the rest of the upper body is below the coolest part of the day's lower bound) and the pair is a
+  step under the warmest part's upper bound. Each kind has its own search budget (open shirt: Phase 1's, unchanged
+  and pinned against a Phase 1 snapshot; pulled-on: 4 pairs, 20 unpruned, a quarter beam). The reason reads "White
+  crew tee under the black henley". Replay: Nadav's closet shows it on 1 of 154 searches (open shirts unchanged at
+  43, leading 4); the demo 2 of 114. The grid has no 11–17° day, where it belongs. Simulator: at 13° the Breton's
+  outfits all wear a cardigan or jacket, which makes the tee unneeded, so a pulled-on pair wasn't seen on screen;
+  its collage, detail and swaps are Phase 1's screens (checked), its sentence has an app test.
+  - **Not verified yet:** a pulled-on pair on screen; whether it's too rare to matter on his closet.
+  Next: Phase 3 (short over
   long, casual and travel, coolest < 18°, at most one in five). Out of scope: the tagging prompt, the stylist chat
   suggesting layered tops.
 - **The closet replay** (`make closet-replay FILE=<.fitmecloset> OUT=<folder outside any checkout>`): runs every

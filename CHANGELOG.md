@@ -8,6 +8,8 @@ User-visible changes per production release. Add entries under **Unreleased** as
 - **A shirt worn open over a tee.** On casual, smart casual, date, beach and travel days FitMe can suggest an open
   shirt (an oxford, a linen or camp shirt) over a plain tee or tank, when the two together suit the day's warmth.
   Swap either one, or go without it, from the outfit screen.
+- **A tee under a henley or long-sleeve tee** on cool casual, travel and date days, when the extra layer is
+  needed, and when the tee is a different enough shade to show.
 - **The Closet groups tops by sleeve:** short sleeves, long sleeves, sleeveless, and other tops.
 - **Sleeves on an item's screen.** FitMe reads a top's sleeve length from its name; when the name doesn't say, or
   says it wrong, set it there.

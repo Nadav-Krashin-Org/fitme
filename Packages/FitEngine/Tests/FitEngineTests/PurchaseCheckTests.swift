@@ -343,17 +343,22 @@ struct PurchaseCheckTests {
     /// 83 with b04, 99 with s01; coatless 1548, and 50 new with the overcoat). The same day a sweater with shorts
     /// stopped being an outfit and only a tee or a tank that isn't sportswear goes under a shirt, which took some
     /// looks away again. The gaps and their examples are the same as before both.
+    ///
+    /// They rose again the same day, when a tee under a pulled-on long sleeve became an outfit (1637 before, 95
+    /// with b04, 109 with s01; coatless 1613): the fixture's olive henley over a tee is searched on a budget of its
+    /// own, and finds the henley with trousers and shoes that no search had kept before, eight looks in all. The
+    /// open shirts' looks are untouched: with "henley" taken out of the name the counts are the old ones exactly.
     @Test func analyzeGivesWhatItGaveBefore() {
         let full = analyzer.analyze(Fixtures.closet)
-        #expect(full.totalLooks == 1637)
-        #expect(full.looksByItem["b04"] == 95)
+        #expect(full.totalLooks == 1645)
+        #expect(full.looksByItem["b04"] == 96)
         #expect(full.looksByItem["t12"] == 18)
         #expect(full.looksByItem["d04"] == 2)
-        #expect(full.looksByItem["s01"] == 109)
+        #expect(full.looksByItem["s01"] == 110)
         #expect(full.gaps.isEmpty)
 
         let coatless = analyzer.analyze(Fixtures.closet.filter { $0.category != .outerwear })
-        #expect(coatless.totalLooks == 1613)
+        #expect(coatless.totalLooks == 1621)
         #expect(coatless.gaps.map(\.item.id) == ["gap-camel-overcoat", "gap-rain-jacket", "gap-denim-jacket"])
         #expect(coatless.gaps.map(\.newOutfits) == [61, 13, 1])
         let examples = coatless.gaps.first?.examples ?? []

@@ -240,17 +240,19 @@ public struct OutfitGenerator: Sendable {
         let wearsJacket = mustInclude?.category == .outerwear
         var finished = extend(partials, with: pool(.outerwear), optional: !wearsJacket)
 
-        // Two tops are searched apart from one, with a budget of their own, so the outfits found with one top are
-        // the ones found before there were pairs. No mid layer goes over a pair, so that step is skipped.
-        let pairs = layeredPairs(of: tops, around: mustInclude, context: searchContext, beam: beam)
-        if !pairs.isEmpty {
-            let pairBeam = beam.map { max(1, $0 / Self.layeredBeamDivisor) }
+        // Two tops are searched apart from one, and each kind of two apart from the other, with a budget of their
+        // own (`budget(for:)`), so the outfits found with one top are the ones found before there were pairs, and
+        // an open shirt's the ones found before there were henleys over tees. No mid layer goes over a pair, so
+        // that step is skipped.
+        finished += Layering.Kind.allCases.flatMap { kind -> [[Item]] in
+            let pairBeam = beam.map { max(1, $0 / Self.budget(for: kind).beamDivisor) }
             func prunedPairs(_ partials: [[Item]]) -> [[Item]] {
                 prune(partials, context: searchContext, beam: pairBeam, withinBeam: true, keeping: keeping)
             }
+            let pairs = layeredPairs(kind, of: tops, around: mustInclude, context: searchContext, beam: beam)
             var layered = prunedPairs(extend(pairs, with: pool(.bottom), optional: false))
             layered = prunedPairs(extend(layered, with: pool(.shoes), optional: false))
-            finished += extend(layered, with: pool(.outerwear), optional: !wearsJacket)
+            return extend(layered, with: pool(.outerwear), optional: !wearsJacket)
         }
 
         return finished

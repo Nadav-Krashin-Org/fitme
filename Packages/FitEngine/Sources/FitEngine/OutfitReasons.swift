@@ -4,8 +4,9 @@ import Foundation
 /// because a score is high: several scores are high with nothing to go on (color with no colors measured, style with
 /// one tagged piece, shoes with none or with a dress).
 public enum OutfitReason: Equatable, Sendable {
-    /// Two tops are worn, `inner` under `outer` worn open: what the outfit is, said before why it works.
-    case layeredTops(inner: Item, outer: Item)
+    /// Two tops are worn, `inner` under `outer`, which is worn open or pulled on over it (`kind`): what the outfit
+    /// is, said before why it works.
+    case layeredTops(inner: Item, outer: Item, kind: Layering.Kind)
     /// The colors of the clothes and shoes go together (extras aren't judged). Each list is one color as
     /// `colorHarmony` sorts them, neutrals apart from accents, from the outside in, with every shade of it worn: the
     /// engine sorts more coarsely in places, and more finely in others, than the names shown on the pieces, so
@@ -64,8 +65,7 @@ public extension OutfitScorer {
     ) -> [OutfitReason] {
         let layers = outfit.innerTop.flatMap { inner in
             outfit.top.flatMap { outer in
-                Layering.isAllowed(outer: outer, inner: inner) ? OutfitReason.layeredTops(inner: inner, outer: outer)
-                    : nil
+                outfit.layering.map { OutfitReason.layeredTops(inner: inner, outer: outer, kind: $0) }
             }
         }
         guard let context else {

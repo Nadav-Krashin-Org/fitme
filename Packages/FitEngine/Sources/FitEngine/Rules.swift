@@ -12,7 +12,8 @@ public enum Violation: Equatable, Sendable {
     case tooCold
     /// A jacket over a mid layer on a day too mild for both.
     case tooManyLayers
-    /// A layer the day doesn't call for: dry, and warm enough without it.
+    /// A layer the day doesn't call for: dry, and warm enough without it. Or a tee under a pulled-on long sleeve
+    /// on a day warm enough without the tee.
     case unneededLayer
     /// A suit jacket with trousers that aren't its own.
     case splitSuit
@@ -105,8 +106,8 @@ public enum Rules {
             let mean = Double(core.map(\.formality).reduce(0, +)) / Double(core.count)
             let range = context.occasion.formalityRange
             let underdressedShoes = context.occasion == .formal && (outfit.shoes?.formality ?? 5) < 4
-            // Two tops are for the occasions an open shirt over a tee belongs at.
-            let layersWhereATeeShows = outfit.innerTop != nil && !Layering.occasions.contains(context.occasion)
+            // Two tops are for the occasions their way of layering belongs at.
+            let layersWhereATeeShows = outfit.layering.map { !$0.occasions.contains(context.occasion) } ?? false
             if mean < range.lowerBound - 0.5 || mean > range.upperBound + 0.5 || underdressedShoes
                 || layersWhereATeeShows {
                 result.append(.occasionMismatch)
@@ -157,14 +158,14 @@ public enum Rules {
     }
 
     /// The clothes' shape: a top and a bottom or a one-piece, and at most one of each layer. Two tops only as a pair
-    /// that layers (`Layering.isAllowed`), in the order worn, and with no mid layer over them: a hoodie over an open
+    /// that layers (`Layering.kind`), in the order worn, and with no mid layer over them: a hoodie over an open
     /// shirt over a tee is three pieces piled up under any coat.
     private static func garmentViolations(of outfit: Outfit) -> [Violation] {
         let count = { (c: ItemCategory) in outfit.items(in: c).count }
         var result: [Violation] = []
         var tops = count(.top) == 1
-        if count(.top) == 2, let outer = outfit.top, let inner = outfit.innerTop {
-            tops = Layering.isAllowed(outer: outer, inner: inner)
+        if count(.top) == 2 {
+            tops = outfit.layering != nil
             if count(.midLayer) > 0 {
                 result.append(.structure("no mid layer over two tops"))
             }
@@ -215,17 +216,13 @@ public enum Rules {
             result.append(.tooCold)
         }
         let tooWarmWhenCool = weather.swing != nil && dressedWarmth(of: outfit, context: context) > cool.upperBound + 1
-        let pairTooWarm = if let outer = outfit.top, let inner = outfit.innerTop {
-            Layering.isTooWarm(outer: outer, inner: inner, weather: weather)
-        } else {
-            false
-        }
         if dressedWarmth(of: base(of: outfit, weather: weather), context: context) > warm.upperBound + 1
-            || tooWarmWhenCool || pairTooWarm {
+            || tooWarmWhenCool || Layering.isTooWarm(outfit, weather: weather) {
             result.append(.tooWarm)
         }
         let jacket = dressCodeJacket(in: outfit, context: context)
-        if hasUnneededLayer(Outfit(items: outfit.items.filter { $0 != jacket }), weather: weather, asked: asked) {
+        if hasUnneededLayer(Outfit(items: outfit.items.filter { $0 != jacket }), weather: weather, asked: asked)
+            || Layering.wearsUnneededTee(outfit, weather: weather) {
             result.append(.unneededLayer)
         }
         return result

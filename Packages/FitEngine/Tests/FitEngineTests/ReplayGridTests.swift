@@ -235,6 +235,24 @@ struct ReplayGridTests {
         #expect(none.daysLedByTwoTops == 0)
     }
 
+    /// The two ways of wearing two tops are counted apart: an open shirt over a tee, and a tee under a pulled-on
+    /// long sleeve.
+    @Test func twoTopsAreCountedByHowTheyAreWorn() {
+        let closet = LayeredCloset.basics
+            + [PulledOnCloset.navyHenley, LayeredCloset.jeans, LayeredCloset.jacket, PulledOnCloset.windbreaker]
+        let result = ReplayGrid.run(closet: closet, profile: StyleProfile(), date: LayeredCloset.date)
+        let shown = { (kind: Layering.Kind) in
+            result.days.count { $0.outfits.contains { $0.outfit.layering == kind } }
+        }
+        #expect(shown(.openShirt) > 0)
+        #expect(shown(.pulledOn) > 0)
+        #expect(result.daysShowing(.openShirt) == shown(.openShirt))
+        #expect(result.daysShowing(.pulledOn) == shown(.pulledOn))
+        #expect(result.daysShowing(.openShirt) + result.daysShowing(.pulledOn) >= result.daysShowingTwoTops)
+        #expect(result.daysLed(by: .openShirt) + result.daysLed(by: .pulledOn) == result.daysLedByTwoTops)
+        #expect(result.daysLed(by: .pulledOn) <= result.daysShowing(.pulledOn))
+    }
+
     @Test func theSameClosetGivesTheSameFindings() {
         let closet = [Self.tee, Self.jeans, Self.chinos, Self.shorts, Self.sneakers, Self.boots, Self.fleece]
         #expect(Self.run(closet).findings == Self.run(closet.reversed()).findings)

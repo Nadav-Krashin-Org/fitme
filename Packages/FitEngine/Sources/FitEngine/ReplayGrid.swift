@@ -83,7 +83,7 @@ public enum ReplayGrid {
         /// By kind, then in the grid's order.
         public let findings: [Finding]
 
-        /// On how many of the searches an outfit with two tops (a shirt open over a tee) is among those shown.
+        /// On how many of the searches an outfit with two tops is among those shown.
         public var daysShowingTwoTops: Int {
             days.count { $0.outfits.contains { $0.outfit.innerTop != nil } }
         }
@@ -91,6 +91,17 @@ public enum ReplayGrid {
         /// On how many it is the first.
         public var daysLedByTwoTops: Int {
             days.count { $0.outfits.first?.outfit.innerTop != nil }
+        }
+
+        /// On how many of the searches two tops worn this way are among the outfits shown. A search can show both
+        /// ways, so these add up to at least `daysShowingTwoTops`.
+        public func daysShowing(_ kind: Layering.Kind) -> Int {
+            days.count { $0.outfits.contains { $0.outfit.layering == kind } }
+        }
+
+        /// On how many they are the first: these add up to `daysLedByTwoTops`.
+        public func daysLed(by kind: Layering.Kind) -> Int {
+            days.count { $0.outfits.first?.outfit.layering == kind }
         }
     }
 

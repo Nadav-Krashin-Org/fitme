@@ -5,6 +5,16 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-15: A tee under a henley only when it's needed, on a budget of its own
+
+- **Decision:** a tee under a pulled-on long sleeve is a second kind of two tops (`Layering.Kind.pulledOn`). Unlike
+  the open shirt it must earn its place: the tee is worn only when the rest of the upper body falls short of the
+  coolest part of the day, and the pair stays a step cooler than an open shirt may be, since it can't be opened.
+  Each kind gets its own search budget; the open shirt keeps Phase 1's, so its suggestions are unchanged.
+- **Why:** Nadav: "a tee under a pulled-on long sleeve also works", and an open shirt is "usually" what he wears.
+  With one shared budget his dozen open shirts left no room for his two henleys, and henleys took places from the
+  shirts. Under a henley the tee hardly shows, so it is there for warmth.
+
 ### 2026-12-15: Two tops in one outfit, read from names, never re-tagged
 
 - **Decision:** an outfit may hold an outer top and an inner one (`Outfit.top`, `Outfit.innerTop`), stored

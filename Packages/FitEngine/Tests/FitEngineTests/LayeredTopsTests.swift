@@ -95,7 +95,7 @@ struct LayeredRulesTests {
             outfit(Worn.whiteTee, Worn.blueOxford), // a tee over a shirt
             outfit(Worn.whiteTee, Worn.navyTee),
             outfit(Worn.blueOxford, Worn.chambray),
-            outfit(Worn.henley, Worn.whiteTee), // phase 2, not yet
+            outfit(Worn.henley, Worn.navyTee), // a tee that doesn't show under the henley (`PulledOnKindTests`)
             outfit(Worn.blueOxford, Worn.whiteTee, Worn.navyTee),
             Outfit(items: [Worn.blueOxford, Worn.whiteTee, Worn.dress, Worn.sneakers]),
             Outfit(items: [Worn.blueOxford, Worn.whiteTee, Worn.sneakers]),

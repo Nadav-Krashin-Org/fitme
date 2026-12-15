@@ -220,4 +220,22 @@ struct LayeredTopsAppTests {
         #expect(OutfitDetailView.howToWear(single) == "No layers needed.")
         #expect(OutfitCard.supportingPieces(for: single) == "Brown suede loafers")
     }
+
+    /// A tee under a pulled-on long sleeve (Nadav, 2026-12-15: "a tee under a pulled-on long sleeve also works") is
+    /// said without "open", and without a word on how much of the tee shows.
+    @Test func aTeeUnderAHenleyIsSaidWithoutOpen() throws {
+        let henley = Item(
+            id: "x-henley", name: "Black henley", category: .top, colors: [ItemColor(hex: "#111111")],
+            formality: 2, warmth: 2
+        )
+        let worn = try Outfit(items: [henley, item("t01"), item("b04"), item("s03")])
+        try #require(worn.layering == .pulledOn)
+
+        let reason = try #require(OutfitScorer.reasons(for: worn, context: nil, sayingWeather: true).first)
+        #expect(OutfitExplanation.clause(for: reason, unit: .celsius) == "White crew tee under the black henley")
+        #expect(OutfitDetailView.wearingOrder(worn).map(\.id) == ["x-henley", "t01", "b04", "s03"])
+        #expect(OutfitCard.title(for: worn) == "Black henley with beige chinos")
+        #expect(OutfitCard.supportingPieces(for: worn) == "White crew tee · Brown suede loafers")
+        #expect(OutfitDetailView.howToWear(worn) == nil)
+    }
 }

@@ -55,6 +55,24 @@ struct LayeredPackingTests {
         #expect(feelsLike >= 30 || every.contains { $0.contains("Blue oxford shirt+White tee+") }, "\(every.count)")
     }
 
+    /// The same with a tee under a pulled-on long sleeve in the bag, with and without a jacket over it.
+    @Test(arguments: [8.0, 12, 15, 18, 21, 24])
+    func aBagsPulledOnPairsAreAllFound(feelsLike: Double) {
+        let bag = [
+            Worn.whiteTee, Worn.navyTee, PulledOnCloset.creamTee, Worn.blueOxford, Worn.henley,
+            PulledOnCloset.navyHenley, PulledOnCloset.blackLongTee,
+            Worn.chinos, Worn.jeans,
+            Worn.sneakers, Worn.cardigan, Worn.jacket, PulledOnCloset.windbreaker, PulledOnCloset.lightJacket,
+        ]
+        let context = Worn.day(.casual, feelsLike)
+        let found = Set(OutfitGenerator().allOutfits(from: bag, context: context).map(\.id))
+        let every = everyValidOutfit(from: bag, context: context)
+        #expect(found == every)
+        let pulledOn = every.filter { $0.contains("Navy henley+White tee+") }
+        #expect(pulledOn.isEmpty == (feelsLike >= 17), "\(pulledOn.count)")
+        #expect(every.contains { $0.contains("Olive henley+White tee+") } == (feelsLike < 22))
+    }
+
     @Test func theSameGoesForAPieceTriedOut() {
         let bag = [
             Worn.whiteTee,
