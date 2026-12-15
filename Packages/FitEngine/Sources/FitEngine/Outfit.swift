@@ -131,8 +131,10 @@ public struct ScoredOutfit: Identifiable, Hashable, Sendable {
     /// the outfit is right in every other way. Nil when it is warm enough.
     public let coldCause: ColdCause?
     /// Set when the closet can't dress the occasion asked for and this is one of the closest outfits it makes
-    /// (`OutfitGenerator.suggest`): the occasion it was found as. Its score and rating are that occasion's, for
-    /// ordering and the replay; the app never shows them as a match for the occasion asked for.
+    /// (`OutfitGenerator.suggest`): the occasion it was found as. Its score and rating are that occasion's, for its
+    /// reasons and the replay; the app never shows them as a match for the occasion asked for. It isn't ordered by
+    /// them: the closest outfits are ordered by how close they come to the occasion asked for, then by their score
+    /// as it (`OutfitGenerator.chosen`).
     public let standIn: Occasion?
 
     public init(outfit: Outfit, breakdown: ScoreBreakdown, coldCause: ColdCause?, standIn: Occasion? = nil) {
@@ -160,7 +162,8 @@ public struct ScoredOutfit: Identifiable, Hashable, Sendable {
     }
 
     /// What it's ordered by among other outfits: the score, moved by the taste the user stated and by a mid layer
-    /// looser than the jacket over it.
+    /// looser than the jacket over it. Not for a stand-in (`standIn`): that is the occasion it was found as, and
+    /// stand-ins are ordered as the occasion asked for.
     public var rankScore: Double {
         breakdown.ranked
     }

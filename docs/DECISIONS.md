@@ -5,6 +5,27 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-15: The closest outfits come closest to the occasion asked for first
+
+- **Decision:** on a day the closet can't dress the occasion asked for, the outfits found as its stand-in are
+  ordered by how far their mean formality is from the asked occasion's `targetFormality` (in hundredths), measured
+  on the outfit as worn indoors: tops, one-piece, bottom, shoes and a mid layer of formality 4 or more; coats and
+  other mid layers don't count. Equally close outfits go by their score as the asked occasion, taste included;
+  variety (overlap, same base, the shoe cap) only reorders equally close outfits. The set shown is still the
+  stand-in's (valid by its rules), each outfit keeps `standIn` and the stand-in's breakdown, and a
+  closeness-guided beam runs beside the usual search, merged with it. With nothing warm enough, the warmest band
+  comes first as before and closeness orders inside it, taste set aside as before.
+- **Why:** ordered by the stand-in's score, a dry 32° Formal day on his closet led with a knit polo and cargo shorts.
+  Nadav: "Dont rank it from dressiest first, rank it to whatever fits the occasion"; asked to choose, "Closest to
+  Formal first" ("shirt with trousers leads, the usual score breaks ties"). Ordering by the asked occasion's score
+  alone was measured first and would have led with a tee and cargo shorts (its occasion term is zero below 2.5).
+- **Consequences:** a closet with one dressy shirt can show it on several cards, since variety doesn't cross
+  closeness levels. On a hot Formal day ties go to the asked score, which can favour sandals (seen in the
+  Simulator with the demo closet at 36°). Codex's other suggestions were declined: taste stays out of the cold
+  band; the shoe cap's guard reads the asked breakdown; the replay's hot-trousers check stays as a detector.
+
+---
+
 ### 2026-12-15: An occasion the closet can't dress gets a note and the closest outfits
 
 - **Decision:** when the strict search finds nothing, the closet has the basics, and `Rules.occasionGap` says

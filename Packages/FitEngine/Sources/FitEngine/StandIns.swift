@@ -45,7 +45,8 @@ public extension OutfitGenerator {
     /// occasion takes, the closest the closet can make instead: the outfits of the first of the occasion's
     /// `standIns` that has any warm enough for the day, or, with none warm enough anywhere, the warmest of the first
     /// that has any. Each is searched as its own occasion in full (taste, the piece asked for, extras), and they are
-    /// marked with it (`ScoredOutfit.standIn`). Two occasions are never mixed in one list.
+    /// marked with it (`ScoredOutfit.standIn`). Two occasions are never mixed in one list. They are shown closest to
+    /// the occasion asked for first, and by their score as it between equally close ones (`chosen`).
     func suggest(
         from closet: [Item],
         context: OutfitContext,
@@ -68,11 +69,12 @@ public extension OutfitGenerator {
         }
         var tooCold: [ScoredOutfit] = []
         for occasion in context.occasion.standIns {
-            let found = strictSuggestions(
+            let found = shownOutfits(
                 from: closet,
                 context: context.dressed(as: occasion),
                 limit: limit,
-                mustInclude: mustInclude
+                mustInclude: mustInclude,
+                closestTo: context
             )
             .map { $0.standingIn(occasion) }
             if found.contains(where: \.isWarmEnough) {

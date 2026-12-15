@@ -165,8 +165,12 @@ Goal: at least 70% of top-5 suggestions rated "I'd wear that" over two weeks.
   - [x] Formal days offer nothing on Nadav's closet (replay, 2026-12-14): his closet has no dress trousers, dress
     shoes or tailored jacket. Today now says what the occasion takes and shows the closest outfits under it
     (2026-12-15; Nadav: "Keep Formal strict", "Show the outfits it can make and show a note").
-  - [ ] Closest outfits rank by the stand-in occasion's own score, not by how dressy they are: on his closet a dry
-    32° Formal day leads with a knit polo and cargo shorts (found in the replay, 2026-12-15).
+  - [x] Closest outfits rank by the stand-in occasion's own score, not by how dressy they are: on his closet a dry
+    32° Formal day leads with a knit polo and cargo shorts (found in the replay, 2026-12-15). Now closest to the
+    occasion asked for first (2026-12-15; Nadav: "rank it to whatever fits the occasion").
+  - [ ] The closest-outfit search's look-ahead: the tee paired under an open shirt is still picked by the stand-in's
+    score, and a partial outfit isn't judged by the shoes it can actually wear or a blazer added later (Codex,
+    2026-12-15; the usual search runs beside it, so nothing is lost against before).
   - [x] The replay's check (`make test-replay`) runs in CI (Nadav's yes, 2026-12-15).
   - [ ] Outdoor gear at Casual ranks high on city casual days (hiking boots with jeans); not seen on Nadav's closet in the replay (his casual days lead
     with sneakers); still true of the demo closet.

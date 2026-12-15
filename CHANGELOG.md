@@ -9,6 +9,8 @@ User-visible changes per production release. Add entries under **Unreleased** as
   "Nothing in your closet is dressy enough for Formal yet: it takes dress trousers, dress shoes, and a blazer or
   suit jacket", or "Your dress shoes are in the laundry." Under it are the closest outfits your closet makes,
   marked "Closest you have", never called Formal and never graded. Formal stays strict: sneakers don't count.
+  The closest outfits come closest to the occasion first: on a hot Formal day a shirt with trousers leads, not a
+  tee with shorts.
 - **"Outfits with this" no longer offers to swap the piece the outfits are built around.**
 - **A shirt worn open over a tee.** On casual, smart casual, date, beach and travel days FitMe can suggest an open
   shirt (an oxford, a linen or camp shirt) over a plain tee or tank, when the two together suit the day's warmth.

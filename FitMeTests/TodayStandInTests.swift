@@ -124,6 +124,35 @@ struct TodayStandInTests {
         #expect(model.standInNote == lacksFormal)
     }
 
+    /// A dry 32° Formal day with sneakers as the only shoes: the first card is the shirt with chinos, the closest
+    /// to Formal, not a tee that was the best date. Nadav, 2026-12-15: "shirt with trousers leads, the usual score
+    /// breaks ties".
+    @Test func onAHotFormalDayTheShirtWithChinosLeads() async throws {
+        let piece = { (name: String, category: ItemCategory, hex: String, formality: Int, warmth: Int) in
+            Item(
+                id: name,
+                name: name,
+                category: category,
+                colors: [ItemColor(hex: hex)],
+                formality: formality,
+                warmth: warmth
+            )
+        }
+        let shirt = piece("White oxford shirt", .top, "#F4F4F2", 4, 1)
+        let chinos = piece("Stone chinos", .bottom, "#D8C8A8", 3, 2)
+        let closet = [
+            piece("White sneakers", .shoes, "#F4F4F2", 2, 2), shirt, piece("Cream knit polo", .top, "#EDE6D6", 3, 2),
+            piece("White tee", .top, "#FFFFFF", 2, 1), piece("Navy tee", .top, "#22304D", 2, 1),
+            piece("Charcoal trousers", .bottom, "#36383C", 3, 3), chinos,
+            piece("Olive cargo shorts", .bottom, "#6B6A4A", 2, 1),
+        ]
+        let model = await formal(closet, feelsLikeC: 32)
+
+        let first = try #require(model.suggestions.first)
+        #expect(first.standIn == .date)
+        #expect(first.outfit.top == shirt && first.outfit.innerTop == nil && first.outfit.bottom == chinos)
+    }
+
     /// Worn or saved, a stand-in has no occasion: it wasn't worn as Formal, and Date wasn't chosen.
     @Test func aStandInIsWornAndSavedWithNoOccasion() async throws {
         let recorder = FeedbackRecorder(context: container.mainContext)

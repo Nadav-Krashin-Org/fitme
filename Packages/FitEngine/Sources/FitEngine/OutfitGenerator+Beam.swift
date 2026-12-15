@@ -4,11 +4,13 @@ import Foundation
 extension OutfitGenerator {
     /// The partial outfits the rules allow so far, cut to the best `beam` (all of them when there is none).
     /// `withinBeam` keeps the cut at exactly that many; without it a few more are kept for each pair of shoes.
+    /// `closeness` ranks them by how close they can come to an occasion asked for instead of by their score.
     func prune(
         _ partials: [[Item]],
         context: OutfitContext,
         beam: Int?,
         withinBeam: Bool = false,
+        closeTo closeness: Closeness? = nil,
         keeping: (Outfit) -> Bool
     ) -> [[Item]] {
         let allowed = partials
@@ -17,7 +19,7 @@ extension OutfitGenerator {
         // With no beam every partial outfit goes on, and the finished ones are ordered at the end: scoring them
         // here would only cost time, and packing searches this way thousands of times.
         guard let beam else { return allowed.map(\.items) }
-        let scored = allowed
+        let scored = closeness?.ordered(allowed, scorer: scorer) ?? allowed
             .map { ScoredOutfit(outfit: $0, breakdown: scorer.score($0, context: context, partial: true)) }
             .sorted(by: Self.ranking(on: context.date))
         // The best few for every pair of shoes survive too: otherwise one pair that suits everything (white sneakers)

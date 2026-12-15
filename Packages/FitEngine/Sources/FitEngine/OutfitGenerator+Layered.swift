@@ -87,12 +87,16 @@ extension OutfitGenerator {
     /// sleeve goes after the others, each group in the order it came. Nadav called it an option "sometimes", so
     /// it comes first only when it scores strictly best: the day's shuffle of ties gave it the top of Today as
     /// often as a henley with a jacket that scored the same 100. The search's own order (`ranking`) is left
-    /// alone: packing reads it, and must give the same bag.
-    static func withShortOverLongAfterItsTies(_ ranked: [ScoredOutfit]) -> [ScoredOutfit] {
+    /// alone: packing reads it, and must give the same bag. Outfits tie only on the same `level` (`diversified`).
+    static func withShortOverLongAfterItsTies(
+        _ ranked: [ScoredOutfit],
+        level: (Outfit) -> Int = { _ in 0 }
+    ) -> [ScoredOutfit] {
         var ordered: [ScoredOutfit] = []
         var held: [ScoredOutfit] = []
         for candidate in ranked {
-            if let waiting = held.first, waiting.rankScore != candidate.rankScore {
+            if let waiting = held.first,
+               waiting.rankScore != candidate.rankScore || level(waiting.outfit) != level(candidate.outfit) {
                 ordered += held
                 held = []
             }

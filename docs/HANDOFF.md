@@ -2765,16 +2765,41 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
   - **Not verified yet:** on a phone; the detail's swaps disappearing when a new search lands while it's open
     (model tests only); a cold stand-in note on screen (tests only).
   - Follow-ups: closest outfits rank by the stand-in's own score (a dry 32° Formal day on his closet leads with a
-    knit polo and cargo shorts); a stylist pick swapped into the same clothes as a suggestion can show different
+    knit polo and cargo shorts; done the same day, next bullet); a stylist pick swapped into the same clothes as a suggestion can show different
     extras on the two cards (Codex, last pass; the stylist is off on his phone); the ordinary cold note reads the
     controls while a new search runs; "the Black leather jacket" is capitalized mid-sentence in the weather reason,
     like "breton" is lowercased.
+- **Closest outfits, closest to the occasion first (2026-12-15):** Nadav: "Dont rank it from dressiest first, rank
+  it to whatever fits the occasion", then "Closest to Formal first" ("shirt with trousers leads, the usual score
+  breaks ties"). Plan reviewed by Codex; built in three rounds (builder Opus; Codex reviewed each):
+  - Engine: `OutfitGenerator+Closeness.swift` (`Occasion.formalityDistance(of:)`, the beam guide `Closeness`,
+    `chosen`); `shownOutfits(..., closestTo:)` runs the usual and the closeness-guided searches and merges them;
+    `diversified` moved to `OutfitGenerator+Variety.swift` (lint's file and type limits) with a `level:` that
+    keeps a less-close outfit behind a closer one; the cold note's check tries the guided search too. See DECISIONS.
+  - Tests: `StandInOrderTests` (14), one in `TodayStandInTests`; each new one shown to fail on the old code or on
+    the part it guards removed.
+  - Checks (planner): `make lint test` (engine 758 tests, proxy 269, app passed, replay gate passed) and `make
+    verify-release`. His export replayed: every Formal day now leads with one of his formality-4 shirts and
+    trousers or chinos (32° dry was a knit polo and cargo shorts). Simulator (demo closet, both dress shoes in the
+    laundry, Formal 36°): the laundry note, "Closest you have", every card with grey wool trousers; the lead is a
+    rust knit polo with tan sandals (polo and oxfords are all formality 3, so the Formal score broke the tie and
+    the heat favours sandals).
+  - **Not verified yet:** on a phone; whether Nadav is happy with sandals or a knit polo leading a hot Formal day.
+  - Follow-ups (ROADMAP): the guided search's look-ahead (paired tees, shoes it can wear, a blazer added later).
 - **The Mac mini as CI runner (plan only, 2026-12-15):** Nadav asked for a plan ("Plan that"), then for a version
   with the repo in a free GitHub organization ("60 min + org"). The plan, reviewed by Codex, is in the session's
   scratchpad and was posted to him: prove in a throwaway repo that a free org's runner group can be limited to
   `pipeline.yml` on main; keep the old Pages links alive from his user site first (Pages isn't redirected, and the
   app has the privacy and support URLs built in); his steps are creating the org and the site repo, transferring,
   the runner group, and the `ci-runner` user and registration. Nothing is changed until he says yes.
+  - **Step 1 passed (2026-12-15):** in his free org `Nadav-Krashin-Org`, the Default group limited to
+    `runner-test/.github/workflows/allowed.yml@refs/heads/main` (his setting). A test runner on the Mac mini
+    (official v2.339.0, checksum checked, label `runner-test`): `allowed.yml` on main ran on it; `other.yml` on main
+    and `allowed.yml` from a pull request stayed queued, also after the runner was free. Runs cancelled, the
+    runner removed, `~/runner-test` deleted. Left for him: deleting the `runner-test` repo, and taking back the
+    `admin:org` scope he added to this Mac's `gh` login (`gh auth refresh -h github.com -r admin:org`). Steps 2-4
+    wait for his yes. This Mac already runs another runner as a service from `~/actions-runner` (not set up
+    here, not touched).
 - **The closet replay** (`make closet-replay FILE=<.fitmecloset> OUT=<folder outside any checkout>`): runs every
   occasion at 3/9/18/25/32°, dry and in rain, plus "Outfits with this" for each mid layer and jacket at 3° and 9°,
   on the export and on the demo closet, and writes `closet-replay.md` (owner-only) with six kinds of finding and what
