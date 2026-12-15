@@ -5,6 +5,18 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-15: A tee over a long sleeve, one in a list, never first on a tie
+
+- **Decision:** a third kind of two tops (`Layering.Kind.shortOverLong`): a short-sleeve tee (graphic or striped
+  allowed; no polo, henley, base layer or sportswear) over a thin long sleeve (long-sleeve tee, henley, waffle,
+  thermal, untagged base layer; warmth up to 2, plain, up to one step dressier than the tee). Casual and travel
+  only, the day's coolest part below 18°, the long sleeve needed for warmth. No score bonus; a list shows at most
+  one, and one tied with another outfit goes after it. The same two tops are never shown both ways round in one
+  list. Packing and one-piece swaps on a shown outfit are not capped.
+- **Why:** Nadav: "a short sleeve worn over a long sleeve is a valid stylish option sometimes". One in a list is
+  an option; two are a theme. The usual version is a graphic tee over a plain long sleeve, so a henley a step
+  dressier than the tee is allowed.
+
 ### 2026-12-15: A tee under a henley only when it's needed, on a budget of its own
 
 - **Decision:** a tee under a pulled-on long sleeve is a second kind of two tops (`Layering.Kind.pulledOn`). Unlike

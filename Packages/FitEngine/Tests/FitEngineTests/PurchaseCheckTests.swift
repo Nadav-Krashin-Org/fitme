@@ -348,19 +348,31 @@ struct PurchaseCheckTests {
     /// with b04, 109 with s01; coatless 1613): the fixture's olive henley over a tee is searched on a budget of its
     /// own, and finds the henley with trousers and shoes that no search had kept before, eight looks in all. The
     /// open shirts' looks are untouched: with "henley" taken out of the name the counts are the old ones exactly.
+    ///
+    /// And a third time that day, when a short-sleeve tee over a long sleeve became an outfit (1645 before, 96 with
+    /// b04, 110 with s01; the denim and rain jackets' gaps 13 and 1 new outfits). One tee of the fixture is no less
+    /// dressy than its olive henley, the Breton stripe tee: over the henley and under a jacket it is an outfit on
+    /// the cold casual and travel days, with trousers and shoes no search had kept for it, 26 looks in all. With no
+    /// jacket the two are too cold for those days, so the coatless closet's own count is the same and a jacket
+    /// added to it brings two looks more.
+    ///
+    /// The review of that change let the long sleeve under be a step dressier than the tee (1671 before, 100 with
+    /// b04, 112 with s01): six more of the fixture's tees, all casual, can now go over the olive henley. The
+    /// search keeps four pairs as before, now chosen among seven tees, and the four it keeps bring 14 looks
+    /// where the Breton tee's brought 26.
     @Test func analyzeGivesWhatItGaveBefore() {
         let full = analyzer.analyze(Fixtures.closet)
-        #expect(full.totalLooks == 1645)
-        #expect(full.looksByItem["b04"] == 96)
+        #expect(full.totalLooks == 1659)
+        #expect(full.looksByItem["b04"] == 97)
         #expect(full.looksByItem["t12"] == 18)
         #expect(full.looksByItem["d04"] == 2)
-        #expect(full.looksByItem["s01"] == 110)
+        #expect(full.looksByItem["s01"] == 114)
         #expect(full.gaps.isEmpty)
 
         let coatless = analyzer.analyze(Fixtures.closet.filter { $0.category != .outerwear })
         #expect(coatless.totalLooks == 1621)
         #expect(coatless.gaps.map(\.item.id) == ["gap-camel-overcoat", "gap-rain-jacket", "gap-denim-jacket"])
-        #expect(coatless.gaps.map(\.newOutfits) == [61, 13, 1])
+        #expect(coatless.gaps.map(\.newOutfits) == [61, 15, 3])
         let examples = coatless.gaps.first?.examples ?? []
         #expect(examples.map { ClosetAnalyzer.lookKey($0.outfit) } == ["t17+b01+s01", "t07+b03+s02", "t11+b06+s06"])
         #expect(examples.map(\.context.occasion) == [.casual, .smartCasual, .formal])

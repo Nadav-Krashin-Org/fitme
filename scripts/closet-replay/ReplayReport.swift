@@ -134,6 +134,7 @@ private extension Layering.Kind {
         switch self {
         case .openShirt: "an open shirt over a tee"
         case .pulledOn: "a tee under a pulled-on long sleeve"
+        case .shortOverLong: "a short sleeve over a long sleeve"
         }
     }
 }

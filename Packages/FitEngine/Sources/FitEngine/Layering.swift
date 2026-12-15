@@ -1,8 +1,9 @@
 import Foundation
 
-/// Two tops worn one over the other. Nadav: "usually a tee under an open shirt", and "a tee under a pulled-on long
-/// sleeve also works". Which pairs work, where and in what weather is decided here, by the role each top plays;
-/// `Rules` refuses any other outfit with two tops.
+/// Two tops worn one over the other. Nadav: "usually a tee under an open shirt", "a tee under a pulled-on long
+/// sleeve also works", and "a short sleeve worn over a long sleeve is a valid stylish option sometimes". Which
+/// pairs work, where and in what weather is decided here, by the role each top plays; `Rules` refuses any other
+/// outfit with two tops.
 public enum Layering {
     /// How two tops are worn together.
     public enum Kind: CaseIterable, Sendable {
@@ -10,27 +11,33 @@ public enum Layering {
         case openShirt
         /// A henley or a long-sleeve tee pulled on over a short-sleeve tee.
         case pulledOn
+        /// A short-sleeve tee over a thin long sleeve, whose sleeves show below the tee's.
+        case shortOverLong
 
         /// Where the pair belongs. An open shirt over a tee: not at work or a formal event, where the tee shows,
         /// and not on a run or a hike, where a second top is only heat. A tee under a henley is plainer than a
         /// shirt: not smart casual either, and not the beach, where a long sleeve over another top is only heat.
+        /// A tee over a long sleeve is the most casual of the three: not a date either.
         public var occasions: Set<Occasion> {
             switch self {
             case .openShirt: Self.openShirtOccasions
             case .pulledOn: Self.pulledOnOccasions
+            case .shortOverLong: Self.shortOverLongOccasions
             }
         }
 
         // Kept apart from the property: the rules ask it of every partial outfit of the search.
         private static let openShirtOccasions: Set<Occasion> = [.casual, .travel, .date, .smartCasual, .beach]
         private static let pulledOnOccasions: Set<Occasion> = [.casual, .travel, .date]
+        private static let shortOverLongOccasions: Set<Occasion> = [.casual, .travel]
 
         /// How far below the warmest the day's warmest part calls for the two tops together must stay. An open
-        /// shirt can be opened wider or taken off, a pulled-on long sleeve can't: it stays a step cooler.
+        /// shirt can be opened wider or taken off; a pulled-on long sleeve can't, and nor can a tee over a long
+        /// sleeve: they stay a step cooler.
         var heatMargin: Int {
             switch self {
             case .openShirt: 0
-            case .pulledOn: 1
+            case .pulledOn, .shortOverLong: 1
             }
         }
 
@@ -41,39 +48,86 @@ public enum Layering {
             outer.warmth + inner.warmth > Weather.warmthTarget(at: weather.warmestC).upperBound - heatMargin
         }
 
-        /// Whether the tee under has no job on this day. An open shirt is a look, not a layer that earns its
+        /// Whether the top under has no job on this day. An open shirt is a look, not a layer that earns its
         /// place by warmth, so nothing asks whether the day needs it. Under a pulled-on long sleeve the tee is
         /// hardly seen, so it is there for warmth: it is worn only when everything else on the upper body, of
         /// warmth `withoutIt`, falls short of what the coolest part of the day calls for. A mid-weight henley
-        /// alone is enough at 20°; at 15° it isn't.
+        /// alone is enough at 20°; at 15° it isn't. A long sleeve under a tee is there for warmth in the same
+        /// way, and only on a cool day (`isWornInTheCool`).
         func innerIsUnneeded(withoutIt: Int, weather: Weather) -> Bool {
-            self == .pulledOn && withoutIt >= Weather.warmthTarget(at: weather.coolestC).lowerBound
+            switch self {
+            case .openShirt: false
+            case .pulledOn: withoutIt >= Weather.warmthTarget(at: weather.coolestC).lowerBound
+            case .shortOverLong:
+                !isWornInTheCool(of: weather)
+                    || withoutIt >= Weather.warmthTarget(at: weather.coolestC).lowerBound
+            }
+        }
+
+        /// A tee over a long sleeve is a cool day's look: worn only when the coolest part of the day, as the
+        /// person feels it, is below `Layering.shortOverLongBelowC`. The other two are worn on any day their
+        /// warmth suits. Asked by the search before it looks for pairs, and by the rules of a finished outfit
+        /// (`innerIsUnneeded`).
+        func isWornInTheCool(of weather: Weather) -> Bool {
+            self != .shortOverLong || weather.coolestC < Layering.shortOverLongBelowC
+        }
+
+        /// The warmest the top worn over can be: a light or mid-weight shirt or henley; over a long sleeve, a
+        /// light tee.
+        var warmestOuter: Int {
+            switch self {
+            case .openShirt, .pulledOn: 2
+            case .shortOverLong: 1
+            }
+        }
+
+        /// How many steps dressier than the top over it the top under may be. None under a shirt or a henley.
+        /// One under a tee: the classic of that look is a casual graphic tee over a henley a step smarter, and
+        /// Nadav has two such tees.
+        var dressierInnerBy: Int {
+            switch self {
+            case .openShirt, .pulledOn: 0
+            case .shortOverLong: 1
+            }
+        }
+
+        /// The warmest the top under can be: a tee or a tank and nothing heavier; under a tee, a long sleeve up
+        /// to mid-weight (a waffle henley), since there it is the warm one of the two.
+        var warmestInner: Int {
+            switch self {
+            case .openShirt, .pulledOn: 1
+            case .shortOverLong: 2
+            }
         }
     }
 
-    /// The warmest the top worn over and the tee under it can each be: a light or mid-weight shirt or henley, over
-    /// a tee or a tank and nothing heavier.
-    static let warmestOuter = 2
-    static let warmestInner = 1
+    /// Below this at the coolest part of the day a short sleeve is worn over a long one. At 18° and up a tee
+    /// alone, or the long sleeve alone, is the outfit.
+    static let shortOverLongBelowC = 18.0
 
     /// How `outer` is worn over `inner`, on some day and occasion; nil when the two don't layer.
     ///
-    /// Either way the tee under is the quiet one of the two: no statement piece, no dressier than the top over it,
-    /// and not sportswear: a marathon tee under an oxford isn't a look. A statement top over it is fine.
+    /// Whichever way, the top under is the quiet one of the two: no statement piece, and not sportswear: a
+    /// marathon tee under an oxford isn't a look. A statement top over it is fine. Nor is it dressier than the top
+    /// over it, by more than the kind allows (`dressierInnerBy`).
     public static func kind(outer: Item, inner: Item) -> Kind? {
-        guard inner.category == .top, outer != inner, inner.warmth <= warmestInner,
-              inner.formality <= outer.formality, !inner.isStatement, !inner.styleTags.contains(.sporty)
+        guard inner.category == .top, outer != inner, !inner.isStatement, !inner.styleTags.contains(.sporty)
         else { return nil }
-        return Kind.allCases.first { canBeOuter(outer, of: $0) && goesUnder(inner, outer, as: $0) }
+        return Kind.allCases.first {
+            inner.warmth <= $0.warmestInner && inner.formality <= outer.formality + $0.dressierInnerBy
+                && canBeOuter(outer, of: $0) && goesUnder(inner, outer, as: $0)
+        }
     }
 
     /// Whether a top can be the one worn over another in this way, whatever goes under it: a shirt that opens at
-    /// the front, or a henley or long-sleeve tee. No top can be both. Asked before any partner is looked for.
+    /// the front, a henley or long-sleeve tee, or a short-sleeve tee. No top can be two of them. Asked before any
+    /// partner is looked for.
     static func canBeOuter(_ item: Item, of kind: Kind) -> Bool {
-        guard item.category == .top, item.warmth <= warmestOuter else { return false }
+        guard item.category == .top, item.warmth <= kind.warmestOuter else { return false }
         switch kind {
         case .openShirt: return item.opensAtFront
         case .pulledOn: return isPulledOnOuter(item)
+        case .shortOverLong: return isShortOverLongOuter(item)
         }
     }
 
@@ -81,6 +135,7 @@ public enum Layering {
         switch kind {
         case .openShirt: goesUnderOpenShirt(inner, outer)
         case .pulledOn: goesUnderPulledOn(inner, outer)
+        case .shortOverLong: goesUnderShortSleeve(inner)
         }
     }
 
@@ -159,6 +214,58 @@ public enum Layering {
         }
     }
 
+    /// Over a long sleeve goes a short-sleeve tee by its words, and a light one. It can be the loud one of the two:
+    /// the classic is a graphic tee over a plain long sleeve. The owner's sleeve wins over the words.
+    private static func isShortOverLongOuter(_ outer: Item) -> Bool {
+        let words = outer.topWords.shortOverLong
+        guard words.isTeeToWearOver, !outer.styleTags.contains(.sporty) else { return false }
+        return outer.ownerSleeve.map { $0 == .short } ?? words.saysShortSleeve
+    }
+
+    /// Under a short-sleeve tee goes a thin long sleeve by its words. Its sleeves are the only part of it seen: a
+    /// stripe or a print there fights the tee, and their color is free (a black long sleeve under a black tee is
+    /// a look), so nothing is asked of how the two colors differ. The owner's sleeve wins over the words.
+    private static func goesUnderShortSleeve(_ inner: Item) -> Bool {
+        let words = inner.topWords.shortOverLong
+        guard words.isThinLongSleeveKind, !inner.opensAtFront, !inner.pattern.isBold else { return false }
+        return inner.ownerSleeve.map { $0 == .long } ?? words.saysLongSleeve
+    }
+
+    /// What a top's name and type say for a short sleeve over a long one, read once with the rest of its words
+    /// (`TopWords`). Its own reading: a base layer goes under a tee and never over one, and a henley, the top a
+    /// pulled-on pair is built on, is here only the long sleeve under.
+    struct ShortOverLongWords: Sendable {
+        /// A tee that can be the one worn over: not a tank, a polo, a henley, a tee named with buttons down its
+        /// front, one named for exercise ("running tee", "training tee", "compression tee"), or a base layer,
+        /// which goes under whatever a shop filed it as ("base layer", typed t-shirt).
+        let isTeeToWearOver: Bool
+        /// A tee's sleeves are short unless its words say long; three-quarter sleeves aren't short for this,
+        /// written "3/4 sleeve" or "¾ sleeve".
+        let saysShortSleeve: Bool
+        /// A long-sleeve tee, a henley, a waffle or thermal top, or a base layer, and no knit, polo, rugby,
+        /// buttoned top or top named for exercise, whatever else it is called ("henley sweater", "thermal
+        /// hoodie", "compression base layer").
+        let isThinLongSleeveKind: Bool
+        /// A henley is long-sleeved unless its words say otherwise, however a shop filed it; any other top only
+        /// when they say so ("long-sleeve waffle top", "base layer"). Three-quarter sleeves aren't long.
+        let saysLongSleeve: Bool
+
+        init(_ words: GarmentWords, _ pulledOn: PulledOnWords) {
+            let isForExercise = words.hasAny(of: ["running", "training", "compression"])
+            let isButtoned = words.isButtoned || words.has("buttondown")
+            let isBaseLayer = words.has("base", "layer") || words.has("baselayer")
+            let saysThreeQuarterSleeve = pulledOn.saysThreeQuarterSleeve || words.has("¾", "sleeve")
+            isTeeToWearOver = pulledOn.isTee && !pulledOn.isHenley && !words.has("polo") && !isButtoned
+                && !isForExercise && !isBaseLayer
+            saysShortSleeve = words.sleeve == .short && !saysThreeQuarterSleeve
+            let isThin = pulledOn.isTee || pulledOn.isHenley || isBaseLayer || words.hasAny(of: ["waffle", "thermal"])
+            let isAnotherKind = words.hasAny(of: ["sweater", "sweatshirt", "hoodie", "turtleneck", "rugby", "polo"])
+            isThinLongSleeveKind = isThin && !isAnotherKind && !isButtoned && !isForExercise
+            saysLongSleeve = !saysThreeQuarterSleeve
+                && (pulledOn.isHenley ? !pulledOn.saysShortOrNoSleeve : words.sleeve == .long)
+        }
+    }
+
     /// Whether the pair can be worn on this day and occasion, as far as the two tops alone decide it. A jacket
     /// over them only adds warmth, so a tee that isn't needed under the top alone is never needed. `jacket` is
     /// one the outfit is sure to wear (the search is built around it): the tee must be needed with it on.
@@ -177,7 +284,9 @@ public enum Layering {
         return kind.isTooWarm(outer: outer, inner: inner, weather: weather)
     }
 
-    /// Whether an outfit wears a tee under a pulled-on top on a day that is warm enough without it, jacket and all.
+    /// Whether an outfit wears a top under another that the day doesn't call for: a tee under a pulled-on top, or a
+    /// long sleeve under a tee, on a day that is warm enough without it, jacket and all; or a long sleeve under a
+    /// tee on a day that isn't a cool one.
     static func wearsUnneededTee(_ outfit: Outfit, weather: Weather) -> Bool {
         guard let inner = outfit.innerTop, let kind = outfit.layering else { return false }
         return kind.innerIsUnneeded(withoutIt: Rules.upperWarmth(of: outfit) - inner.warmth, weather: weather)

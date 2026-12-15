@@ -20,7 +20,9 @@ extension OutfitGenerator {
         context: OutfitContext,
         beam: Int?
     ) -> [[Item]] {
-        guard kind.occasions.contains(context.occasion),
+        // A day the kind isn't worn on is known before any top is looked at: every tee in the closet can go over
+        // a long sleeve, and on a mild day none of them is asked about.
+        guard kind.occasions.contains(context.occasion), kind.isWornInTheCool(of: context.dressingWeather),
               must.map({ [.midLayer, .onePiece].contains($0.category) }) != true
         else { return [] }
         let asked = must?.category == .top ? must : nil
@@ -71,11 +73,53 @@ extension OutfitGenerator {
     /// An open shirt over a tee is Nadav's usual, and keeps the budget it had when it was the only kind. A tee
     /// under a pulled-on long sleeve is the rarer one, of fewer pieces (his closet has two henleys and a dozen
     /// shirts that open): a third of the pairs, which is two tees under each of two henleys, and half the open
-    /// shirt's share of the beam.
+    /// shirt's share of the beam. A tee over a long sleeve is worn "sometimes", and one at most is shown
+    /// (`cannotBeShown`): the same small budget, though a closet has many tees that could go over.
     static func budget(for kind: Layering.Kind) -> PairBudget {
         switch kind {
         case .openShirt: PairBudget(partnersPerOuter: 2, mostPairs: 12, mostPairsUnpruned: 60, beamDivisor: 2)
-        case .pulledOn: PairBudget(partnersPerOuter: 2, mostPairs: 4, mostPairsUnpruned: 20, beamDivisor: 4)
+        case .pulledOn, .shortOverLong:
+            PairBudget(partnersPerOuter: 2, mostPairs: 4, mostPairsUnpruned: 20, beamDivisor: 4)
         }
+    }
+
+    /// A ranked list in the order a shown list is chosen from: where outfits rank the same, a tee over a long
+    /// sleeve goes after the others, each group in the order it came. Nadav called it an option "sometimes", so
+    /// it comes first only when it scores strictly best: the day's shuffle of ties gave it the top of Today as
+    /// often as a henley with a jacket that scored the same 100. The search's own order (`ranking`) is left
+    /// alone: packing reads it, and must give the same bag.
+    static func withShortOverLongAfterItsTies(_ ranked: [ScoredOutfit]) -> [ScoredOutfit] {
+        var ordered: [ScoredOutfit] = []
+        var held: [ScoredOutfit] = []
+        for candidate in ranked {
+            if let waiting = held.first, waiting.rankScore != candidate.rankScore {
+                ordered += held
+                held = []
+            }
+            if candidate.outfit.layering == .shortOverLong {
+                held.append(candidate)
+            } else {
+                ordered.append(candidate)
+            }
+        }
+        return ordered + held
+    }
+
+    /// Whether `candidate` is left out of a list that shows `shown`. Two things are never shown side by side:
+    /// - the same two tops both ways round (a henley over a tee, and that tee over the henley), whatever the
+    ///   trousers, shoes or jacket: one list offers the two one way;
+    /// - two outfits of a tee over a long sleeve, when `countingTheAllowance`. Nadav called it an option
+    ///   "sometimes": one in a list is the option, two are a theme. A trip day's own outfit, beside which its
+    ///   alternatives are shown, doesn't count: it is what is being replaced.
+    public static func cannotBeShown(
+        _ candidate: Outfit,
+        beside shown: Outfit,
+        countingTheAllowance: Bool = true
+    ) -> Bool {
+        guard let outer = candidate.top, let inner = candidate.innerTop, shown.innerTop != nil else { return false }
+        if outer == shown.innerTop, inner == shown.top {
+            return true
+        }
+        return countingTheAllowance && candidate.layering == .shortOverLong && shown.layering == .shortOverLong
     }
 }

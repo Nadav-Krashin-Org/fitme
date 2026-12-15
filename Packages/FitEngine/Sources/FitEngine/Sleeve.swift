@@ -49,6 +49,8 @@ struct TopWords: Sendable {
     let isTeeOrTank: Bool
     /// What the words say for a tee under a pulled-on long sleeve (`Layering`).
     let pulledOn: Layering.PulledOnWords
+    /// What they say for a short-sleeve tee over a long sleeve (`Layering`).
+    let shortOverLong: Layering.ShortOverLongWords
 
     init(name: String, type: String?) {
         let words = GarmentWords(name: name, type: type)
@@ -57,6 +59,7 @@ struct TopWords: Sendable {
         isPolo = words.has("polo")
         isTeeOrTank = words.isTee || words.hasAny(of: ["tank", "singlet", "camisole", "cami"])
         pulledOn = Layering.PulledOnWords(words)
+        shortOverLong = Layering.ShortOverLongWords(words, pulledOn)
     }
 }
 

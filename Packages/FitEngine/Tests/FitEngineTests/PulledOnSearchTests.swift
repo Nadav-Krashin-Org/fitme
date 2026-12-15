@@ -69,29 +69,38 @@ struct PulledOnGeneratorTests {
 
     @Test func outfitsWithThisFindThePairFromEitherTop() {
         let cool = Worn.day(.casual, 15)
+        // And one tee over the henley, since a short sleeve over a long one became an outfit: the navy one, which
+        // has nothing to show against. The white and the cream tee are under the henley already, and a list
+        // shows two tops one way round only.
         #expect(worn(closet, cool, with: Pulled.navyHenley) == [
-            "Navy henley over White tee", "Navy henley over Cream tee",
+            "Navy henley over White tee", "Navy henley over Cream tee", "Navy tee over Navy henley",
         ])
         #expect(worn(closet, cool, with: Worn.whiteTee) == [
             "Navy henley over White tee", "Black long-sleeve tee over White tee", "Blue oxford shirt over White tee",
         ])
-        // The navy tee doesn't show under the navy henley or the black long sleeve: only under the open oxford.
-        #expect(worn(closet, cool, with: Worn.navyTee) == ["Blue oxford shirt over Navy tee"])
+        // The navy tee doesn't show under the navy henley or the black long sleeve: it goes under the open oxford,
+        // and (since a short sleeve over a long one became an outfit) over a long sleeve, once in the list.
+        #expect(worn(closet, cool, with: Worn.navyTee) == [
+            "Blue oxford shirt over Navy tee",
+            "Navy tee over Navy henley",
+        ])
         // Asked for trousers, both kinds are found.
         let withChinos = worn(closet, cool, with: Worn.chinos)
         #expect(withChinos.contains("Navy henley over White tee"))
         #expect(withChinos.contains { $0.hasPrefix("Blue oxford shirt over ") })
     }
 
-    /// A top the pool doesn't hold ("Before you buy") takes either role.
+    /// A top the pool doesn't hold ("Before you buy") takes either role. The same two tops are found the other way
+    /// round too, since a short sleeve over a long one became an outfit: every outfit there is, not a list shown.
     @Test func aTopFromOutsideThePoolIsTriedOverAndUnder() {
         let cool = Worn.day(.casual, 15)
+        let bothWays: Set = ["Navy henley over White tee", "White tee over Navy henley"]
         let withoutHenley = [Worn.whiteTee, Worn.chinos, Worn.sneakers]
         let over = generator.build(from: withoutHenley, context: cool, mustInclude: Pulled.navyHenley, beam: 60)
-        #expect(over.map(\.outfit.topsAsWorn) == ["Navy henley over White tee"])
+        #expect(Set(over.map(\.outfit.topsAsWorn)) == bothWays)
         let withoutTee = [Pulled.navyHenley, Worn.chinos, Worn.sneakers]
         let under = generator.allOutfits(from: withoutTee, context: cool, mustInclude: Worn.whiteTee)
-        #expect(under.map(\.outfit.topsAsWorn) == ["Navy henley over White tee"])
+        #expect(Set(under.map(\.outfit.topsAsWorn)) == bothWays)
     }
 
     @Test func swappingTheHenleyPutsAnotherTopOverTheSameTee() {

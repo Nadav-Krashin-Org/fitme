@@ -10,6 +10,10 @@ User-visible changes per production release. Add entries under **Unreleased** as
   Swap either one, or go without it, from the outfit screen.
 - **A tee under a henley or long-sleeve tee** on cool casual, travel and date days, when the extra layer is
   needed, and when the tee is a different enough shade to show.
+- **A tee over a long sleeve, sometimes.** On casual and travel days below 18° FitMe can suggest a short-sleeve
+  tee, graphic ones included, over a thin long sleeve (a long-sleeve tee, henley, waffle or thermal top), at most
+  one in a list and never ahead of an outfit that scores the same.
+- **The outfit screen says which top is worn over the other**, where it said "Top" twice.
 - **The Closet groups tops by sleeve:** short sleeves, long sleeves, sleeveless, and other tops.
 - **Sleeves on an item's screen.** FitMe reads a top's sleeve length from its name; when the name doesn't say, or
   says it wrong, set it there.

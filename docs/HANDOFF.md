@@ -2717,9 +2717,24 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
   outfits all wear a cardigan or jacket, which makes the tee unneeded, so a pulled-on pair wasn't seen on screen;
   its collage, detail and swaps are Phase 1's screens (checked), its sentence has an app test.
   - **Not verified yet:** a pulled-on pair on screen; whether it's too rare to matter on his closet.
-  Next: Phase 3 (short over
-  long, casual and travel, coolest < 18°, at most one in five). Out of scope: the tagging prompt, the stylist chat
-  suggesting layered tops.
+  **Phase 3 is on main:** a short-sleeve tee over a thin long sleeve (`Layering.Kind.shortOverLong`, words in
+  `ShortOverLongWords`): casual and travel, coolest part below 18° (`Kind.isWornInTheCool`, used by search and
+  Rules), the long sleeve needed, inner up to warmth 2 and one formality step above the tee, no contrast check,
+  its own budget like pulled-on. `OutfitGenerator.diversified` shows at most one and puts it after outfits of the
+  same score (`withShortOverLongAfterItsTies`), and never the same two tops both ways round (`cannotBeShown`,
+  any kind; a trip day's own outfit blocks its reverse but doesn't use the allowance). `suggest` refills from the
+  search without taste when the list it chose is short. Today's swaps and Undo check the live list. The outfit
+  screen labels two tops "Worn over" / "Worn under". The replay grid has a 15° day. One-top, open-shirt and
+  pulled-on candidates are pinned against a Phase 2 snapshot (`ShortOverLongStabilityTests`). Replay on his
+  2026-12-14 export: two tops on 55 of 172 searches, leading 11 (open shirt 52/8, pulled-on 1/0, short over long
+  7/3; its three leads are "Outfits with this" for a jacket at 3° and 9°: black crewneck tee over the black
+  waffle henley). Demo closet: 0 short-over-long. Simulator: "Worn over" / "Worn under" seen on the chambray and
+  grey marl tee (18°).
+  - **Not verified yet:** a short-over-long outfit on screen (the demo closet has none); whether Nadav likes the
+    black tee over the waffle henley.
+  - CI: Phase 2's "Lint & test" was cancelled at 46 minutes, past its 45-minute limit (engine and app tests ran
+    slower than on Phase 1's run). Raising it needs Nadav's yes (pipeline change).
+  Out of scope: the tagging prompt, the stylist chat suggesting layered tops.
 - **The closet replay** (`make closet-replay FILE=<.fitmecloset> OUT=<folder outside any checkout>`): runs every
   occasion at 3/9/18/25/32°, dry and in rain, plus "Outfits with this" for each mid layer and jacket at 3° and 9°,
   on the export and on the demo closet, and writes `closet-replay.md` (owner-only) with six kinds of finding and what

@@ -54,7 +54,7 @@ struct ReplayGridClosetTests {
     @Test func everyDayOfTheGridIsSearched() {
         let occasions: [Occasion] = [.casual, .smartCasual, .work, .date, .formal, .sport, .hike, .beach, .travel]
         let today: [String] = occasions.flatMap { occasion in
-            [3.0, 9, 18, 25, 32].flatMap { (feelsLike: Double) -> [String] in
+            [3.0, 9, 15, 18, 25, 32].flatMap { (feelsLike: Double) -> [String] in
                 [false, true].map { "\(occasion.rawValue) \(feelsLike) \($0 ? "rain" : "dry") -" }
             }
         }

@@ -204,8 +204,8 @@ struct OutfitCard: View {
         return main.dropFirst().reduce(first) { "\($0) with \($1.lowercased())" }
     }
 
-    /// The supporting clothes, if any: "Charcoal overcoat · Black chelsea boots". A tee under an open shirt comes
-    /// first: the title names the shirt.
+    /// The supporting clothes, if any: "Charcoal overcoat · Black chelsea boots". Of two tops the one worn under
+    /// comes first: the title names the one over it.
     static func supportingPieces(for outfit: Outfit) -> String? {
         let pieces = [outfit.innerTop, outfit.outerwear, outfit.midLayer, outfit.shoes].compactMap(\.self).map(\.name)
         return pieces.isEmpty ? nil : pieces.joined(separator: " · ")

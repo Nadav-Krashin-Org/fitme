@@ -69,8 +69,9 @@ struct PulledOnKindTests {
         #expect(Layering.kind(outer: Worn.henley, inner: Worn.whiteTee) == .pulledOn)
         #expect(Layering.isAllowed(outer: Pulled.navyHenley, inner: Worn.whiteTee))
         #expect(over("Navy long sleeved T-shirt") == .pulledOn)
-        // The other way round, and one top over itself, are nothing.
-        #expect(Layering.kind(outer: Worn.whiteTee, inner: Pulled.navyHenley) == nil)
+        // The other way round the two are a short sleeve over a long one (`ShortOverLongKindTests`); until that was
+        // an outfit this read nil. One top over itself is nothing.
+        #expect(Layering.kind(outer: Worn.whiteTee, inner: Pulled.navyHenley) == .shortOverLong)
         #expect(Layering.kind(outer: Pulled.navyHenley, inner: Pulled.navyHenley) == nil)
         // The open shirt is what it was.
         #expect(Layering.kind(outer: Worn.blueOxford, inner: Worn.whiteTee) == .openShirt)
@@ -115,7 +116,8 @@ struct PulledOnKindTests {
         #expect(Layering.canBeOuter(Worn.blueOxford, of: .openShirt))
         #expect(!Layering.canBeOuter(Worn.blueOxford, of: .pulledOn))
         for kind in Layering.Kind.allCases {
-            #expect(!Layering.canBeOuter(Worn.whiteTee, of: kind))
+            // A tee goes over nothing but a long sleeve (it went over nothing before that was an outfit).
+            #expect(Layering.canBeOuter(Worn.whiteTee, of: kind) == (kind == .shortOverLong))
             #expect(!Layering.canBeOuter(Worn.chinos, of: kind))
             #expect(!Layering.canBeOuter(Worn.piece("Heavy flannel shirt", .top, "#8C3B2E", warmth: 3), of: kind))
             #expect(!Layering.canBeOuter(Worn.piece("Navy waffle henley", .top, "#22304D", warmth: 3), of: kind))
@@ -234,11 +236,17 @@ struct PulledOnKindTests {
 
     @Test func itIsAnOutfitInTheOrderWorn() {
         #expect(Rules.compositionViolations(of: Pulled.pair).isEmpty)
+        // The other way round the same two tops are another outfit, a short sleeve over a long one. Before that
+        // was an outfit the reversed pair was none; a tee over a shirt that opens still isn't.
         let reversed = Outfit(items: [Worn.whiteTee, Pulled.navyHenley, Worn.chinos, Worn.sneakers])
-        #expect(!Rules.compositionViolations(of: reversed).isEmpty)
+        #expect(Rules.compositionViolations(of: reversed).isEmpty)
+        #expect(reversed.id != Pulled.pair.id)
         #expect(Pulled.pair.layering == .pulledOn)
         #expect(Worn.pair.layering == .openShirt)
-        #expect(reversed.layering == nil)
+        #expect(reversed.layering == .shortOverLong)
+        let teeOverShirt = Outfit(items: [Worn.whiteTee, Worn.blueOxford, Worn.chinos, Worn.sneakers])
+        #expect(!Rules.compositionViolations(of: teeOverShirt).isEmpty)
+        #expect(teeOverShirt.layering == nil)
         #expect(Outfit(items: [Worn.whiteTee, Worn.chinos, Worn.sneakers]).layering == nil)
     }
 }

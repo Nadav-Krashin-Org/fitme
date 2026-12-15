@@ -249,8 +249,28 @@ struct ReplayGridTests {
         #expect(result.daysShowing(.openShirt) == shown(.openShirt))
         #expect(result.daysShowing(.pulledOn) == shown(.pulledOn))
         #expect(result.daysShowing(.openShirt) + result.daysShowing(.pulledOn) >= result.daysShowingTwoTops)
-        #expect(result.daysLed(by: .openShirt) + result.daysLed(by: .pulledOn) == result.daysLedByTwoTops)
+        #expect(Layering.Kind.allCases.map(result.daysLed(by:)).reduce(0, +) == result.daysLedByTwoTops)
         #expect(result.daysLed(by: .pulledOn) <= result.daysShowing(.pulledOn))
+    }
+
+    /// The third way, a short sleeve over a long one, is counted too. It is worn below 18° only, so the grid's
+    /// 15° day is where it shows: without that day the count would be of nothing.
+    @Test func aShortSleeveOverALongOneIsCounted() {
+        let closet = [
+            ShortOverLongCloset.graphicTee, ShortOverLongCloset.waffleHenley, LayeredCloset.chinos,
+            LayeredCloset.sneakers,
+        ]
+        let result = ReplayGrid.run(closet: closet, profile: StyleProfile(), date: LayeredCloset.date)
+        let shown = result.days.filter { $0.outfits.contains { $0.outfit.layering == .shortOverLong } }
+        #expect(shown.contains { $0.day.occasion == .casual && $0.day.feelsLikeC == 15 && !$0.day.isRainy })
+        #expect(shown.allSatisfy { [.casual, .travel].contains($0.day.occasion) && $0.day.feelsLikeC < 18 })
+        #expect(result.daysShowing(.shortOverLong) == shown.count)
+        #expect(result.daysLed(by: .shortOverLong) > 0)
+        #expect(result.daysLed(by: .shortOverLong) <= shown.count)
+        #expect(result.daysShowing(.openShirt) == 0)
+        #expect(result.daysShowing(.pulledOn) == 0)
+        #expect(result.daysShowingTwoTops == shown.count)
+        #expect(result.findings.allSatisfy { $0.kind != .brokenRule })
     }
 
     @Test func theSameClosetGivesTheSameFindings() {

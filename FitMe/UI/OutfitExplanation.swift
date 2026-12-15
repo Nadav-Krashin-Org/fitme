@@ -42,10 +42,12 @@ enum OutfitExplanation {
         case let .layeredTops(inner, outer, kind):
             // The tee's name starts the sentence as its row has it; the shirt's is in lower case inside it, as a
             // card's title writes "with beige chinos". Only a shirt is "open": a henley is pulled on, and nothing
-            // is said of how much of the tee shows under it.
+            // is said of how much of the tee shows under it. A tee over a long sleeve is said the other way
+            // round: there the tee is the one that's seen, and the one the card's title names.
             switch kind {
             case .openShirt: "\(inner.name) under the open \(outer.name.lowercased())"
             case .pulledOn: "\(inner.name) under the \(outer.name.lowercased())"
+            case .shortOverLong: "\(outer.name) over the \(inner.name.lowercased())"
             }
         case let .colors(neutrals, accents):
             colors(neutrals: neutrals, accents: accents)

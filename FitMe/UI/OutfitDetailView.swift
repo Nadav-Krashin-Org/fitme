@@ -152,7 +152,7 @@ struct OutfitDetailView: View {
         let row = HStack(spacing: 14) {
             ItemThumbnail(item: item, image: record?.cutout, size: 64)
             VStack(alignment: .leading, spacing: 3) {
-                Text(Self.role(of: item).uppercased())
+                Text(Self.role(of: item, in: outfit).uppercased())
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(Theme.inkMuted)
                 Text(item.name)
@@ -291,8 +291,8 @@ struct OutfitDetailView: View {
         return swapped == current.innerTop ? option.innerTop : option.top
     }
 
-    /// Base first (an open shirt, then the tee under it), then layers from the inside out, then shoes, then the
-    /// extras.
+    /// Base first (of two tops the one worn over, then the one under it), then layers from the inside out, then
+    /// shoes, then the extras.
     static func wearingOrder(_ outfit: Outfit) -> [Item] {
         [
             outfit.top ?? outfit.onePiece,
@@ -320,6 +320,13 @@ struct OutfitDetailView: View {
 
     static func role(of item: Item) -> String {
         role(of: item.category)
+    }
+
+    /// What a piece is in this outfit, as its row is labeled. Two tops, one over the other, were both a "Top",
+    /// which didn't say which goes over which: they are "Worn over" and "Worn under".
+    static func role(of item: Item, in outfit: Outfit) -> String {
+        guard let under = outfit.innerTop, item.category == .top else { return role(of: item) }
+        return item == under ? "Worn under" : "Worn over"
     }
 
     static func role(of category: ItemCategory) -> String {

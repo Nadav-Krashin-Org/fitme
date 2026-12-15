@@ -145,10 +145,13 @@ Goal: at least 70% of top-5 suggestions rated "I'd wear that" over two weeks.
     - [x] Phase 0: the closet replay's check in CI, on the demo and women's test closets only.
     - [x] Phase 1: two tops in one outfit (outer and inner, kept in order); an open shirt over a tee; Closet's tops
       grouped by sleeve; a "Sleeves" correction on the item screen. Also: a sweater never goes with shorts.
-    - [ ] The outfit screen labels both tops "Top"; "Shirt" and "Under it" would read better (seen 2026-12-15).
+    - [x] The outfit screen labels both tops "Top": now "Worn over" and "Worn under" (Phase 3).
     - [x] Phase 2: a tee under a pulled-on long sleeve (henley, long-sleeve tee), on days it's worth the warmth.
-    - [ ] The replay's grid has no 11–17° day, where a tee under a henley belongs; add one (14°) so it's measured.
-    - [ ] Phase 3: a short sleeve over a long sleeve, casual and travel, cool days, at most one in five suggestions.
+    - [x] The replay's grid has no 11–17° day: a 15° day added (Phase 3).
+    - [x] Phase 3: a short sleeve over a long sleeve, casual and travel, below 18°, at most one in a list, never
+      first on a tie; the same two tops never both ways round in one list.
+    - [ ] The CI job "Lint & test" ran past its 45-minute limit on Phase 2's push (2026-12-15); raising the limit
+      changes the pipeline, so it needs Nadav's yes.
   - [x] D. "Lounge" as "Gym & lounge", and a guide to dress codes, occasions and styles (ⓘ on Today and the filter).
   - [x] E. A short "why this outfit" line on the outfit screen.
   - [ ] "Gym & lounge" (a dress code) and "sporty" (a style) read like the same thing (Nadav, 2026-12-14: "What

@@ -13,7 +13,8 @@ public enum Violation: Equatable, Sendable {
     /// A jacket over a mid layer on a day too mild for both.
     case tooManyLayers
     /// A layer the day doesn't call for: dry, and warm enough without it. Or a tee under a pulled-on long sleeve
-    /// on a day warm enough without the tee.
+    /// on a day warm enough without the tee; or a long sleeve under a tee on a day warm enough without it, or not
+    /// a cool one at all.
     case unneededLayer
     /// A suit jacket with trousers that aren't its own.
     case splitSuit

@@ -216,7 +216,13 @@ final class TodayModel {
             let profile = recorder.profile()
             guard let self, profile.correctedAt == correctedAt, profile.rejects(outfit.outfit) else { return }
             dismissed.remove(outfit.id)
-            suggestions.insert(outfit, at: min(index, suggestions.count))
+            // A refresh since the hide may have filled its place: with another tee over a long sleeve, of which
+            // the list shows one, or with its two tops the other way round. Then it is no longer hidden, and
+            // stays off this list until a search chooses it.
+            let canBeShown = !suggestions.contains { OutfitGenerator.cannotBeShown(outfit.outfit, beside: $0.outfit) }
+            if canBeShown {
+                suggestions.insert(outfit, at: min(index, suggestions.count))
+            }
             recorder.revert(.disliked, for: outfit.outfit, recordedOn: now)
             if let closet = closetBeingSearched {
                 // Counted now, not when the new search starts: the one under way may come back first, and must
@@ -392,6 +398,9 @@ extension TodayModel {
     ///
     /// `scoredFor` is the day the outfit was suggested for, when its detail holds one: the versions are scored
     /// for that day, not for controls changed since, so the detail explains them by what they were scored with.
+    ///
+    /// A version takes the outfit's place in the list, so it is offered beside the other suggestions there now:
+    /// one that would be a second tee over a long sleeve on the screen isn't (`OutfitGenerator.cannotBeShown`).
     func swaps(
         replacing piece: Item,
         in outfit: Outfit,
@@ -405,7 +414,8 @@ extension TodayModel {
             from: closet,
             context: scoredFor ?? context(profile: profile),
             builtAround: anchor,
-            coldCause: coldCause(of: outfit)
+            coldCause: coldCause(of: outfit),
+            beside: suggestions.map(\.outfit).filter { $0.id != outfit.id }
         )
     }
 

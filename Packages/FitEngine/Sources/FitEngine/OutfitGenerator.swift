@@ -42,12 +42,16 @@ public struct OutfitGenerator: Sendable {
             .filter { wears($0.outfit) }
         }
         // Stated taste steers the search, so outfits in loved colors are found in a closet too big to try in full.
-        // When that finds too few, the search made without it fills in: taste never costs the day an outfit.
+        // When that shows too few, the search made without it fills in: taste never costs the day an outfit.
+        // Too few is counted in the list chosen, not in what was found: five found can be four shown, when two
+        // of them can't be shown side by side (`cannotBeShown`). The list is then chosen again from both.
         var candidates = search(context, false, true)
-        if context.profile?.preferences.isEmpty == false, candidates.count < limit {
+        var shown = Self.diversified(candidates, limit: limit)
+        if context.profile?.preferences.isEmpty == false, shown.count < limit {
             let known = Set(candidates.map(\.id))
             candidates = (candidates + search(context, false, false).filter { !known.contains($0.id) })
                 .sorted(by: Self.ranking(on: context.date))
+            shown = Self.diversified(candidates, limit: limit)
         }
         // Outfits too cold only with the piece asked for must not say the closet lacks a coat. Looked up only when
         // the search around the piece came back empty, and searched as Today is without a piece: guided by stated
@@ -62,12 +66,12 @@ public struct OutfitGenerator: Sendable {
         }
         // With nothing warm enough, the warmest come first whatever was stated: taste is set aside for the day, so
         // it can't pick a colder outfit for its color, and so are the layer points, for its cut.
-        var offered = candidates
         if candidates.isEmpty {
             let tooCold = search(context.withoutStatedTaste, true, false)
-            offered = tooCold.isEmpty ? [] : Self.warmest(of: tooCold, because: coldCause())
+            shown = tooCold.isEmpty
+                ? [] : Self.diversified(Self.warmest(of: tooCold, because: coldCause()), limit: limit)
         }
-        return Self.diversified(offered, limit: limit)
+        return shown
             .map { $0.wearing(Finishing.finish($0.outfit, from: closet, context: context, including: extra)) }
     }
 
@@ -140,7 +144,8 @@ public struct OutfitGenerator: Sendable {
     /// the outfit's extras are refitted (`Finishing.refit`): new shoes get the belt that follows them. `builtAround`
     /// is the piece the outfit was asked to include, so its versions keep what it was allowed (`Rules.violations`).
     /// `coldCause` is why the outfit is offered though it's too cold, if it is: a version that only changes an extra
-    /// is too cold for the same reason.
+    /// is too cold for the same reason. `shown` are the other outfits on the screen the swapped version will take
+    /// its place on: a version that can't be shown beside one of them (`cannotBeShown`) isn't offered.
     public func swaps(
         replacing piece: Item,
         in outfit: Outfit,
@@ -148,7 +153,8 @@ public struct OutfitGenerator: Sendable {
         context: OutfitContext,
         limit: Int = 8,
         builtAround asked: Item? = nil,
-        coldCause: ColdCause? = nil
+        coldCause: ColdCause? = nil,
+        beside shown: [Outfit] = []
     ) -> [ScoredOutfit] {
         guard limit > 0 else { return [] }
         guard !piece.category.isExtra else {
@@ -171,6 +177,7 @@ public struct OutfitGenerator: Sendable {
         return (replacements + withoutLayer)
             .filter { context.profile?.rejects($0) != true }
             .filter { Rules.isValid($0, context: context, builtAround: asked) }
+            .filter { version in !shown.contains { Self.cannotBeShown(version, beside: $0) } }
             .map { ScoredOutfit(outfit: $0, breakdown: scorer.score($0, context: context)) }
             .sorted(by: Self.ranking(on: context.date))
             .prefix(limit)
@@ -311,6 +318,10 @@ public struct OutfitGenerator: Sendable {
     /// a penalty: it changes nothing until one pair would take most of the screen, and it never trades running shoes on
     /// a run, boots on a freezing day, waterproof shoes in rain or black oxfords at a formal event for variety.
     /// Outfits in `avoiding` count as already chosen but aren't returned.
+    ///
+    /// Two outfits that can't be shown side by side (`cannotBeShown`) never are: once one is chosen the other is
+    /// out of the running, so the next best takes its place and the list is shorter only when nothing else is left.
+    /// On a tie a tee over a long sleeve goes after the others (`withShortOverLongAfterItsTies`).
     static func diversified(
         _ ranked: [ScoredOutfit],
         limit: Int,
@@ -322,7 +333,9 @@ public struct OutfitGenerator: Sendable {
     ) -> [ScoredOutfit] {
         var chosen: [ScoredOutfit] = []
         var taken = avoiding
-        var remaining = ranked
+        var remaining = withShortOverLongAfterItsTies(ranked).filter { candidate in
+            !avoiding.contains { cannotBeShown(candidate.outfit, beside: $0, countingTheAllowance: false) }
+        }
         while chosen.count < limit, !remaining.isEmpty {
             let shown = Dictionary(grouping: taken.compactMap(\.shoes), by: \.self).mapValues(\.count)
             let values = remaining.map { candidate in
@@ -345,6 +358,7 @@ public struct OutfitGenerator: Sendable {
             let pick = remaining.remove(at: index)
             chosen.append(pick)
             taken.append(pick.outfit)
+            remaining.removeAll { cannotBeShown($0.outfit, beside: pick.outfit) }
         }
         return chosen
     }

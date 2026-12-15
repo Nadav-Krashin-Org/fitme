@@ -8,8 +8,9 @@ import Foundation
 /// every mid layer and jacket on the cold days, where whether a jacket goes over the piece matters. The same closet,
 /// profile and date give the same result.
 public enum ReplayGrid {
-    /// The feels-like temperatures of the grid, one or two per warmth band (`Weather.warmthTarget`).
-    public static let temperatures: [Double] = [3, 9, 18, 25, 32]
+    /// The feels-like temperatures of the grid, one per warmth band (`Weather.warmthTarget`). 15° is the band
+    /// where two tops are worn for warmth with no jacket: a tee under a henley, a tee over a long sleeve.
+    public static let temperatures: [Double] = [3, 9, 15, 18, 25, 32]
     /// The chance of rain Today assumes when the user says it's raining.
     public static let rainChance = 0.8
     /// The days "Outfits with this" is tried on for every mid layer and jacket, on a dry casual day: Today's
