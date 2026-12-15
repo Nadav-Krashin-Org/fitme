@@ -97,19 +97,40 @@ struct ReplayGridTests {
         #expect(Self.trouserFindings(on: Self.hotDay(32), closet: closet, profile: cold).isEmpty)
     }
 
+    /// A hot run or hike the closet can't dress is offered casual outfits in its place, and they are judged as the
+    /// casual outfits they are: chinos leading one, with shorts to be had, are found. Not around a piece, which
+    /// chooses the bottoms.
+    @Test func longTrousersLeadingCasualStandInsOnAHotDayAreFound() {
+        let closet = [Self.tee, Self.chinos, Self.shorts, Self.sneakers]
+        for occasion in [Occasion.sport, .hike] {
+            let found = Self.trouserFindings(on: Self.hotDay(32, occasion), closet: closet, standIn: .casual)
+            #expect(found.count == 1, "\(occasion)")
+            #expect(found.first?.pieces.contains("chinos") == true, "\(occasion)")
+        }
+        let aroundTheTee = ReplayGrid.Day(occasion: .sport, feelsLikeC: 32, isRainy: false, piece: Self.tee)
+        #expect(Self.trouserFindings(on: aroundTheTee, closet: closet, standIn: .casual).isEmpty)
+    }
+
     private static func hotDay(_ feelsLike: Double, _ occasion: Occasion = .casual) -> ReplayGrid.Day {
         ReplayGrid.Day(occasion: occasion, feelsLikeC: feelsLike, isRainy: false, piece: nil)
     }
 
-    /// The detector's long-trousers findings for the tee and chinos leading `day`.
+    /// The detector's long-trousers findings for the tee and chinos leading `day`, as a stand-in when `standIn` is
+    /// given.
     private static func trouserFindings(
         on day: ReplayGrid.Day,
         closet: [Item],
-        profile: StyleProfile = StyleProfile()
+        profile: StyleProfile = StyleProfile(),
+        standIn: Occasion? = nil
     ) -> [ReplayGrid.Finding] {
         let context = day.context(profile: profile, date: Fixtures.startDate)
         let chinos = Outfit(items: [tee, chinos, sneakers])
-        let offered = ScoredOutfit(outfit: chinos, breakdown: OutfitScorer().score(chinos, context: context))
+        let offered = ScoredOutfit(
+            outfit: chinos,
+            breakdown: OutfitScorer().score(chinos, context: standIn.map(context.dressed(as:)) ?? context),
+            coldCause: nil,
+            standIn: standIn
+        )
         return ReplayGrid.findings(on: day, offered: [offered], context: context, closet: closet)
             .filter { $0.kind == .longTrousersInHeat }
     }
@@ -254,7 +275,9 @@ struct ReplayGridTests {
     }
 
     /// The third way, a short sleeve over a long one, is counted too. It is worn below 18° only, so the grid's
-    /// 15° day is where it shows: without that day the count would be of nothing.
+    /// 15° day is where it shows: without that day the count would be of nothing. It is worn on a casual day or a
+    /// travel day, as the outfit was found: a day this closet can't dress (a date, Formal) shows the closest
+    /// outfits it makes, found as a casual day (`ScoredOutfit.standIn`).
     @Test func aShortSleeveOverALongOneIsCounted() {
         let closet = [
             ShortOverLongCloset.graphicTee, ShortOverLongCloset.waffleHenley, LayeredCloset.chinos,
@@ -263,7 +286,10 @@ struct ReplayGridTests {
         let result = ReplayGrid.run(closet: closet, profile: StyleProfile(), date: LayeredCloset.date)
         let shown = result.days.filter { $0.outfits.contains { $0.outfit.layering == .shortOverLong } }
         #expect(shown.contains { $0.day.occasion == .casual && $0.day.feelsLikeC == 15 && !$0.day.isRainy })
-        #expect(shown.allSatisfy { [.casual, .travel].contains($0.day.occasion) && $0.day.feelsLikeC < 18 })
+        #expect(shown.allSatisfy { row in
+            row.day.feelsLikeC < 18 && row.outfits
+                .allSatisfy { [.casual, .travel].contains($0.standIn ?? row.day.occasion) }
+        })
         #expect(result.daysShowing(.shortOverLong) == shown.count)
         #expect(result.daysLed(by: .shortOverLong) > 0)
         #expect(result.daysLed(by: .shortOverLong) <= shown.count)

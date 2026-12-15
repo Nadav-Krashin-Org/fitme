@@ -45,8 +45,12 @@ public enum ReplayGrid {
         public let context: OutfitContext
         /// Best first, as Today shows them.
         public let outfits: [ScoredOutfit]
-        /// Why the first of them works (`OutfitScorer.reasons`), for reading; empty when nothing was offered.
+        /// Why the first of them works (`OutfitScorer.reasons`), for reading; empty when nothing was offered. For a
+        /// stand-in, as the occasion it was found as, with no word of its dress code.
         public let reasons: [OutfitReason]
+        /// What the closet lacks for the occasion, on a day it found nothing for (Today's) or offered stand-ins
+        /// (`ScoredOutfit.standIn`); nil on every other day.
+        public let gap: OccasionGap?
     }
 
     /// What looks wrong, most serious first.
@@ -55,6 +59,9 @@ public enum ReplayGrid {
         case brokenRule
         /// Nothing offered at all.
         case noOutfit
+        /// The closest outfits the closet makes, offered because it can't dress the occasion
+        /// (`ScoredOutfit.standIn`). Each is checked as the occasion it was found as, like any other.
+        case closestOutfits
         /// The warmest outfits offered because none is warm enough (`ColdCause`).
         case coldFallback
         /// Rated great though it has a style clash, which should keep it below great (`OutfitScorer.clash`).
@@ -83,6 +90,10 @@ public enum ReplayGrid {
         public let days: [DayResult]
         /// By kind, then in the grid's order.
         public let findings: [Finding]
+        /// What the closet lacks for each occasion Today's search found nothing for on some day, or that some day
+        /// offered stand-ins for (`Rules.occasionGap`), worked out once for the closet and wardrobe: the findings'
+        /// words and the gate (`unexplainedFindings`) both read it.
+        public let occasionGaps: [Occasion: OccasionGap]
 
         /// On how many of the searches an outfit with two tops is among those shown.
         public var daysShowingTwoTops: Int {
@@ -121,15 +132,40 @@ public enum ReplayGrid {
                 limit: suggestionCount,
                 mustInclude: day.piece
             )
-            let reasons = outfits.first.map { OutfitScorer.reasons(for: $0.outfit, context: context) } ?? []
-            return DayResult(day: day, context: context, outfits: outfits, reasons: reasons)
+            return (day: day, context: context, outfits: outfits)
         }
-        let found = searched.enumerated().flatMap { index, result in
+        // Worked out once per occasion: for Today's empty days, and for any day offered stand-ins.
+        let lacking = Set(searched.filter { result in
+            (result.day.piece == nil && result.outfits.isEmpty) || result.outfits.first?.standIn != nil
+        }.map(\.day.occasion))
+        let gaps = lacking.reduce(into: [Occasion: OccasionGap]()) { gaps, occasion in
+            let context = OutfitContext(occasion: occasion, date: date, profile: profile)
+            gaps[occasion] = Rules.occasionGap(in: closet, context: context)
+        }
+        let results = searched.map { day, context, outfits in
+            let reasons = outfits.first.map { top in
+                OutfitScorer.reasons(
+                    for: top.outfit,
+                    context: top.standIn.map(context.dressed(as:)) ?? context,
+                    isStandIn: top.standIn != nil
+                )
+            } ?? []
+            let hasGap = day.piece == nil || outfits.first?.standIn != nil
+            return DayResult(
+                day: day,
+                context: context,
+                outfits: outfits,
+                reasons: reasons,
+                gap: hasGap ? gaps[day.occasion] : nil
+            )
+        }
+        let found = results.enumerated().flatMap { index, result in
             findings(
                 on: result.day,
                 offered: result.outfits,
                 context: result.context,
                 closet: closet,
+                gap: result.gap,
                 generator: generator
             )
             .map { (index: index, finding: $0) }
@@ -138,7 +174,7 @@ public enum ReplayGrid {
             (a.finding.kind.rawValue, a.index, a.finding.pieces.joined(separator: "+"))
                 < (b.finding.kind.rawValue, b.index, b.finding.pieces.joined(separator: "+"))
         }
-        return Result(days: searched, findings: sorted.map(\.finding))
+        return Result(days: results, findings: sorted.map(\.finding), occasionGaps: gaps)
     }
 
     /// Today's days, then "Outfits with this" for each mid layer and jacket that can be worn now, by id. A piece in

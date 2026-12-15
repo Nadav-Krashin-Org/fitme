@@ -214,7 +214,7 @@ struct TodayModelTests {
             model.swaps(replacing: shoes, in: original.outfit, closet: closet, profile: StyleProfile()).first
         )
 
-        model.replace(original.outfit, with: swapped)
+        model.replace(original.outfit, with: swapped, in: model.shownSuggestions)
 
         #expect(model.suggestions[1] == swapped)
         #expect(model.suggestions[1].outfit.shoes != shoes)

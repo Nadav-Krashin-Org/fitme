@@ -212,7 +212,7 @@ struct OutfitExtrasTests {
         let without = try #require(
             model.swaps(replacing: bag, in: suggestion.outfit, closet: closet, profile: StyleProfile()).last
         )
-        model.replace(suggestion.outfit, with: without)
+        model.replace(suggestion.outfit, with: without, in: model.shownSuggestions)
 
         await model.askStylist(closet: closet, profile: StyleProfile())
 
@@ -237,7 +237,7 @@ struct OutfitExtrasTests {
         let without = try #require(
             model.swaps(replacing: bag, in: suggestion.outfit, closet: closet, profile: sinceLiked).last
         )
-        model.replace(suggestion.outfit, with: without)
+        model.replace(suggestion.outfit, with: without, in: model.shownSuggestions)
 
         #expect(without.score != suggestion.score, "the same clothes score higher once liked")
         #expect(model.suggestions.first?.score == suggestion.score)
@@ -264,7 +264,7 @@ struct OutfitExtrasTests {
 
         let options = model.swaps(replacing: bag, in: suggestion.outfit, closet: closet, profile: StyleProfile())
         let without = try #require(options.last)
-        model.replace(suggestion.outfit, with: without)
+        model.replace(suggestion.outfit, with: without, in: model.shownSuggestions)
 
         #expect(options.allSatisfy { $0.id == suggestion.id })
         #expect(!without.outfit.extras.contains { $0.category == .bag })

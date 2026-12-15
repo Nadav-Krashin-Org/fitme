@@ -30,13 +30,7 @@ public enum Violation: Equatable, Sendable {
 public enum Rules {
     /// Cheap per-item pre-filter applied before combinations are built.
     public static func isEligible(_ item: Item, for context: OutfitContext) -> Bool {
-        guard item.isAvailable, item.category.isCore, suitsOccasion(item, context: context) else { return false }
-
-        let styles = context.occasion.requiredStyles
-        if !styles.isEmpty, item.styleTags.isDisjoint(with: styles),
-           !(item.category == .outerwear && item.styleTags.contains(.outdoor)) {
-            return false
-        }
+        guard isWearable(item, for: context) else { return false }
 
         let weather = context.dressingWeather
         let legs = weather.legsC
@@ -68,6 +62,16 @@ public enum Rules {
         case .bag, .hat, .scarf, .belt, .watch, .jewelry, .accessory:
             return false
         }
+    }
+
+    /// The occasion's part of `isEligible`: an available piece of clothing within the occasion's formality and dress
+    /// code, carrying a style it calls for. An outdoor jacket goes over workout kit. Of these only the beach's dress
+    /// code reads the weather.
+    static func isWearable(_ item: Item, for context: OutfitContext) -> Bool {
+        guard item.isAvailable, item.category.isCore, suitsOccasion(item, context: context) else { return false }
+        let styles = context.occasion.requiredStyles
+        return styles.isEmpty || !item.styleTags.isDisjoint(with: styles)
+            || (item.category == .outerwear && item.styleTags.contains(.outdoor))
     }
 
     /// Whether a piece's formality is within a step of the occasion's range, and it belongs in its dress code.
@@ -182,7 +186,7 @@ public enum Rules {
         return result
     }
 
-    private static func layeringViolations(of outfit: Outfit) -> [Violation] {
+    static func layeringViolations(of outfit: Outfit) -> [Violation] {
         var result: [Violation] = []
         if hasBulkyUnderLayer(outfit) {
             result.append(.bulkyUnderLayer)
@@ -202,7 +206,7 @@ public enum Rules {
         outfit.items(in: .shoes).count == 1 ? nil : .structure("needs one pair of shoes")
     }
 
-    private static func hasFormalityClash(_ outfit: Outfit) -> Bool {
+    static func hasFormalityClash(_ outfit: Outfit) -> Bool {
         let formalities = outfit.items.map(\.formality)
         guard let lo = formalities.min(), let hi = formalities.max() else { return false }
         return hi - lo >= 3

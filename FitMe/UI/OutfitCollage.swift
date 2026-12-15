@@ -138,7 +138,7 @@ struct OutfitCard: View {
                 }
                 Spacer(minLength: 0)
                 if showsRating {
-                    Text(outfit.rating.title)
+                    Text(outfit.matchTitle)
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(Theme.butterInk)
                         .padding(.horizontal, 10)

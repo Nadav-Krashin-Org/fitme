@@ -97,8 +97,8 @@ struct FeedbackRecorder {
         save()
     }
 
-    /// ♥: saves the outfit and learns that you like it.
-    func like(_ outfit: Outfit, occasion: Occasion, on date: Date = .now) {
+    /// ♥: saves the outfit and learns that you like it. `occasion` is nil for one that stood in for another.
+    func like(_ outfit: Outfit, occasion: Occasion?, on date: Date = .now) {
         saveOutfit(outfit, occasion: occasion, on: date)
         record(.liked, for: outfit, on: date)
     }
@@ -143,7 +143,7 @@ struct FeedbackRecorder {
         save()
     }
 
-    func saveOutfit(_ outfit: Outfit, occasion: Occasion, on date: Date = .now) {
+    func saveOutfit(_ outfit: Outfit, occasion: Occasion?, on date: Date = .now) {
         guard savedOutfit(id: outfit.id) == nil else { return }
         context.insert(SavedOutfit(outfit: outfit, occasion: occasion, savedAt: date))
         save()

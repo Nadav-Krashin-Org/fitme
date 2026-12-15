@@ -5,6 +5,11 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **When your closet can't dress the occasion, Today says what it takes** instead of "Nothing suits", for example
+  "Nothing in your closet is dressy enough for Formal yet: it takes dress trousers, dress shoes, and a blazer or
+  suit jacket", or "Your dress shoes are in the laundry." Under it are the closest outfits your closet makes,
+  marked "Closest you have", never called Formal and never graded. Formal stays strict: sneakers don't count.
+- **"Outfits with this" no longer offers to swap the piece the outfits are built around.**
 - **A shirt worn open over a tee.** On casual, smart casual, date, beach and travel days FitMe can suggest an open
   shirt (an oxford, a linen or camp shirt) over a plain tee or tank, when the two together suit the day's warmth.
   Swap either one, or go without it, from the outfit screen.

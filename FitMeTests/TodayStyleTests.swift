@@ -198,4 +198,139 @@ struct TodayStyleTests {
         #expect(recorder.profile().rejects(hidden.outfit))
         #expect(!model.suggestions.contains { $0.id == hidden.id })
     }
+
+    /// The stylist is asked while a refresh of the suggestions is still out, and a pick is opened. When the refresh
+    /// lands, the pick is still on screen (it was asked for after the refresh began), so its detail still swaps.
+    @Test func aPickOpenedWhileTheSuggestionsRefreshStillSwapsAfter() async throws {
+        let gate = GatedSearch()
+        let model = makeTodayModel(search: gate.search)
+        await model.refresh(closet: closet, profile: StyleProfile())
+        gate.hold()
+
+        let refresh = Task { [closet] in await model.refresh(closet: closet, profile: StyleProfile()) }
+        await waitUntil { gate.arrived == 1 }
+        let asking = Task { [closet] in await model.askStylist(closet: closet, profile: StyleProfile()) }
+        await waitUntil { gate.arrived == 2 }
+        gate.release(1)
+        await asking.value
+        let pick = try #require(model.stylistPicks.first)
+        let opened = model.shownPicks
+        try #require(model.isShown(pick.outfit.outfit, in: opened))
+
+        gate.release(0)
+        await refresh.value
+
+        try #require(model.stylistPicks.contains { $0.outfit.id == pick.outfit.id })
+        #expect(model.isShown(pick.outfit.outfit, in: opened))
+    }
+
+    /// A refresh clears the stylist's picks. A pick's detail left open then swaps nowhere, even when the new
+    /// suggestions show the same clothes: they're another list.
+    @Test func aPicksDetailSwapsNothingOnceThePicksAreGone() async throws {
+        let model = makeTodayModel(stylist: FakeStylist(picksBest: true))
+        await model.refresh(closet: closet, profile: StyleProfile())
+        await model.askStylist(closet: closet, profile: StyleProfile())
+        let pick = try #require(model.stylistPicks.first).outfit
+        let opened = model.shownPicks
+        let top = try #require(pick.outfit.top)
+        let version = try #require(
+            model.swaps(replacing: top, in: pick.outfit, closet: closet, profile: StyleProfile()).first
+        )
+
+        await model.refresh(closet: closet, profile: StyleProfile())
+        try #require(model.stylistPicks.isEmpty)
+        try #require(model.suggestions.contains { $0.id == pick.id })
+        let suggestions = model.suggestions
+
+        #expect(!model.isShown(pick.outfit, in: opened))
+        model.replace(pick.outfit, with: version, in: opened)
+        #expect(model.suggestions == suggestions)
+    }
+
+    /// A pick and a suggestion of the same clothes. Extras changed in the pick's detail are worn by both cards, as
+    /// before. A piece swapped in the pick's detail changes the pick, not the suggestion, and one swapped in the
+    /// suggestion's detail changes the suggestion, not the pick.
+    @Test func aSwapGoesToTheListItsDetailWasOpenedOn() async throws {
+        let model = makeTodayModel(stylist: FakeStylist(picksBest: true))
+        await model.refresh(closet: closet, profile: StyleProfile())
+        await model.askStylist(closet: closet, profile: StyleProfile())
+        let pick = try #require(model.stylistPicks.first).outfit
+        try #require(model.suggestions.first?.id == pick.id)
+
+        let extra = try #require(pick.outfit.extras.first)
+        let without = try #require(
+            model.swaps(replacing: extra, in: pick.outfit, closet: closet, profile: StyleProfile()).last
+        )
+        try #require(without.id == pick.id && !without.outfit.contains(extra))
+        model.replace(pick.outfit, with: without, in: model.shownPicks)
+        #expect(model.stylistPicks.first?.outfit.outfit.allItems == without.outfit.allItems)
+        #expect(model.stylistPicks.first?.reason == "Works.")
+        #expect(model.suggestions.first?.outfit.allItems == without.outfit.allItems)
+
+        let top = try #require(pick.outfit.top)
+        let versions = model.swaps(replacing: top, in: without.outfit, closet: closet, profile: StyleProfile())
+        try #require(versions.count >= 2)
+        model.replace(without.outfit, with: versions[0], in: model.shownPicks)
+        #expect(model.stylistPicks.first?.outfit.id == versions[0].id)
+        #expect(model.stylistPicks.first?.reason == "You swapped a piece of the stylist's pick.")
+        #expect(model.suggestions.first?.id == pick.id)
+
+        model.replace(without.outfit, with: versions[1], in: model.shownSuggestions)
+        #expect(model.suggestions.first?.id == versions[1].id)
+        #expect(model.stylistPicks.first?.outfit.id == versions[0].id)
+    }
+
+    /// A pick's swaps go into the picks, so they are offered beside the other picks: not one that would be another
+    /// pick (the list would show it twice), and not held back by a suggestion, which is another list.
+    @Test func aPicksSwapsAreOfferedBesideTheOtherPicks() async throws {
+        let piece = { (name: String, category: ItemCategory, hex: String, warmth: Int) in
+            Item(
+                id: name, name: name, category: category, colors: [ItemColor(hex: hex)], formality: 2, warmth: warmth,
+                styleTags: [.minimal]
+            )
+        }
+        let (white, grey, navy) = (
+            piece("White tee", .top, "#F4F4F2", 1), piece("Grey tee", .top, "#8E8E8E", 1),
+            piece("Navy tee", .top, "#22304D", 1)
+        )
+        let chinos = piece("Beige chinos", .bottom, "#C9B899", 2)
+        let sneakers = piece("White sneakers", .shoes, "#F2F2F2", 2)
+        let small = [white, grey, navy, chinos, sneakers]
+        let scored = { (top: Item) in
+            let outfit = Outfit(items: [top, chinos, sneakers])
+            return ScoredOutfit(
+                outfit: outfit, breakdown: OutfitScorer().score(outfit, context: OutfitContext(occasion: .casual)),
+                coldCause: nil
+            )
+        }
+        let (pick, other, suggestion) = (scored(white), scored(grey), scored(navy))
+        // The suggestions are the navy tee's outfit; the stylist chooses the white and grey tees' outfits.
+        let model = makeTodayModel(stylist: PicksByID(ids: [pick.id, other.id])) { _, _, limit, _ in
+            Suggestions(outfits: limit > 5 ? [pick, other] : [suggestion])
+        }
+        await model.refresh(closet: small, profile: StyleProfile())
+        await model.askStylist(closet: small, profile: StyleProfile())
+        try #require(model.stylistPicks.map(\.outfit.id) == [pick.id, other.id])
+        let anywhere = OutfitGenerator().swaps(
+            replacing: white, in: pick.outfit, from: small, context: model.context(profile: StyleProfile())
+        )
+        try #require(Set(anywhere.map(\.id)) == Set([other.id, suggestion.id]))
+
+        let offered = model.swaps(
+            replacing: white, in: pick.outfit, closet: small, profile: StyleProfile(), listedIn: model.shownPicks
+        )
+        .map(\.id)
+
+        #expect(offered == [suggestion.id])
+    }
+}
+
+/// Picks the candidates with these ids, in this order.
+private struct PicksByID: OutfitStylist {
+    let ids: [String]
+
+    func pick(from candidates: [ScoredOutfit], context _: OutfitContext, unit _: TemperatureUnit) async throws
+        -> [StylistPick] {
+        ids.compactMap { id in candidates.first { $0.id == id }.map { StylistPick(outfit: $0, reason: "Chosen.") } }
+    }
 }

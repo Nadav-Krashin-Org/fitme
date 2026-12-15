@@ -130,11 +130,16 @@ public struct ScoredOutfit: Identifiable, Hashable, Sendable {
     /// Set for the warmest that can be offered on a day it is too cold for (see `OutfitGenerator.warmestFallback`):
     /// the outfit is right in every other way. Nil when it is warm enough.
     public let coldCause: ColdCause?
+    /// Set when the closet can't dress the occasion asked for and this is one of the closest outfits it makes
+    /// (`OutfitGenerator.suggest`): the occasion it was found as. Its score and rating are that occasion's, for
+    /// ordering and the replay; the app never shows them as a match for the occasion asked for.
+    public let standIn: Occasion?
 
-    public init(outfit: Outfit, breakdown: ScoreBreakdown, coldCause: ColdCause?) {
+    public init(outfit: Outfit, breakdown: ScoreBreakdown, coldCause: ColdCause?, standIn: Occasion? = nil) {
         self.outfit = outfit
         self.breakdown = breakdown
         self.coldCause = coldCause
+        self.standIn = standIn
     }
 
     public init(outfit: Outfit, breakdown: ScoreBreakdown, isWarmEnough: Bool = true) {
@@ -165,14 +170,22 @@ public struct ScoredOutfit: Identifiable, Hashable, Sendable {
         MatchRating(score: score)
     }
 
-    /// The same score and warmth mark for the same clothes worn with other extras: extras change neither.
+    /// The same score, warmth mark and stand-in mark for the same clothes worn with other extras: extras change
+    /// none of them.
     public func wearing(_ finished: Outfit) -> ScoredOutfit {
-        ScoredOutfit(outfit: finished, breakdown: breakdown, coldCause: coldCause)
+        ScoredOutfit(outfit: finished, breakdown: breakdown, coldCause: coldCause, standIn: standIn)
     }
 
-    /// The same clothes and extras, however they scored.
+    /// The same outfit, found as `occasion` in place of the occasion asked for.
+    func standingIn(_ occasion: Occasion) -> ScoredOutfit {
+        ScoredOutfit(outfit: outfit, breakdown: breakdown, coldCause: coldCause, standIn: occasion)
+    }
+
+    /// The same clothes and extras, however they scored, found for the same occasion. A stand-in and the same
+    /// clothes found for the occasion itself differ: Today's list after a change from Formal to Date can hold the
+    /// same outfits, and must be seen to change, or their cards would keep saying they are only the closest.
     public static func == (lhs: ScoredOutfit, rhs: ScoredOutfit) -> Bool {
-        lhs.outfit == rhs.outfit
+        lhs.outfit == rhs.outfit && lhs.standIn == rhs.standIn
     }
 
     public func hash(into hasher: inout Hasher) {

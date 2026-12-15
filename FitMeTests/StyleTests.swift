@@ -247,7 +247,7 @@ struct StyleTests {
         let sweater = try #require(closet.first { $0.category == .top })
         let model = makeTodayModel(anchor: sweater) { _, _, _, anchor in
             seen.record(anchor)
-            return []
+            return Suggestions(outfits: [])
         }
         var edited = closet
         let index = try #require(edited.firstIndex(of: sweater))
@@ -318,8 +318,11 @@ struct StyleTests {
         let model = makeTodayModel()
         await model.refresh(closet: closet, profile: StyleProfile())
         let first = try #require(model.suggestions.first)
-        #expect(model.isSuggested(first.outfit))
-        #expect(model.isSuggested(Outfit(items: first.outfit.items)), "whatever extras it wears")
+        #expect(model.isShown(first.outfit, in: model.shownSuggestions))
+        #expect(
+            model.isShown(Outfit(items: first.outfit.items), in: model.shownSuggestions),
+            "whatever extras it wears"
+        )
 
         var edited = closet
         let shoes = try #require(first.outfit.shoes)
@@ -327,7 +330,7 @@ struct StyleTests {
         edited[index].isAvailable = false
         await model.refresh(closet: edited, profile: StyleProfile())
 
-        #expect(!model.isSuggested(first.outfit))
+        #expect(!model.isShown(first.outfit, in: model.shownSuggestions))
     }
 
     /// Removing a learned pairing, bringing an outfit back or forgetting everything re-runs Today's suggestions. A

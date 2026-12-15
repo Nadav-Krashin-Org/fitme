@@ -58,10 +58,14 @@ public extension OutfitScorer {
     ///
     /// `sayingWeather` is false where the outfit was dressed for a temperature the reader isn't shown: a trip day's
     /// card shows the day's range, and the plan dressed it for the middle of it.
+    ///
+    /// `isStandIn` is true for one of the closest outfits a closet makes to an occasion it can't dress
+    /// (`ScoredOutfit.standIn`): `context` is then the occasion it was found as, whose dress code isn't spoken for.
     static func reasons(
         for outfit: Outfit,
         context: OutfitContext?,
-        sayingWeather: Bool = true
+        sayingWeather: Bool = true,
+        isStandIn: Bool = false
     ) -> [OutfitReason] {
         let layers = outfit.innerTop.flatMap { inner in
             outfit.top.flatMap { outer in
@@ -78,7 +82,9 @@ public extension OutfitScorer {
             sayingWeather ? weatherReason(outfit, context: context) : nil,
             taste,
             styleReason(outfit, context: context).flatMap { repeats(taste, $0) ? nil : $0 },
-            dressCodeReason(outfit, context: context),
+            // A stand-in is only the closest the closet makes to the occasion asked for: it is never said to be
+            // dressed right for the one it was found as, which nobody asked for.
+            isStandIn ? nil : dressCodeReason(outfit, context: context),
             shoesReason(outfit, context: context),
         ]
         return all.compactMap(\.self)

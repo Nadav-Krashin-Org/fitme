@@ -66,4 +66,60 @@ struct OutfitsWithThisTests {
         let withBag = model.additions(of: .bag, to: bare, closet: closet, profile: StyleProfile())
         #expect(withBag.first?.coldCause == .pieceAskedFor)
     }
+
+    /// The piece the outfits are built around was asked for, so its detail offers no swap for it: not another one,
+    /// and not going without it. Every other piece can still be swapped, and on Today every piece can. Asked of the
+    /// swaps Today gives the detail, as its rows ask.
+    @Test func theAskedPieceOffersNoSwapControls() async throws {
+        let fleece = try #require(closet.first { $0.id == "m05" })
+        let around = makeTodayModel(anchor: fleece)
+        await around.refresh(closet: closet, profile: StyleProfile())
+        let withIt = try #require(around.suggestions.first)
+        let shoes = try #require(withIt.outfit.shoes)
+        #expect(!swapping(for: around).offersSwap(of: fleece, in: withIt.outfit))
+        #expect(swapping(for: around).offersSwap(of: shoes, in: withIt.outfit))
+
+        let today = makeTodayModel()
+        await today.refresh(closet: closet, profile: StyleProfile())
+        let first = try #require(today.suggestions.first)
+        #expect(first.outfit.allItems.allSatisfy { swapping(for: today).offersSwap(of: $0, in: first.outfit) })
+    }
+
+    /// The belt asked for goes to the laundry from the open detail, which then shows the outfit without it while
+    /// the suggestions are searched again. Nothing it offers or applies leaves the card without the belt.
+    @Test func anOutfitThatLostTheAskedPieceTakesNoEdits() async throws {
+        let belt = try #require(closet.first { $0.category == .belt })
+        let model = makeTodayModel(anchor: belt)
+        await model.refresh(closet: closet, profile: StyleProfile())
+        let shown = try #require(model.suggestions.first)
+        try #require(shown.outfit.contains(belt))
+        let withoutIt = Outfit(items: shown.outfit.allItems.filter { $0 != belt })
+        let laundered = closet.map { piece in
+            var piece = piece
+            piece.isAvailable = piece != belt && piece.isAvailable
+            return piece
+        }
+        let kinds: [ItemCategory] = [.belt, .bag, .watch, .hat, .scarf, .jewelry]
+        let elsewhere = makeTodayModel()
+        try #require(kinds.contains {
+            !elsewhere.additions(of: $0, to: withoutIt, closet: laundered, profile: StyleProfile()).isEmpty
+        })
+
+        for kind in kinds {
+            #expect(model.additions(of: kind, to: withoutIt, closet: laundered, profile: StyleProfile()).isEmpty)
+        }
+        let lost = ScoredOutfit(outfit: withoutIt, breakdown: shown.breakdown, coldCause: nil)
+        model.replace(shown.outfit, with: lost, in: model.shownSuggestions)
+        #expect(model.suggestions.first?.outfit.contains(belt) == true)
+    }
+
+    private func swapping(for model: TodayModel) -> OutfitDetailView.Swapping {
+        OutfitPlanner.swapping(
+            model: model,
+            scoredFor: model.suggestedFor,
+            list: model.shownSuggestions,
+            closet: { closet },
+            profile: { StyleProfile() }
+        )
+    }
 }

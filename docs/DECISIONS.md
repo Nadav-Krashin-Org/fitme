@@ -5,6 +5,20 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-15: An occasion the closet can't dress gets a note and the closest outfits
+
+- **Decision:** when the strict search finds nothing, the closet has the basics, and `Rules.occasionGap` says
+  what the occasion lacks (read from the rules themselves, available pieces only, laundry named apart), Today and
+  "Outfits with this" show that in words and, under it, the closest outfits: the same search as the first
+  occasion down a fixed table that dresses the day (Formal → Date → Smart casual → Work → Casual; Date and Work →
+  Smart casual → Casual; Smart casual, Beach, Sport, Hike and Travel → Casual). They carry `ScoredOutfit.standIn`,
+  show "Closest you have" instead of a grade, start their explanation with what they aren't ("Not Formal: ..."),
+  are worn and saved with no occasion, and aren't offered to the stylist. The replay explains such days only when
+  the basics are there, and checks the outfits under the occasion they were found as.
+- **Why:** Nadav: "Keep Formal strict" (sneakers, even nice ones, aren't Formal shoes; the formality limits stay)
+  and "Show the outfits it can make and show a note". A fixed table, not "nearest by formality", so the order is
+  predictable; it never steps down to Sport, Hike or Beach.
+
 ### 2026-12-15: A tee over a long sleeve, one in a list, never first on a tie
 
 - **Decision:** a third kind of two tops (`Layering.Kind.shortOverLong`): a short-sleeve tee (graphic or striped

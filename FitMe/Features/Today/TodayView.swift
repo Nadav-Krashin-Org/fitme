@@ -104,10 +104,14 @@ struct OutfitPlanner: View {
                     EmptyView()
                 } else if model.suggestions.isEmpty {
                     emptyCard(
-                        TodayModel.noSuggestionsMessage(closet: closet),
+                        model.emptyMessage(closet: closet, profile: profile),
                         offersAdding: TodayModel.needsMoreClothes(closet)
                     )
                 } else {
+                    // Above the closest outfits a closet makes to an occasion it can't dress: what it lacks.
+                    if let note = model.standInNote {
+                        emptyCard(note, offersAdding: false)
+                    }
                     if let note = model.coldNote(profile: profile) {
                         Label(note, systemImage: "thermometer.snowflake")
                             .font(.callout)
@@ -127,7 +131,10 @@ struct OutfitPlanner: View {
                     if isToday, model.calendarHints == .notAsked {
                         CalendarHintsCard(model: model)
                     }
-                    stylistSection(image: image, savedIDs: savedIDs)
+                    // Not offered for stand-ins: there is nothing for the occasion for the stylist to choose from.
+                    if !model.showsStandIns {
+                        stylistSection(image: image, savedIDs: savedIDs)
+                    }
                 }
             }
             .padding(.horizontal, Theme.gutter)
@@ -136,7 +143,13 @@ struct OutfitPlanner: View {
         }
         .toast(model.toast) { model.toast = nil }
         .sheet(item: $selection) {
-            OutfitDetailView(outfit: $0.outfit, occasion: $0.occasion, context: $0.context, swapping: $0.swapping)
+            OutfitDetailView(
+                outfit: $0.outfit,
+                occasion: $0.occasion,
+                context: $0.context,
+                shortfall: $0.shortfall,
+                swapping: $0.swapping
+            )
         }
         .sheet(isPresented: $isShowingGuide) {
             DressCodeGuideView()
@@ -228,31 +241,24 @@ struct OutfitPlanner: View {
                 }
             },
             onOpen: {
-                // What this card's outfit was scored for: the stylist's picks come from a search of their own.
-                let scoredFor = reason == nil ? model.suggestedFor : model.pickedFor
+                // What this card's outfit was scored for: the stylist's picks come from a search of their own, and a
+                // stand-in was scored as the occasion it was found as. It is never badged as the one asked for.
+                let scoredFor = reason == nil ? model.scoredFor(outfit) : model.pickedFor
                 selection = OutfitSelection(
                     outfit: outfit.outfit,
-                    occasion: scoredFor?.occasion ?? model.occasion,
+                    occasion: outfit.standIn == nil ? scoredFor?.occasion ?? model.occasion : nil,
                     context: scoredFor,
-                    swapping: swapping(scoredFor: scoredFor)
+                    shortfall: model.shortfall(of: outfit),
+                    swapping: Self.swapping(
+                        model: model,
+                        scoredFor: scoredFor,
+                        list: reason == nil ? model.shownSuggestions : model.shownPicks,
+                        closet: { closet },
+                        profile: { profile }
+                    )
                 )
             },
             openLabel: "See pieces or swap one"
-        )
-    }
-
-    /// Swaps on Today come from the whole closet and replace the suggestion in place. They are scored for the day
-    /// the outfit was (`scoredFor`), which the open detail explains them by, whatever the controls say by then.
-    private func swapping(scoredFor: OutfitContext?) -> OutfitDetailView.Swapping {
-        .init(
-            options: { piece, outfit in
-                model.swaps(replacing: piece, in: outfit, closet: closet, profile: profile, scoredFor: scoredFor)
-            },
-            additions: { kind, outfit in
-                model.additions(of: kind, to: outfit, closet: closet, profile: profile, scoredFor: scoredFor)
-            },
-            apply: { from, swapped in model.replace(from, with: swapped) },
-            isCurrent: { model.isSuggested($0) }
         )
     }
 
@@ -276,7 +282,8 @@ struct OutfitPlanner: View {
         .card()
     }
 
-    /// Why there are no suggestions, with the way to add clothes when that is what's missing.
+    /// Why there are no suggestions (or only the closest outfits), with the way to add clothes when that is what's
+    /// missing.
     private func emptyCard(_ message: String, offersAdding: Bool) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(message)
@@ -348,51 +355,6 @@ struct OutfitPlanner: View {
 
     private func askStylist() {
         Task { await model.askStylist(closet: closet, profile: profile) }
-    }
-}
-
-/// Re-run suggestions whenever an input or the closet changes, or the user corrects what FitMe learned on Your
-/// style (removes a pairing, brings an outfit back, forgets everything). Not on reactions or their undo, so the
-/// list doesn't jump.
-struct TodayRefreshKey: Equatable {
-    let occasion: Occasion
-    /// The slider, the rain and the forecast's range for the day, which a forecast can change on its own: one for a
-    /// dry 20° leaves the slider and the rain as they were.
-    let weather: Weather
-    let palette: Palette
-    let feel: TemperatureFeel
-    let preferences: StylePreferences
-    let correctedAt: Date?
-    /// The closet as its owner set it: a piece added, removed or edited (also from an outfit's detail, with this
-    /// screen still up) makes the suggestions again. Wearing one doesn't; the list stays put under "Wear this".
-    let closet: [Item]
-
-    @MainActor
-    init(model: TodayModel, closet: [Item], profile: StyleProfile) {
-        occasion = model.occasion
-        weather = model.context().weather
-        palette = model.palette
-        feel = profile.temperatureFeel
-        preferences = profile.preferences
-        correctedAt = profile.correctedAt
-        self.closet = closet
-    }
-
-    /// `Item ==` is identity, so the pieces are compared by their tags.
-    static func == (lhs: TodayRefreshKey, rhs: TodayRefreshKey) -> Bool {
-        lhs.occasion == rhs.occasion && lhs.weather == rhs.weather && lhs.palette == rhs.palette
-            && lhs.feel == rhs.feel && lhs.preferences == rhs.preferences
-            && lhs.correctedAt == rhs.correctedAt && lhs.closet.count == rhs.closet.count
-            && zip(lhs.closet, rhs.closet).allSatisfy { Self.asStyled($0).hasSameTags(as: Self.asStyled($1)) }
-    }
-
-    /// The piece without what styles nothing: the colors measured on a watch or jewelry judged by its metal, which
-    /// change with a new photo and change no outfit.
-    private static func asStyled(_ item: Item) -> Item {
-        guard item.isJudgedByMetal else { return item }
-        var styled = item
-        styled.colors = []
-        return styled
     }
 }
 

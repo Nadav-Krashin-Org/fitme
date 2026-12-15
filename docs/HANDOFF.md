@@ -2734,8 +2734,47 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
     black tee over the waffle henley.
   - CI: Phase 2's "Lint & test" was cancelled twice at its 45-minute limit, the second time in its last step with
     everything before it passed (GitHub's Macs ran engine and app tests ~5 minutes slower each that day). With
-    Nadav's yes the job's limit is 60 minutes (2026-12-15); `beta` and `deploy` keep 45.
+    Nadav's yes the job's limit is 60 minutes (2026-12-15); `beta` and `deploy` keep 45. The first run with it
+    (49528311035, `c57bbd5`) passed in 44 minutes and Deploy Staging uploaded batch 3 to TestFlight.
   Out of scope: the tagging prompt, the stylist chat suggesting layered tops.
+- **Formal days (2026-12-15), the queue item after batch 4:** on his closet every Formal day was empty because he
+  owns no dress trousers, dress shoes or tailored jacket (his tags are right; nothing re-tagged). Nadav: "Keep
+  Formal strict"; "Show the outfits it can make and show a note". Built in five review rounds (builder Opus;
+  Codex reviewed the plan and every round):
+  - Engine: `Rules.occasionGap` (`OccasionGap.swift`) says what an occasion lacks whatever the weather, read from
+    the rules (`isWearable`, then a pruned search of outfit shapes against `violations` without the weather
+    rules); laundry is named apart. A 50-shirt closet that can't be dressed is answered in ~0.15 s (was 304 s).
+  - `OutfitGenerator.suggestions` returns the outfits and the gap. With the strict search empty, the basics
+    there and a gap, it tries the stand-in table (`StandIns.swift`, see DECISIONS) and marks the outfits
+    `standIn`. `strictSuggestions` stays for the property "a gap means the strict search finds nothing".
+  - Today and "Outfits with this": the note above the outfits; "Closest you have" instead of a grade on cards
+    and swap options; the detail starts "Not Formal: ..." and has no occasion badge; wear and heart store no
+    occasion (a saved one stores `""`); no stylist section. A detail edits only the list it was opened from (a
+    token per search and per stylist answer); swaps never drop the asked-for piece, which has no Swap button;
+    swaps never repeat an outfit already in the list. A piece swapped in a stylist pick replaces its reason with
+    "You swapped a piece of the stylist's pick."
+  - Replay: a gap day with stand-ins is a "closest outfits" entry, explained only when the basics are there; its
+    outfits are checked under the occasion they were found as. His 2026-12-14 export: 12 closest-outfit entries
+    (all Formal, as Date: an oxford shirt with charcoal trousers and sneakers), nothing
+    unexplained. Women's test closet: its 24 Sport and Hike days now show casual stand-ins.
+  - Checks (planner): `make lint test` (engine 744 tests, proxy 269, app passed, replay gate passed) and `make
+    verify-release`, on the final code. Simulator (demo closet, both dress shoes in the laundry, Formal 18°):
+    "Your dress shoes are in the laundry." above the cards, "Closest you have" on cards and swap options, "Not
+    Formal: your dress shoes are in the laundry." first in the detail, no stylist section; "Outfits with this"
+    for the denim jacket shows no Swap on the jacket.
+  - **Not verified yet:** on a phone; the detail's swaps disappearing when a new search lands while it's open
+    (model tests only); a cold stand-in note on screen (tests only).
+  - Follow-ups: closest outfits rank by the stand-in's own score (a dry 32° Formal day on his closet leads with a
+    knit polo and cargo shorts); a stylist pick swapped into the same clothes as a suggestion can show different
+    extras on the two cards (Codex, last pass; the stylist is off on his phone); the ordinary cold note reads the
+    controls while a new search runs; "the Black leather jacket" is capitalized mid-sentence in the weather reason,
+    like "breton" is lowercased.
+- **The Mac mini as CI runner (plan only, 2026-12-15):** Nadav asked for a plan ("Plan that"), then for a version
+  with the repo in a free GitHub organization ("60 min + org"). The plan, reviewed by Codex, is in the session's
+  scratchpad and was posted to him: prove in a throwaway repo that a free org's runner group can be limited to
+  `pipeline.yml` on main; keep the old Pages links alive from his user site first (Pages isn't redirected, and the
+  app has the privacy and support URLs built in); his steps are creating the org and the site repo, transferring,
+  the runner group, and the `ci-runner` user and registration. Nothing is changed until he says yes.
 - **The closet replay** (`make closet-replay FILE=<.fitmecloset> OUT=<folder outside any checkout>`): runs every
   occasion at 3/9/18/25/32°, dry and in rain, plus "Outfits with this" for each mid layer and jacket at 3° and 9°,
   on the export and on the demo closet, and writes `closet-replay.md` (owner-only) with six kinds of finding and what

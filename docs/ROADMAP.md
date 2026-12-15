@@ -162,9 +162,11 @@ Goal: at least 70% of top-5 suggestions rated "I'd wear that" over two weeks.
   - [x] The closet replay (`make closet-replay FILE= OUT=`): the engine over a fixed grid of days on an exported
     closet, with a report of what looks wrong. First run on Nadav's export of 2026-12-14: nothing flagged except no
     outfit on any Formal day.
-  - [ ] Formal days offer nothing on Nadav's closet (replay, 2026-12-14): check whether the closet has nothing formal
-    enough, and if so whether Today should say so instead of "Nothing suits". Queued after batch 4 (2026-12-15) as
-    "Fix Formal days getting no outfit": find why, fix with tests on all test closets.
+  - [x] Formal days offer nothing on Nadav's closet (replay, 2026-12-14): his closet has no dress trousers, dress
+    shoes or tailored jacket. Today now says what the occasion takes and shows the closest outfits under it
+    (2026-12-15; Nadav: "Keep Formal strict", "Show the outfits it can make and show a note").
+  - [ ] Closest outfits rank by the stand-in occasion's own score, not by how dressy they are: on his closet a dry
+    32° Formal day leads with a knit polo and cargo shorts (found in the replay, 2026-12-15).
   - [x] The replay's check (`make test-replay`) runs in CI (Nadav's yes, 2026-12-15).
   - [ ] Outdoor gear at Casual ranks high on city casual days (hiking boots with jeans); not seen on Nadav's closet in the replay (his casual days lead
     with sneakers); still true of the demo closet.

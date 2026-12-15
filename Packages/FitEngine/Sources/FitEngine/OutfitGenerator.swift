@@ -11,10 +11,11 @@ public struct OutfitGenerator: Sendable {
         self.beamWidth = beamWidth
     }
 
-    /// The best few outfits for a context, picked to be different from each other, each finished with the extras that
-    /// suit it. `mustInclude` can be a piece of clothing or an extra: with a bag, only outfits it suits are offered
-    /// (chosen before the limit, so a bag that suits few outfits still gets them).
-    public func suggest(
+    /// The best few outfits for the context's own occasion, picked to be different from each other, each finished
+    /// with the extras that suit it. `mustInclude` can be a piece of clothing or an extra: with a bag, only outfits
+    /// it suits are offered (chosen before the limit, so a bag that suits few outfits still gets them). Never a
+    /// stand-in: `suggest` adds those when this finds nothing.
+    public func strictSuggestions(
         from closet: [Item],
         context: OutfitContext,
         limit: Int = 5,
@@ -142,10 +143,13 @@ public struct OutfitGenerator: Sendable {
     /// The same outfit with one piece replaced by another from the closet, best first. For a layer, an extra or either
     /// of two tops, going without it is offered too when the outfit still works. After a clothes swap
     /// the outfit's extras are refitted (`Finishing.refit`): new shoes get the belt that follows them. `builtAround`
-    /// is the piece the outfit was asked to include, so its versions keep what it was allowed (`Rules.violations`).
+    /// is the piece the outfit was asked to include: every version wears it, and keeps what it was allowed
+    /// (`Rules.violations`).
     /// `coldCause` is why the outfit is offered though it's too cold, if it is: a version that only changes an extra
     /// is too cold for the same reason. `shown` are the other outfits on the screen the swapped version will take
-    /// its place on: a version that can't be shown beside one of them (`cannotBeShown`) isn't offered.
+    /// its place on: a version that can't be shown beside one of them (`cannotBeShown`) isn't offered. `standIn` is
+    /// the occasion a stand-in was found as (`ScoredOutfit.standIn`): `context` is then that occasion's, and its
+    /// versions are stand-ins too.
     public func swaps(
         replacing piece: Item,
         in outfit: Outfit,
@@ -154,6 +158,7 @@ public struct OutfitGenerator: Sendable {
         limit: Int = 8,
         builtAround asked: Item? = nil,
         coldCause: ColdCause? = nil,
+        standIn: Occasion? = nil,
         beside shown: [Outfit] = []
     ) -> [ScoredOutfit] {
         guard limit > 0 else { return [] }
@@ -161,9 +166,16 @@ public struct OutfitGenerator: Sendable {
             let rest = Outfit(items: outfit.allItems.filter { $0 != piece })
             let others = closet.filter { $0 != piece }
             let more = additions(
-                of: piece.category, to: rest, from: others, context: context, limit: limit - 1, coldCause: coldCause
+                of: piece.category,
+                to: rest,
+                from: others,
+                context: context,
+                limit: limit - 1,
+                coldCause: coldCause,
+                standIn: standIn
             )
-            return more + [scoredAsWorn(rest, context: context, coldCause: coldCause)]
+            return (more + [scoredAsWorn(rest, context: context, coldCause: coldCause, standIn: standIn)])
+                .filter { keeps(asked, $0) }
         }
         // The replacement takes the piece's place, so of two tops the other stays over or under it.
         let replacements = closet
@@ -174,14 +186,32 @@ public struct OutfitGenerator: Sendable {
         let isLayer = [ItemCategory.midLayer, .outerwear].contains(piece.category)
             || (outfit.innerTop != nil && piece.category == .top)
         let withoutLayer = isLayer ? [Outfit(items: outfit.clothes(replacing: piece, with: nil))] : []
-        return (replacements + withoutLayer)
+        let ranked = (replacements + withoutLayer)
             .filter { context.profile?.rejects($0) != true }
             .filter { Rules.isValid($0, context: context, builtAround: asked) }
-            .filter { version in !shown.contains { Self.cannotBeShown(version, beside: $0) } }
-            .map { ScoredOutfit(outfit: $0, breakdown: scorer.score($0, context: context)) }
+            // Nor one that would be an outfit already there: the list would show it twice.
+            .filter { version in !shown.contains { $0.id == version.id || Self.cannotBeShown(version, beside: $0) } }
+            .map { ScoredOutfit(
+                outfit: $0,
+                breakdown: scorer.score($0, context: context),
+                coldCause: nil,
+                standIn: standIn
+            ) }
             .sorted(by: Self.ranking(on: context.date))
-            .prefix(limit)
-            .map { $0.wearing(Finishing.refit(outfit, onto: $0.outfit.items, from: closet, context: context)) }
+        // Refitted only as far as the limit, which counts the versions that keep the piece asked for.
+        return Array(
+            ranked.lazy
+                .map { $0.wearing(Finishing.refit(outfit, onto: $0.outfit.items, from: closet, context: context)) }
+                .filter { keeps(asked, $0) }
+                .prefix(limit)
+        )
+    }
+
+    /// Whether a version still wears the piece its outfit was asked to include ("Outfits with this"), as every
+    /// version offered must: it takes the place of an outfit with it. The rules only judge the piece, so swapping it,
+    /// going without it, or refitting the extras after another swap (a belt left off with joggers) can each lose it.
+    private func keeps(_ asked: Item?, _ version: ScoredOutfit) -> Bool {
+        asked.map(version.outfit.contains) ?? true
     }
 
     /// `acceptingCold` keeps outfits whose only problem is being too cold for the day. `keeping` drops partial outfits
@@ -362,7 +392,9 @@ public struct OutfitGenerator: Sendable {
         }
         return chosen
     }
+}
 
+extension OutfitGenerator {
     /// How much two outfits share, 0...1, weighted by how much each piece makes an outfit look different: the top and
     /// trousers do; the same shoes or jacket on two days is normal.
     static func jaccard(_ a: Outfit, _ b: Outfit) -> Double {

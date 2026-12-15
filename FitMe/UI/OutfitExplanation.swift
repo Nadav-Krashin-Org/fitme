@@ -8,13 +8,26 @@ enum OutfitExplanation {
     /// `context` is the day and occasion the outfit was suggested for. Without one (a saved or worn outfit, one from
     /// the stylist chat) only its colors can be spoken for. `sayingWeather` is false on a trip day, whose card
     /// shows the day's weather and whose outfit was dressed for the middle of it.
+    ///
+    /// `shortfall` is set for a stand-in (`ScoredOutfit.standIn`), whose `context` is the occasion it was found as:
+    /// it is said first ("Not Formal: it takes dress shoes."), and the outfit is never said to be dressed right for
+    /// the occasion it was found as. Its weather and colors are spoken for as any outfit's.
     static func text(
         for outfit: Outfit,
         context: OutfitContext?,
         sayingWeather: Bool = true,
-        unit: TemperatureUnit
+        unit: TemperatureUnit,
+        shortfall: String? = nil
     ) -> String? {
-        text(for: OutfitScorer.reasons(for: outfit, context: context, sayingWeather: sayingWeather), unit: unit)
+        let reasons = OutfitScorer.reasons(
+            for: outfit,
+            context: context,
+            sayingWeather: sayingWeather,
+            isStandIn: shortfall != nil
+        )
+        let why = text(for: reasons, unit: unit)
+        guard let shortfall else { return why }
+        return why.map { shortfall + " " + $0 } ?? shortfall
     }
 
     /// At most two sentences. With three reasons the weather keeps a sentence to itself, since it is the longest
@@ -120,8 +133,8 @@ private extension OutfitReason {
     }
 }
 
-private extension Occasion {
-    /// The occasion after "Dressed right for".
+extension Occasion {
+    /// The occasion after "Dressed right for", or after "made for" when Today says what the closet lacks for it.
     var inASentence: String {
         switch self {
         case .casual: "a casual day"

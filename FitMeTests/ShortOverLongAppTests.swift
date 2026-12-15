@@ -123,7 +123,12 @@ struct ShortOverLongAppTests {
         )
         try #require(anywhere.contains { $0.outfit.layering == .shortOverLong })
 
-        let offered = model.swaps(replacing: oxford, in: shirtOverHenley, closet: small, profile: StyleProfile())
+        // A second open shirt, which no outfit on screen wears: the henley alone is already one of them, and a swap
+        // never repeats an outfit shown.
+        let chambray = Self.piece("Chambray shirt", .top, "#7C93B0", formality: 2)
+        let offered = model.swaps(
+            replacing: oxford, in: shirtOverHenley, closet: small + [chambray], profile: StyleProfile()
+        )
 
         #expect(!offered.isEmpty)
         #expect(!offered.contains { $0.outfit.layering == .shortOverLong })

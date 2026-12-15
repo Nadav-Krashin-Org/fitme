@@ -82,7 +82,9 @@ struct ReplayReport {
                 lines.append("| \(Self.cell(Self.describe(searched.day))) | Nothing | | |")
                 continue
             }
-            let rating = "\(top.rating.title) (\(String(format: "%.1f", top.score)))"
+            // A stand-in's grade is the occasion it was found as, which nobody asked for: the app shows none.
+            let rating = top.standIn.map { "Closest outfits (as \($0.title))" }
+                ?? "\(top.rating.title) (\(String(format: "%.1f", top.score)))"
             let why = OutfitExplanation.text(for: searched.reasons, unit: .celsius) ?? "Nothing it can say."
             let cells = [
                 Self.describe(searched.day),
@@ -144,6 +146,7 @@ extension ReplayGrid.FindingKind {
         switch self {
         case .brokenRule: "Outfits the rules reject"
         case .noOutfit: "No outfit"
+        case .closestOutfits: "Closest outfits"
         case .coldFallback: "Too cold"
         case .greatClash: "Great with a style clash"
         case .longTrousersInHeat: "Long trousers in the heat"
@@ -155,6 +158,8 @@ extension ReplayGrid.FindingKind {
         switch self {
         case .brokenRule: "Offered, though the rules reject it. The search should never let one through."
         case .noOutfit: "Nothing offered at all."
+        case .closestOutfits: "The closet can't dress the occasion, so the closest outfits it makes were offered, "
+            + "under a note of what it lacks."
         case .coldFallback: "Nothing warm enough, so the warmest were offered with a note."
         case .greatClash: "Rated great, though a style clash should keep it below great unless liked."
         case .longTrousersInHeat: "Long trousers lead a hot casual day, though shorts suit it."

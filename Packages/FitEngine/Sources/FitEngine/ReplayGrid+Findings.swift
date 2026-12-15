@@ -9,39 +9,106 @@ extension ReplayGrid {
     static let coldDays: ClosedRange<Double> = 3 ... 9
 
     /// What looks wrong in what one search offered. The day's first outfit is the one Today leads with; the rules,
-    /// clashes and layers are checked on every outfit offered, since each is shown.
+    /// clashes and layers are checked on every outfit offered, since each is shown. Stand-ins are checked as the
+    /// occasion they were found as, and said to be stand-ins: what the closet lacks is the reason for them (`gap`).
     static func findings(
         on day: Day,
         offered: [ScoredOutfit],
         context: OutfitContext,
         closet: [Item],
+        gap: OccasionGap? = nil,
         generator: OutfitGenerator = OutfitGenerator()
     ) -> [Finding] {
         guard let top = offered.first else {
-            return [Finding(kind: .noOutfit, day: day, pieces: [], why: "Nothing was offered.")]
+            return [Finding(
+                kind: .noOutfit,
+                day: day,
+                pieces: [],
+                why: noOutfitWhy(gap)
+            )]
         }
         let note = { (kind: FindingKind, outfit: ScoredOutfit, why: String) in
             Finding(kind: kind, day: day, pieces: outfit.outfit.allItems.map(\.name), why: why)
         }
+        let dressed = { (outfit: ScoredOutfit) in outfit.standIn.map(context.dressed(as:)) ?? context }
         var found: [Finding] = []
+        if let standIn = top.standIn {
+            found.append(note(.closestOutfits, top, standInWhy(standIn, gap: gap)))
+        }
         if let cause = top.coldCause {
             found.append(note(.coldFallback, top, coldWhy(cause)))
         }
-        if let why = longTrousersWhy(top, day: day, context: context, closet: closet, generator: generator) {
+        if let why = longTrousersWhy(top, day: day, context: dressed(top), closet: closet, generator: generator) {
             found.append(note(.longTrousersInHeat, top, why))
         }
         for outfit in offered {
-            if let why = brokenRuleWhy(outfit, day: day, context: context) {
+            if let why = brokenRuleWhy(outfit, day: day, context: dressed(outfit)) {
                 found.append(note(.brokenRule, outfit, why))
             }
-            if let why = greatClashWhy(outfit, context: context) {
+            if let why = greatClashWhy(outfit, context: dressed(outfit)) {
                 found.append(note(.greatClash, outfit, why))
             }
-            if let why = noJacketWhy(outfit, day: day, context: context, closet: closet) {
+            if let why = noJacketWhy(outfit, day: day, context: dressed(outfit), closet: closet) {
                 found.append(note(.noJacketOverMidLayer, outfit, why))
             }
         }
         return found
+    }
+
+    /// "Closest outfits (as Date): the closet has no bottoms, shoes or tailored jackets for the occasion."
+    private static func standInWhy(_ occasion: Occasion, gap: OccasionGap?) -> String {
+        "Closest outfits (as \(name(of: occasion)))" + (gap.map { ": " + gapWhy($0) } ?? "") + "."
+    }
+
+    /// The replay's own words for an occasion, as the app's chips name it.
+    private static func name(of occasion: Occasion) -> String {
+        switch occasion {
+        case .casual: "Casual"
+        case .smartCasual: "Smart casual"
+        case .work: "Work"
+        case .date: "Date"
+        case .formal: "Formal"
+        case .sport: "Sport"
+        case .hike: "Hike"
+        case .beach: "Beach"
+        case .travel: "Travel"
+        }
+    }
+
+    /// What the closet lacks for the occasion, when that is why Today's search found nothing (`ReplayGrid.run` works
+    /// it out once per occasion). "Outfits with this" is judged by the piece asked for, so it has no gap.
+    private static func noOutfitWhy(_ gap: OccasionGap?) -> String {
+        "Nothing was offered" + (gap.map { ": " + gapWhy($0) } ?? "") + "."
+    }
+
+    /// "the closet has no bottoms for the occasion; its shoes for it are in the laundry"
+    private static func gapWhy(_ gap: OccasionGap) -> String {
+        switch gap {
+        case let .missing(kinds, inLaundry) where kinds.isEmpty:
+            "the closet's \(names(of: inLaundry)) for the occasion are in the laundry"
+        case let .missing(kinds, inLaundry):
+            "the closet has no \(names(of: kinds, joinedBy: "or")) for the occasion"
+                + (inLaundry.isEmpty ? "" : "; its \(names(of: inLaundry)) for it are in the laundry")
+        case .nothingGoesTogether:
+            "the closet's pieces for the occasion don't make an outfit together"
+        }
+    }
+
+    /// "bottoms, shoes or tailored jackets". Only menswear formal asks for a mid layer: its tailored jacket.
+    private static func names(of kinds: [ItemCategory], joinedBy word: String = "and") -> String {
+        let names = kinds.map { kind in
+            switch kind {
+            case .top: "tops"
+            case .bottom: "bottoms"
+            case .onePiece: "one-pieces"
+            case .shoes: "shoes"
+            case .midLayer: "tailored jackets"
+            case .outerwear: "jackets"
+            case .bag, .hat, .scarf, .belt, .watch, .jewelry, .accessory: "extras"
+            }
+        }
+        guard let last = names.last, names.count > 1 else { return names.joined() }
+        return names.dropLast().joined(separator: ", ") + " \(word) " + last
     }
 
     private static func coldWhy(_ cause: ColdCause) -> String {
@@ -80,6 +147,8 @@ extension ReplayGrid {
     /// warmth 2 and up) on a hot casual day, when an outfit with shorts (warmth 1 or less, as `Rules.isEligible`
     /// reads them) could be had that day: one the rules allow and the person hasn't hidden. Shorts in the closet
     /// aren't enough: with the only outfit they make hidden with ✕, the trousers leading is the person's choice.
+    /// Casual as the outfits were found: a hot run or hike the closet can't dress offers casual stand-ins, judged as
+    /// those (`context` is theirs).
     private static func longTrousersWhy(
         _ top: ScoredOutfit,
         day: Day,
@@ -87,7 +156,7 @@ extension ReplayGrid {
         closet: [Item],
         generator: OutfitGenerator
     ) -> String? {
-        guard day.piece == nil, day.occasion == .casual, context.dressingWeather.feelsLikeC >= hotDayFromC,
+        guard day.piece == nil, context.occasion == .casual, context.dressingWeather.feelsLikeC >= hotDayFromC,
               let bottom = top.outfit.bottom, !bottom.isSkirt, bottom.warmth >= 2
         else { return nil }
         let shorts = closet.filter { piece in

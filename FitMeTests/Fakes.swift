@@ -271,7 +271,7 @@ final class GatedSearch: Sendable {
     var search: TodayModel.Search {
         { closet, context, limit, anchor in
             await self.gate()
-            return OutfitGenerator().suggest(from: closet, context: context, limit: limit, mustInclude: anchor)
+            return OutfitGenerator().suggestions(from: closet, context: context, limit: limit, mustInclude: anchor)
         }
     }
 

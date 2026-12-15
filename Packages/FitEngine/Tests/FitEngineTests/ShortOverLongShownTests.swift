@@ -204,6 +204,24 @@ struct ShortOverLongShownTests {
         )
         #expect(own.map(\.outfit.topsAsWorn).contains("Navy striped tee over White long-sleeve tee"))
     }
+
+    /// A swap that would make the outfit one already shown beside it isn't offered: the list would show it twice.
+    @Test func aSwapDoesNotRepeatAnOutfitShown() throws {
+        let filedHenley = Short.top("Cream henley", type: "t-shirt", hex: "#EFE6D2")
+        let open = Outfit(items: [Worn.blueOxford, filedHenley, Worn.chinos, Worn.sneakers])
+        let chambray = Outfit(items: [Worn.chambray, filedHenley, Worn.chinos, Worn.sneakers])
+        let closet = [Worn.blueOxford, Worn.chambray, filedHenley, Short.graphicTee, Worn.chinos, Worn.sneakers]
+        let swap = { (shown: [Outfit]) in
+            generator.swaps(
+                replacing: Worn.blueOxford, in: open, from: closet, context: Worn.day(.casual, 17), beside: shown
+            )
+            .map(\.id)
+        }
+        try #require(swap([]).contains(chambray.id))
+
+        #expect(!swap([chambray]).contains(chambray.id))
+        #expect(!swap([chambray]).isEmpty)
+    }
 }
 
 /// Packing with a short sleeve over a long sleeve: a day is dressed in it when nothing with one top dresses it,

@@ -16,6 +16,14 @@ struct OutfitDetailView: View {
         /// Whether the outfit is still where it came from. It can leave while its detail is open (a piece of it
         /// edited from here and sent to the laundry), and then a swap would have nowhere to go.
         var isCurrent: (_ outfit: Outfit) -> Bool = { _ in true }
+        /// Whether a piece's row has a Swap button. The piece "Outfits with this" was asked for has none.
+        var offersSwaps: (_ piece: Item) -> Bool = { _ in true }
+
+        /// What a piece's row decides its Swap button by: the outfit is still where it came from, and the piece may
+        /// be swapped.
+        func offersSwap(of piece: Item, in outfit: Outfit) -> Bool {
+            isCurrent(outfit) && offersSwaps(piece)
+        }
     }
 
     @Environment(\.dismiss) private var dismiss
@@ -27,6 +35,9 @@ struct OutfitDetailView: View {
     var context: OutfitContext?
     /// False on a trip day: its card shows the day's weather, and the plan dressed it for the middle of that.
     var explainsWeather = true
+    /// Set for one of the closest outfits a closet makes to an occasion it can't dress (`ScoredOutfit.standIn`):
+    /// what keeps it from that occasion, said first. `context` is then the occasion it was found as.
+    var shortfall: String?
     var swapping: Swapping?
     /// The swaps on offer: none once the outfit is no longer where it came from.
     private var offered: Swapping? {
@@ -44,12 +55,14 @@ struct OutfitDetailView: View {
         occasion: Occasion? = nil,
         context: OutfitContext? = nil,
         explainsWeather: Bool = true,
+        shortfall: String? = nil,
         swapping: Swapping? = nil
     ) {
         _outfit = State(initialValue: outfit)
         self.occasion = occasion
         self.context = context
         self.explainsWeather = explainsWeather
+        self.shortfall = shortfall
         self.swapping = swapping
     }
 
@@ -77,7 +90,8 @@ struct OutfitDetailView: View {
                             for: outfit,
                             context: context,
                             sayingWeather: explainsWeather,
-                            unit: temperatureUnit.unit
+                            unit: temperatureUnit.unit,
+                            shortfall: shortfall
                         ) {
                             Text(why)
                                 .font(.callout)
@@ -176,7 +190,7 @@ struct OutfitDetailView: View {
             } else {
                 row
             }
-            if offered != nil {
+            if swapping?.offersSwap(of: item, in: outfit) == true {
                 let isOpen = swappingPiece == item
                 Button(isOpen ? "Close" : "Swap") {
                     swappingPiece = isOpen ? nil : item
@@ -264,7 +278,7 @@ struct OutfitDetailView: View {
                                     .multilineTextAlignment(.center)
                                 // An extra doesn't change the match, so there's nothing to compare.
                                 if category.isCore {
-                                    Text(option.rating.title)
+                                    Text(option.matchTitle)
                                         .font(.caption2)
                                         .foregroundStyle(Theme.inkMuted)
                                 }
@@ -278,7 +292,10 @@ struct OutfitDetailView: View {
             }
         }
     }
+}
 
+/// What the screen says of an outfit and its pieces, worked out from them alone.
+extension OutfitDetailView {
     /// The piece a swap option is shown by: the one it puts where `swapped` is worn now. Of two tops that is the top
     /// in the same place, over or under; the first top of the option is the shirt that stays, and every option for
     /// the tee was shown as that shirt. Nil when the option goes without the piece ("Without it"), which for one of
@@ -386,6 +403,8 @@ struct OutfitSelection: Identifiable {
     /// The day it was suggested for, when it was (`OutfitDetailView.context`).
     var context: OutfitContext?
     var explainsWeather = true
+    /// What keeps a stand-in from the occasion asked for (`OutfitDetailView.shortfall`).
+    var shortfall: String?
     var swapping: OutfitDetailView.Swapping?
 
     var id: String {

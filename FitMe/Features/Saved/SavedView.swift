@@ -97,7 +97,9 @@ struct SavedView: View {
                         }
                     }
                 },
-                onOpen: { selection = OutfitSelection(outfit: outfit, occasion: entry.occasion) }
+                onOpen: { selection = OutfitSelection(outfit: outfit, occasion: entry.occasion) },
+                // Saved with no occasion, it stood in for one the closet couldn't dress: it has no match to show.
+                showsRating: entry.occasion != nil
             )
         }
     }

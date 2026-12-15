@@ -52,6 +52,9 @@ final class TodayModel {
     /// search runs after a change of occasion or temperature the old outfits stay on screen, and one opened then
     /// is explained by what it was suggested for.
     private(set) var suggestedFor: OutfitContext?
+    /// What the closet lacks for the occasion, when that's why the search found nothing (never asked around a piece)
+    /// or why it found stand-ins (`ScoredOutfit.standIn`). Set with the outfits it is about.
+    private(set) var closetGap: ClosetGap?
     /// The same for the stylist's picks: they come from a search of their own, made when the stylist was asked.
     private(set) var pickedFor: OutfitContext?
     /// Outfits hidden with 👎 this session.
@@ -65,6 +68,12 @@ final class TodayModel {
     private var dressedForHintID: String?
     /// Counts searches for suggestions: one that finishes after a newer one started is dropped.
     private var latestRefresh = 0
+    /// The stylist request whose picks are on screen (`shownPicks`).
+    private(set) var shownPicksRequest = 0
+    /// The search whose outfits are on screen. An Undo of ✕ puts its outfit back only into the list it was taken
+    /// from: a Formal stand-in hidden before a change to Casual must not come back among the casual outfits. A
+    /// detail opened on a card swaps only in the list it was opened on, for the same reason.
+    private(set) var shownSearch = 0
     /// The closet being searched while a search is under way. An Undo of ✕ that lands meanwhile searches again:
     /// the result on its way was worked out with the outfit still hidden.
     private var closetBeingSearched: [Item]?
@@ -77,11 +86,11 @@ final class TodayModel {
     /// test's can hold a search back to choose which of two finishes first.
     typealias Search = @Sendable (
         _ closet: [Item], _ context: OutfitContext, _ limit: Int, _ anchor: Item?
-    ) async -> [ScoredOutfit]
+    ) async -> Suggestions
 
     /// When set, every suggestion is built around this item ("Outfits with this").
     let anchor: Item?
-    private let generator: OutfitGenerator
+    let generator: OutfitGenerator
     private let search: Search
     private let weatherService: any WeatherProviding
     private let outfitStylist: any OutfitStylist
@@ -144,18 +153,24 @@ final class TodayModel {
         stylist = .idle
         closetBeingSearched = closet
         let context = context(profile: profile)
-        let found = await search(closet, context, Self.suggestionCount, anchor(in: closet))
+        let result = await search(closet, context, Self.suggestionCount, anchor(in: closet))
         guard refresh == latestRefresh else { return }
+        let found = result.outfits
+        // The gap the search found, said over stand-ins or on the empty card. An empty "Outfits with this" is the
+        // piece's doing, and keeps the general wording.
+        let isStandingIn = found.first?.standIn != nil
+        let gap = (found.isEmpty && anchor == nil) || isStandingIn ? result.gap : nil
         suggestedFor = context
+        closetGap = gap.map { ClosetGap(gap: $0, closet: closet, context: context) }
+        shownSearch = refresh
         closetBeingSearched = nil
         // `dismissed` as it is now: an outfit hidden while the search ran isn't in the profile the search used.
         suggestions = found.filter { !dismissed.contains($0.id) }
     }
 
-    /// Whether the outfit (by its clothes) is on this screen now, as a suggestion or a stylist pick: where a swap
-    /// made in its detail would land.
-    func isSuggested(_ outfit: Outfit) -> Bool {
-        suggestions.contains { $0.id == outfit.id } || stylistPicks.contains { $0.outfit.id == outfit.id }
+    /// Whether the suggestions are the closest outfits the closet makes to an occasion it can't dress.
+    var showsStandIns: Bool {
+        suggestions.first?.standIn != nil
     }
 
     /// The item this screen builds outfits around, as the closet has it now: it may have been edited, or sent to
@@ -170,10 +185,12 @@ final class TodayModel {
         dismissed.formIntersection(rejected)
     }
 
-    /// The cold note for the current suggestions, at the temperature the person is dressed for.
+    /// The cold note for the current suggestions, at the temperature the person is dressed for. For stand-ins, the
+    /// day they were found for, as the occasion they were found as: a run is dressed for warmer than a casual day,
+    /// and while a search for another temperature runs, the note stays with the outfits on screen.
     func coldNote(profile: StyleProfile) -> String? {
-        let coolestC = context(profile: profile).dressingWeather.coolestC
-        return Self.coldNote(for: suggestions, coolestC: coolestC, unit: units.unit)
+        let day = suggestions.first.flatMap { $0.standIn == nil ? nil : scoredFor($0) } ?? context(profile: profile)
+        return Self.coldNote(for: suggestions, coolestC: day.dressingWeather.coolestC, unit: units.unit)
     }
 
     /// What the stylist section shows: with every pick hidden by ✕, the offer to ask again.
@@ -192,13 +209,14 @@ final class TodayModel {
 
     // MARK: Reactions
 
-    /// ♥ saves the outfit and teaches the engine you like these pairings; tapping again takes both back.
+    /// ♥ saves the outfit and teaches the engine you like these pairings; tapping again takes both back. A stand-in
+    /// is saved with no occasion: it isn't an outfit for the one asked for, nor was that one chosen.
     func toggleSaved(_ outfit: ScoredOutfit, isSaved: Bool, recorder: FeedbackRecorder) {
         if isSaved {
             recorder.unlike(outfit.outfit)
             toast = Toast(symbol: "heart.slash", message: "Removed from saved")
         } else {
-            recorder.like(outfit.outfit, occasion: occasion)
+            recorder.like(outfit.outfit, occasion: outfit.standIn == nil ? occasion : nil)
             toast = Toast(symbol: "heart.fill", message: "Saved. You'll see more like this.")
         }
     }
@@ -206,6 +224,7 @@ final class TodayModel {
     /// ✕ hides the outfit for good and nudges the engine away from its pairings, with an undo.
     func dismiss(_ outfit: ScoredOutfit, recorder: FeedbackRecorder, now: Date = .now) {
         guard let index = suggestions.firstIndex(of: outfit) else { return }
+        let search = shownSearch
         suggestions.remove(at: index)
         dismissed.insert(outfit.id)
         recorder.record(.disliked, for: outfit.outfit, on: now)
@@ -216,11 +235,12 @@ final class TodayModel {
             let profile = recorder.profile()
             guard let self, profile.correctedAt == correctedAt, profile.rejects(outfit.outfit) else { return }
             dismissed.remove(outfit.id)
-            // A refresh since the hide may have filled its place: with another tee over a long sleeve, of which
-            // the list shows one, or with its two tops the other way round. Then it is no longer hidden, and
-            // stays off this list until a search chooses it.
+            // Back into the list it was hidden from, and only that one: after a refresh it is no longer hidden,
+            // and stays off the list until a search chooses it. A refresh can have changed the occasion, and it
+            // can have filled its place: with another tee over a long sleeve, of which the list shows one, or with
+            // its two tops the other way round.
             let canBeShown = !suggestions.contains { OutfitGenerator.cannotBeShown(outfit.outfit, beside: $0.outfit) }
-            if canBeShown {
+            if shownSearch == search, canBeShown {
                 suggestions.insert(outfit, at: min(index, suggestions.count))
             }
             recorder.revert(.disliked, for: outfit.outfit, recordedOn: now)
@@ -233,13 +253,14 @@ final class TodayModel {
         }
     }
 
-    /// "Wear this" logs the outfit as today's, so its pieces rest for a few days; tapping again takes it back.
+    /// "Wear this" logs the outfit as today's, so its pieces rest for a few days; tapping again takes it back. A
+    /// stand-in is logged with no occasion: it wasn't worn as the one asked for.
     func toggleWorn(_ outfit: ScoredOutfit, recorder: FeedbackRecorder, now: Date = .now) {
         if let entry = recorder.wearEntry(for: outfit.id, on: now) {
             unwear(entry, recorder: recorder)
             return
         }
-        let entry = recorder.wear(outfit.outfit, occasion: occasion, on: now)
+        let entry = recorder.wear(outfit.outfit, occasion: outfit.standIn == nil ? occasion : nil, on: now)
         toast = Toast(symbol: "checkmark.circle.fill", message: "Today's outfit. Find it in Saved → Worn.") {
             recorder.undoWear(entry)
         }
@@ -252,24 +273,28 @@ final class TodayModel {
 
     // MARK: Swap one piece
 
-    /// Puts a swapped version where the suggestion was. When only the extras changed, the card keeps its score (a ♥
-    /// since then mustn't move its match), and a stylist pick of the same clothes changes with it: its reason is
-    /// about the clothes, which are the same.
-    func replace(_ original: Outfit, with swapped: ScoredOutfit) {
+    /// Puts a swapped version where the outfit was, in the list its detail was opened on (`list`) if that is still
+    /// on screen. A new piece changes only that card: a pick and a suggestion of the same clothes are two choices.
+    /// When only the extras changed, every card of the same clothes wears them (the two never disagree), and keeps
+    /// its score: a ♥ since then mustn't move its match, and a pick's reason is about the clothes, which are the same.
+    /// A pick with a new piece says it was swapped instead.
+    func replace(_ original: Outfit, with swapped: ScoredOutfit, in list: ShownList) {
+        guard isShown(original, in: list), keepsAnchor(swapped) else { return }
         let onlyExtrasChanged = swapped.id == original.id
-        let index = suggestions.firstIndex { $0.id == original.id }
-        if let index {
+        if onlyExtrasChanged || list.isSuggestions,
+           let index = suggestions.firstIndex(where: { $0.id == original.id }) {
             suggestions[index] = onlyExtrasChanged ? suggestions[index].wearing(swapped.outfit) : swapped
         }
-        var isPickEdited = false
-        if onlyExtrasChanged, case let .picked(picks) = stylist {
-            isPickEdited = picks.contains { $0.outfit.id == original.id }
+        if onlyExtrasChanged || !list.isSuggestions, case let .picked(picks) = stylist {
             stylist = .picked(picks.map { pick in
-                pick.outfit.id == original.id
-                    ? StylistPick(outfit: pick.outfit.wearing(swapped.outfit), reason: pick.reason) : pick
+                guard pick.outfit.id == original.id else { return pick }
+                guard !onlyExtrasChanged else {
+                    return StylistPick(outfit: pick.outfit.wearing(swapped.outfit), reason: pick.reason)
+                }
+                // The stylist's reason was about the clothes it chose, and isn't asked for again.
+                return StylistPick(outfit: swapped, reason: "You swapped a piece of the stylist's pick.")
             })
         }
-        guard index != nil || isPickEdited else { return }
         toast = Toast(symbol: "arrow.triangle.2.circlepath", message: "Swapped")
     }
 
@@ -357,9 +382,10 @@ final class TodayModel {
         let request = latestStylistRequest
         stylist = .loading
         let context = context(profile: profile)
-        let candidates = await search(closet, context, Self.stylistCandidateCount, anchor(in: closet))
+        let candidates = await search(closet, context, Self.stylistCandidateCount, anchor(in: closet)).outfits
         guard request == latestStylistRequest else { return }
-        guard !candidates.isEmpty else {
+        // Stand-ins are only the closest the closet makes: there is nothing for the occasion to choose from.
+        guard !candidates.isEmpty, candidates.first?.standIn == nil else {
             stylist = .failed("Nothing in your closet fits this occasion and weather.")
             return
         }
@@ -369,6 +395,7 @@ final class TodayModel {
             // A pick of clothes already suggested wears the extras that suggestion has now (the user may have
             // changed them), so the two cards for one outfit never disagree.
             pickedFor = context
+            shownPicksRequest = request
             stylist = .picked(picks.map { pick in
                 guard let shown = suggestions.first(where: { $0.id == pick.outfit.id }) else { return pick }
                 return StylistPick(outfit: pick.outfit.wearing(shown.outfit), reason: pick.reason)
@@ -387,59 +414,7 @@ final class TodayModel {
         context: OutfitContext,
         limit: Int,
         anchor: Item?
-    ) async -> [ScoredOutfit] {
-        generator.suggest(from: closet, context: context, limit: limit, mustInclude: anchor)
-    }
-}
-
-extension TodayModel {
-    /// Versions of an outfit with one piece changed, for today's occasion and weather. On "Outfits with this" they
-    /// are judged as the outfit was, so one whose layer got a jacket over it can still change its shoes.
-    ///
-    /// `scoredFor` is the day the outfit was suggested for, when its detail holds one: the versions are scored
-    /// for that day, not for controls changed since, so the detail explains them by what they were scored with.
-    ///
-    /// A version takes the outfit's place in the list, so it is offered beside the other suggestions there now:
-    /// one that would be a second tee over a long sleeve on the screen isn't (`OutfitGenerator.cannotBeShown`).
-    func swaps(
-        replacing piece: Item,
-        in outfit: Outfit,
-        closet: [Item],
-        profile: StyleProfile,
-        scoredFor: OutfitContext? = nil
-    ) -> [ScoredOutfit] {
-        generator.swaps(
-            replacing: piece,
-            in: outfit,
-            from: closet,
-            context: scoredFor ?? context(profile: profile),
-            builtAround: anchor,
-            coldCause: coldCause(of: outfit),
-            beside: suggestions.map(\.outfit).filter { $0.id != outfit.id }
-        )
-    }
-
-    /// Versions of an outfit with an extra of a kind it goes without, for today's occasion and weather.
-    func additions(
-        of kind: ItemCategory,
-        to outfit: Outfit,
-        closet: [Item],
-        profile: StyleProfile,
-        scoredFor: OutfitContext? = nil
-    ) -> [ScoredOutfit] {
-        let context = scoredFor ?? context(profile: profile)
-        return generator.additions(
-            of: kind,
-            to: outfit,
-            from: closet,
-            context: context,
-            coldCause: coldCause(of: outfit)
-        )
-    }
-
-    /// Why the suggestion in these clothes is shown though it's too cold for the day, if it is: a version of it with
-    /// another bag is too cold for the same reason.
-    private func coldCause(of outfit: Outfit) -> ColdCause? {
-        suggestions.first { $0.id == outfit.id }?.coldCause
+    ) async -> Suggestions {
+        generator.suggestions(from: closet, context: context, limit: limit, mustInclude: anchor)
     }
 }

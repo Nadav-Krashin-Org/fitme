@@ -75,6 +75,14 @@ extension MatchRating {
     }
 }
 
+extension ScoredOutfit {
+    /// What a card or a swap option shows where the match is. A stand-in's rating is for the occasion it was found
+    /// as, which nobody asked for: it shows none, whatever it scored.
+    var matchTitle: String {
+        standIn == nil ? rating.title : "Closest you have"
+    }
+}
+
 extension Palette {
     var title: String {
         switch self {
