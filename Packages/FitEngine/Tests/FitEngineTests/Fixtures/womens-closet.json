@@ -1,0 +1,33 @@
+[
+  {"id": "White cotton tee", "name": "White cotton tee", "category": "top", "colors": [{"hex": "#F5F5F2"}], "fabric": "cotton", "formality": 2, "warmth": 1, "styleTags": ["minimal"]},
+  {"id": "Black tank top", "name": "Black tank top", "category": "top", "colors": [{"hex": "#161616"}], "fabric": "cotton", "formality": 2, "warmth": 1, "styleTags": ["minimal"]},
+  {"id": "Navy striped top", "name": "Navy striped top", "category": "top", "colors": [{"hex": "#F3F0E8", "proportion": 0.7}, {"hex": "#1F2A44", "proportion": 0.3}], "pattern": "stripe", "fabric": "cotton", "formality": 2, "warmth": 2, "styleTags": ["classic"]},
+  {"id": "Cream silk blouse", "name": "Cream silk blouse", "category": "top", "colors": [{"hex": "#EFE6D6"}], "fabric": "silk", "formality": 4, "warmth": 2, "styleTags": ["classic"]},
+  {"id": "White cotton blouse", "name": "White cotton blouse", "category": "top", "colors": [{"hex": "#F7F7F5"}], "fabric": "cotton", "formality": 3, "warmth": 2, "styleTags": ["classic"]},
+  {"id": "Black fine-knit sweater", "name": "Black fine-knit sweater", "category": "top", "colors": [{"hex": "#1B1B1D"}], "fabric": "wool", "formality": 3, "warmth": 3, "styleTags": ["minimal"]},
+  {"id": "Grey merino sweater", "name": "Grey merino sweater", "category": "top", "colors": [{"hex": "#8A8D91"}], "fabric": "wool", "formality": 3, "warmth": 3, "styleTags": ["classic"]},
+
+  {"id": "Dark blue jeans", "name": "Dark blue jeans", "category": "bottom", "colors": [{"hex": "#2C3E5C"}], "fabric": "denim", "formality": 2, "warmth": 3, "fit": "slim"},
+  {"id": "Black tailored trousers", "name": "Black tailored trousers", "category": "bottom", "colors": [{"hex": "#1A1A1C"}], "fabric": "wool", "formality": 4, "warmth": 2, "fit": "slim", "styleTags": ["classic"]},
+  {"id": "Camel wide-leg trousers", "name": "Camel wide-leg trousers", "category": "bottom", "colors": [{"hex": "#B88F62"}], "formality": 3, "warmth": 2, "fit": "relaxed", "styleTags": ["classic"]},
+  {"id": "Black pleated midi skirt", "name": "Black pleated midi skirt", "category": "bottom", "colors": [{"hex": "#18181A"}], "formality": 3, "warmth": 2, "fit": "relaxed", "styleTags": ["classic"]},
+  {"id": "Floral mini skirt", "name": "Floral mini skirt", "category": "bottom", "colors": [{"hex": "#E8D9C4", "proportion": 0.7}, {"hex": "#C0504D", "proportion": 0.3}], "pattern": "floral", "fabric": "cotton", "formality": 2, "warmth": 1, "styleTags": ["romantic"]},
+  {"id": "Grey wool pencil skirt", "name": "Grey wool pencil skirt", "category": "bottom", "colors": [{"hex": "#6E6E70"}], "fabric": "wool", "formality": 3, "warmth": 3, "fit": "slim", "styleTags": ["classic"]},
+
+  {"id": "Blue floral sundress", "name": "Blue floral sundress", "category": "onePiece", "colors": [{"hex": "#A9C4E0", "proportion": 0.7}, {"hex": "#F5F5F2", "proportion": 0.3}], "pattern": "floral", "fabric": "cotton", "formality": 2, "warmth": 1, "fit": "relaxed", "styleTags": ["romantic"]},
+  {"id": "Navy wrap dress", "name": "Navy wrap dress", "category": "onePiece", "colors": [{"hex": "#26324E"}], "formality": 3, "warmth": 2, "styleTags": ["classic"]},
+  {"id": "Black cocktail dress", "name": "Black cocktail dress", "category": "onePiece", "colors": [{"hex": "#121212"}], "fabric": "silk", "formality": 4, "warmth": 2, "fit": "slim", "styleTags": ["classic"]},
+  {"id": "Grey knit dress", "name": "Grey knit dress", "category": "onePiece", "colors": [{"hex": "#7D7E80"}], "fabric": "wool", "formality": 3, "warmth": 3, "styleTags": ["minimal"]},
+
+  {"id": "White leather sneakers", "name": "White leather sneakers", "category": "shoes", "colors": [{"hex": "#F4F4F2"}], "fabric": "leather", "formality": 2, "warmth": 2, "styleTags": ["minimal"]},
+  {"id": "Black ballet flats", "name": "Black ballet flats", "category": "shoes", "colors": [{"hex": "#151515"}], "fabric": "leather", "formality": 3, "warmth": 2, "styleTags": ["classic"]},
+  {"id": "Black heeled pumps", "name": "Black heeled pumps", "category": "shoes", "colors": [{"hex": "#101010"}], "fabric": "leather", "formality": 4, "warmth": 2, "styleTags": ["classic"]},
+  {"id": "Tan strappy sandals", "name": "Tan strappy sandals", "category": "shoes", "colors": [{"hex": "#B98B5E"}], "fabric": "leather", "formality": 2, "warmth": 1},
+  {"id": "Black leather ankle boots", "name": "Black leather ankle boots", "category": "shoes", "colors": [{"hex": "#1A1A1A"}], "fabric": "leather", "formality": 3, "warmth": 4, "waterResistant": true, "styleTags": ["classic"]},
+
+  {"id": "Grey cardigan", "name": "Grey cardigan", "category": "midLayer", "colors": [{"hex": "#8C8C8E"}], "fabric": "wool", "formality": 3, "warmth": 2, "styleTags": ["classic"]},
+  {"id": "Black blazer", "name": "Black blazer", "category": "midLayer", "colors": [{"hex": "#1C1C1E"}], "fabric": "wool", "formality": 4, "warmth": 2, "styleTags": ["classic"]},
+  {"id": "Beige trench coat", "name": "Beige trench coat", "category": "outerwear", "colors": [{"hex": "#C9B28E"}], "fabric": "cotton", "formality": 3, "warmth": 3, "styleTags": ["classic"]},
+  {"id": "Camel wool coat", "name": "Camel wool coat", "category": "outerwear", "colors": [{"hex": "#C19A6B"}], "fabric": "wool", "formality": 4, "warmth": 5, "styleTags": ["classic"]},
+  {"id": "Navy rain jacket", "name": "Navy rain jacket", "category": "outerwear", "colors": [{"hex": "#1F2B48"}], "fabric": "technical", "formality": 2, "warmth": 2, "waterResistant": true, "styleTags": ["outdoor"]}
+]

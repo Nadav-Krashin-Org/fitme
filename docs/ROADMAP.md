@@ -139,7 +139,14 @@ Goal: at least 70% of top-5 suggestions rated "I'd wear that" over two weeks.
     - [x] A back photo for an item (shown beside the front on its screen; carried in closet exports).
   - [ ] "Outfits with this" on the item screen shows a faint mark where its chevron should be (before batch 4 too).
   - [ ] At larger text Today's "Mixed" color chip breaks as "Mixe / d" (not checked against earlier builds).
-  - Batch 3 (sleeves; a tee under a long sleeve): waits for Nadav's answer on what he meant (asked 2026-12-14).
+  - Batch 3 (Nadav, 2026-12-15: "usually a tee under an open shirt", a tee under a pulled-on long sleeve also
+    works, a short sleeve over a long sleeve "sometimes"; Closet groups tops by sleeve too). No item re-tagged:
+    sleeve and an open front are read from each piece's name and type.
+    - [x] Phase 0: the closet replay's check in CI, on the demo and women's test closets only.
+    - [ ] Phase 1: two tops in one outfit (outer and inner, kept in order); an open shirt over a tee; Closet's tops
+      grouped by sleeve; a "Sleeves" correction on the item screen.
+    - [ ] Phase 2: a tee under a pulled-on long sleeve (henley, long-sleeve tee), on days it's worth the warmth.
+    - [ ] Phase 3: a short sleeve over a long sleeve, casual and travel, cool days, at most one in five suggestions.
   - [x] D. "Lounge" as "Gym & lounge", and a guide to dress codes, occasions and styles (ⓘ on Today and the filter).
   - [x] E. A short "why this outfit" line on the outfit screen.
   - [ ] "Gym & lounge" (a dress code) and "sporty" (a style) read like the same thing (Nadav, 2026-12-14: "What
@@ -153,8 +160,7 @@ Goal: at least 70% of top-5 suggestions rated "I'd wear that" over two weeks.
     outfit on any Formal day.
   - [ ] Formal days offer nothing on Nadav's closet (replay, 2026-12-14): check whether the closet has nothing formal
     enough, and if so whether Today should say so instead of "Nothing suits".
-  - [ ] The replay's smoke check (`make test-replay`) isn't in CI, which runs its checks one by one: a step in the
-    pipeline needs Nadav's yes (asked 2026-12-14).
+  - [x] The replay's check (`make test-replay`) runs in CI (Nadav's yes, 2026-12-15).
   - [ ] Outdoor gear at Casual ranks high on city casual days (hiking boots with jeans); not seen on Nadav's closet in the replay (his casual days lead
     with sneakers); still true of the demo closet.
   - [ ] An outfit brought back after ✕ can stay out of Today's top five (its color nudge fades; see HANDOFF).

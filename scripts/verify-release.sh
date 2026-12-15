@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fails if a production app bundle contains staging-only demo data or closet import code.
+# Fails if a production app bundle contains staging-only demo data, a test closet or closet import code.
 # Usage: scripts/verify-release.sh path/to/FitMe.app
 set -euo pipefail
 
@@ -8,6 +8,11 @@ app="${1:?usage: verify-release.sh path/to/FitMe.app}"
 
 if find "$app" \( -name 'DemoCloset*' -o -name 'demo-*.png' \) | grep -q .; then
     echo "error: demo closet resource found in Release bundle" >&2
+    exit 1
+fi
+# The engine tests' women's closet is read by the closet replay from the checkout; it is no resource of the app.
+if find "$app" -name 'womens-closet*' | grep -q .; then
+    echo "error: engine test closet found in Release bundle" >&2
     exit 1
 fi
 binary="$app/FitMe"

@@ -154,7 +154,7 @@ targets:
   # Runs the outfit engine over a grid of days on a closet exported from FitMe, and writes what looks wrong
   # (make closet-replay). It compiles the app's closet-file reader and its whole SwiftData schema, so it opens an
   # export as the app does. STAGING only because the reader lives in DemoData/. Never part of the app, and never run
-  # on private data in CI: `make test` runs it on a sample made from the demo closet.
+  # on private data in CI: `make test-replay` runs it on samples made from the demo and women's test closets.
   ClosetReplay:
     type: tool
     platform: macOS

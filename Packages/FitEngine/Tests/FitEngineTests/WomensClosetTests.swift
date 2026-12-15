@@ -34,6 +34,17 @@ struct WomensClosetTests {
         }
     }
 
+    /// The file the closet replay reads too: 27 pieces, each named by its id: 7 tops, 6 bottoms, 4 dresses, 5 pairs
+    /// of shoes, 2 mid layers and 3 jackets.
+    @Test func theFileHoldsTheWholeCloset() {
+        let items = WomensCloset.items
+        #expect(items.count == 27)
+        #expect(Set(items.map(\.id)).count == items.count)
+        #expect(items.allSatisfy { $0.id == $0.name })
+        let kinds: [ItemCategory] = [.top, .bottom, .onePiece, .shoes, .midLayer, .outerwear]
+        #expect(kinds.map { kind in items.count { $0.category == kind } } == [7, 6, 4, 5, 2, 3])
+    }
+
     @Test func aDressIsOfferedOnAWarmCasualDay() {
         let warm = Self.suggestions(.casual, Weather(feelsLikeC: 25))
         #expect(warm.contains { $0.outfit.onePiece != nil })

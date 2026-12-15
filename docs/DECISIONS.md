@@ -5,6 +5,18 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-15: The replay's check runs in CI, on test closets only
+
+- **Decision:** a pipeline step "Closet replay check" runs `make test-replay` on every pipeline run: the demo closet
+  and the women's test closet (moved from Swift to JSON so the engine tests and the Mac tool read one file) go
+  through the app's exporter and the replay, and the step fails on any finding the engine tests' explanation rule
+  doesn't explain (`ReplayGrid.Result.unexplainedFindings`, now shared). A shoeless copy of the women's closet must
+  fail first. `--check` takes no file; a personal export never runs in CI. `verify-release.sh` fails on the test
+  closet in a Release bundle.
+- **Why:** Nadav's yes (2026-12-15), "using only the test closets (women's test closet and demo closet), never his
+  personal closet file". A separate workflow for pushes the pipeline skips (docs-only, non-main) was not added:
+  every code change is pushed to main, and it would be a second pipeline change.
+
 ### 2026-12-14: A back photo is only shown
 
 The back photo is kept as taken and shown beside the front on the item screen; nothing is cut out, tagged or

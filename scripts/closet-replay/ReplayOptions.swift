@@ -4,8 +4,9 @@ import Foundation
 enum ReplayOptions {
     /// The engine's grid on an exported closet and on the demo closet, with a report in `out`.
     case replay(file: URL, out: URL)
-    /// The demo closet exported by the app's own exporter and replayed, all in a private temporary folder that is
-    /// deleted after: what `make test` runs, so a change to the stored models can't break the replay unseen.
+    /// The demo closet and the engine tests' women's closet, each exported by the app's own exporter and replayed,
+    /// all in a private temporary folder that is deleted after; fails on any finding that isn't explained. What CI
+    /// runs (`make test-replay`), so a change to the stored models or the engine can't break the replay unseen.
     case check
 
     static let usage = """
@@ -16,7 +17,8 @@ enum ReplayOptions {
                that is deleted when the run ends
       --out    where the report goes (\(ReplayReport.fileName)); outside the FitMe checkout and any other git
                checkout, since it names the closet's pieces
-      --check  exports the demo closet with the app's own exporter and replays it, in a temporary folder
+      --check  exports the demo closet and the women's test closet with the app's own exporter and replays them,
+               in a temporary folder; fails on any finding that isn't explained
     Only counts go to the terminal: its output can end up in logs. An interrupted run can leave a private (0700)
     folder named fitme-closet-replay-* in the temporary folder.
     """
@@ -49,6 +51,8 @@ enum ReplayError: Error, CustomStringConvertible {
     case partialReportLeftBehind
     /// The sample closet didn't come back as it went in.
     case checkFailed(String)
+    /// The test closet named, and what was found on it that isn't explained, one line each.
+    case unexplainedFindings(String, [String])
 
     var description: String {
         switch self {
@@ -61,6 +65,9 @@ enum ReplayError: Error, CustomStringConvertible {
         case let .reportNotWritten(code): "couldn't write the report (errno \(code))"
         case .partialReportLeftBehind: "a partly written report may be left, hidden, in the folder given"
         case let .checkFailed(problem): "the sample closet didn't replay as exported: \(problem)"
+        case let .unexplainedFindings(closet, findings):
+            "\(closet) replayed with findings nothing explains:\n" + findings.map { "  - \($0)" }
+                .joined(separator: "\n")
         }
     }
 }

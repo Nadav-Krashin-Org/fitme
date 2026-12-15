@@ -68,7 +68,7 @@ build-replay: project ## Build the closet replay (macOS)
 	$(PIPEFAIL) $(XCODEBUILD) -scheme ClosetReplay -configuration Release -destination 'platform=macOS' build \
 		| xcbeautify
 
-test-replay: build-replay ## Replay a sample export of the demo closet, so a model change can't break the replay unseen
+test-replay: build-replay ## Export and replay the demo and women's test closets; fails on findings nothing explains
 	"$(REPLAY)" --check
 
 # The report names the closet's pieces; the replay refuses an OUT inside any git checkout.

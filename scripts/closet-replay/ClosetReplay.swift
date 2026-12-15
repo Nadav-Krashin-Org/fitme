@@ -12,11 +12,35 @@ import Foundation
 @MainActor
 enum ClosetReplay {
     private static let demoCloset = CheckoutGuard.checkout.appending(path: "FitMe/DemoData/DemoCloset.json")
+    /// The engine tests' women's closet, read from the checkout like the demo closet: the tool has no bundle.
+    private static let womensCloset = CheckoutGuard.checkout
+        .appending(path: "Packages/FitEngine/Tests/FitEngineTests/Fixtures/womens-closet.json")
+
+    /// A test closet `--check` sends through the app's exporter and back through the replay, with a profile that has
+    /// a setting in it, so reading the profile back is checked too.
+    private struct Sample {
+        let name: String
+        let file: URL
+        let profile: StyleProfile
+    }
+
+    private static let womensSample = Sample(
+        name: "The women's test closet",
+        file: womensCloset,
+        profile: StyleProfile(preferences: StylePreferences(wardrobe: .womenswear))
+    )
+
+    /// Only the closets in this checkout: `--check` is what CI runs, and never reads an export.
+    private static let samples = [
+        Sample(name: "The demo closet", file: demoCloset, profile: StyleProfile(temperatureFeel: .runsWarm)),
+        womensSample,
+    ]
 
     static func main() {
         do {
             switch try ReplayOptions.parse(Array(CommandLine.arguments.dropFirst())) {
-            case let .replay(file, out): try replay(CheckoutGuard.resolved(file), out: CheckoutGuard.resolved(out))
+            case let .replay(file, out):
+                try replay(CheckoutGuard.resolved(file), named: "Your closet", out: CheckoutGuard.resolved(out))
             case .check: try check()
             }
         } catch {
@@ -26,9 +50,9 @@ enum ClosetReplay {
     }
 
     @discardableResult
-    private static func replay(_ file: URL, out: URL) throws -> ReplayReport {
+    private static func replay(_ file: URL, named name: String, out: URL) throws -> ReplayReport {
         try refuseCheckout(out, "the report folder")
-        let demo = try demoItems()
+        let demo = try items(demoCloset)
         let closet = try PrivateFolder.using { try ExportedCloset.read(file, in: $0) }
         // Dressed as of the export, so a replay of the same file gives the same report on any later day.
         let date = closet.manifest.createdAt
@@ -39,31 +63,75 @@ enum ClosetReplay {
             demo: ReplayGrid.run(closet: demo, profile: StyleProfile(), date: date)
         )
         try ReportFolder.write(report.markdown, named: ReplayReport.fileName, in: out)
-        say(ReplayReport.counts("Your closet", pieces: closet.items.count, report.replayed))
+        say(ReplayReport.counts(name, pieces: closet.items.count, report.replayed))
         say(ReplayReport.counts("Demo closet", pieces: demo.count, report.demo))
         say("Wrote \(ReplayReport.fileName) to the folder given.")
         return report
     }
 
-    /// The demo closet through the app's exporter and back through the replay: every piece as it was tagged, the
-    /// profile's setting, and the report owner-only.
+    /// Each test closet through the app's exporter and back through the replay: every piece as it was tagged, the
+    /// profile's wardrobe and temperature feel, the report owner-only, and nothing found that isn't explained.
     private static func check() throws {
-        let demo = try demoItems()
+        try checkThatABrokenClosetIsCaught()
+        for sample in samples {
+            try check(sample, pieces: items(sample.file))
+            say("\(sample.name) replayed as exported, with nothing found that isn't explained.")
+        }
+    }
+
+    /// Both test closets have nothing unexplained, so a gate that stopped failing would pass unseen. The women's
+    /// closet without its shoes can't be dressed on any day, for no reason the rule explains: the same check must
+    /// fail on it. Only the outcome is printed, not its findings.
+    private static func checkThatABrokenClosetIsCaught() throws {
+        let shoeless = try items(womensSample.file).filter { $0.category != .shoes }
+        let broken = Sample(
+            name: "The women's test closet without its shoes",
+            file: womensSample.file,
+            profile: womensSample.profile
+        )
+        do {
+            try check(broken, pieces: shoeless)
+        } catch ReplayError.unexplainedFindings {
+            say("A broken closet is caught.")
+            return
+        }
+        throw ReplayError.checkFailed("the gate let a broken closet through")
+    }
+
+    private static func check(_ sample: Sample, pieces: [Item]) throws {
         try PrivateFolder.using { folder in
             let file = folder.appending(path: "sample.\(ClosetFile.fileExtension)")
-            try SampleCloset.write(demo, to: file, workingIn: folder.appending(path: "export"))
+            try SampleCloset.write(
+                pieces,
+                profile: sample.profile,
+                to: file,
+                workingIn: folder.appending(path: "export")
+            )
             let out = folder.appending(path: "report")
-            let read = try replay(file, out: out).closet
+            let report = try replay(file, named: sample.name, out: out)
+            let read = report.closet
             try checkOwnerOnly(out)
             let byID = Dictionary(uniqueKeysWithValues: read.items.map { ($0.id, $0) })
-            guard read.items.count == demo.count, demo.allSatisfy({ byID[$0.id]?.hasSameTags(as: $0) == true }) else {
-                throw ReplayError.checkFailed("\(read.items.count) of \(demo.count) pieces read back as tagged")
+            guard read.items.count == pieces.count, pieces.allSatisfy({ byID[$0.id]?.hasSameTags(as: $0) == true })
+            else {
+                throw ReplayError.checkFailed(
+                    "\(sample.name): \(read.items.count) of \(pieces.count) pieces read back as tagged"
+                )
             }
-            guard read.profile.temperatureFeel == SampleCloset.profile.temperatureFeel else {
-                throw ReplayError.checkFailed("the profile's temperature feel wasn't read back")
+            guard read.profile.preferences.wardrobe == sample.profile.preferences.wardrobe,
+                  read.profile.temperatureFeel == sample.profile.temperatureFeel
+            else { throw ReplayError.checkFailed("\(sample.name): the profile's settings weren't read back") }
+            let unexplained = report.replayed.unexplainedFindings(in: read.items)
+            guard unexplained.isEmpty else {
+                throw ReplayError.unexplainedFindings(sample.name, unexplained.map(describe))
             }
         }
-        say("The sample closet replayed as exported.")
+    }
+
+    /// "No outfit, With Black blazer: Casual, 3°, dry. Nothing was offered."
+    private static func describe(_ finding: ReplayGrid.Finding) -> String {
+        let outfit = finding.pieces.isEmpty ? "" : " " + finding.pieces.joined(separator: " + ") + "."
+        return "\(finding.kind.title), \(ReplayReport.describe(finding.day)).\(outfit) \(finding.why)"
     }
 
     /// The folder the replay made is 0700, and holds the report alone, at 0600.
@@ -78,9 +146,10 @@ enum ClosetReplay {
         else { throw ReplayError.checkFailed("the report or its folder can be read by others, or isn't alone") }
     }
 
-    /// Read as the app reads it (`DemoCloset.items`), from this checkout: a command-line tool has no bundle.
-    private static func demoItems() throws -> [Item] {
-        try JSONDecoder().decode([Item].self, from: Data(contentsOf: demoCloset))
+    /// Read as the app reads the demo closet (`DemoCloset.items`), from this checkout: a command-line tool has no
+    /// bundle.
+    private static func items(_ file: URL) throws -> [Item] {
+        try JSONDecoder().decode([Item].self, from: Data(contentsOf: file))
     }
 
     /// Closet data goes nowhere near a git checkout: the FitMe repository is public, and one `git add` too many

@@ -12,26 +12,34 @@ struct ReplayGridClosetTests {
     )
 
     /// Both closets are dressed on every day of the grid, except where an outfit can't be had for a reason that is
-    /// no mistake: a run or a hike in a closet with no sportswear or outdoor gear, or "Outfits with this" for a piece
-    /// that isn't worn on the day (a formal blazer on a casual one). Any other finding is the engine going wrong.
+    /// no mistake (`ReplayGrid.Result.unexplainedFindings`). Any other finding is the engine going wrong.
     @Test(arguments: ["fixture", "womens"])
     func nothingLooksWrong(_ name: String) {
         let (closet, result) = name == "fixture" ? (Fixtures.closet, Self.fixture) : (WomensCloset.items, Self.womens)
-        for finding in result.findings {
-            let day = finding.day
-            let searched = result.days.first { $0.day == day }
-            let explained = switch finding.kind {
-            case .noOutfit:
-                if let piece = day.piece, let context = searched?.context {
-                    !Rules.isEligible(piece, for: context)
-                } else {
-                    !day.occasion.requiredStyles.isEmpty && Self.lacksKit(closet, for: day.occasion)
-                }
-            default:
-                false
-            }
-            #expect(explained, "\(name): \(finding.kind) on \(day): \(finding.pieces) \(finding.why)")
+        for finding in result.unexplainedFindings(in: closet) {
+            Issue.record("\(name): \(finding.kind) on \(finding.day): \(finding.pieces) \(finding.why)")
         }
+    }
+
+    /// The gate `make test-replay` fails on: a finding planted in a grid that has none unexplained comes back, and
+    /// only it.
+    @Test func aPlantedFindingIsUnexplained() throws {
+        let day = try #require(Self.womens.days.first?.day)
+        let planted = ReplayGrid.Finding(kind: .brokenRule, day: day, pieces: ["Black tank top"], why: "Planted.")
+        let result = ReplayGrid.Result(days: Self.womens.days, findings: Self.womens.findings + [planted])
+        #expect(result.unexplainedFindings(in: WomensCloset.items) == [planted])
+    }
+
+    /// No outfit is explained only by the piece asked for not being worn that day, or the closet lacking the kit
+    /// the occasion needs: a casual day, or a cardigan on one, in a closet that can dress both, is a mistake.
+    @Test func noOutfitWhereTheClosetCanDressTheDayIsUnexplained() throws {
+        let casual = try #require(Self.womens.days.first { $0.day.occasion == .casual && $0.day.piece == nil }?.day)
+        let cardigan = try #require(Self.womens.days.first { $0.day.piece?.id == "Grey cardigan" }?.day)
+        let planted = [casual, cardigan].map {
+            ReplayGrid.Finding(kind: .noOutfit, day: $0, pieces: [], why: "Nothing was offered.")
+        }
+        let result = ReplayGrid.Result(days: Self.womens.days, findings: planted)
+        #expect(result.unexplainedFindings(in: WomensCloset.items) == planted)
     }
 
     /// The women's closet is dressed in its dresses and its skirts, not only in trousers.
@@ -56,14 +64,6 @@ struct ReplayGridClosetTests {
             "\($0.occasion.rawValue) \($0.feelsLikeC) \($0.isRainy ? "rain" : "dry") \($0.piece?.id ?? "-")"
         }
         #expect(searched == today + withThis)
-    }
-
-    /// No top, bottom, one-piece or pair of shoes with the styles the occasion needs.
-    private static func lacksKit(_ closet: [Item], for occasion: Occasion) -> Bool {
-        let needed: Set<ItemCategory> = [.top, .bottom, .onePiece, .shoes]
-        return !closet.contains {
-            needed.contains($0.category) && !$0.styleTags.isDisjoint(with: occasion.requiredStyles)
-        }
     }
 
     /// What the grid finds, for reading rather than checking. Run with

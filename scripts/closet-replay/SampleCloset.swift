@@ -2,14 +2,11 @@ import FitEngine
 import Foundation
 import SwiftData
 
-/// The demo closet as a closet file, made the way Settings' Export closet makes one: a SwiftData store of the app's
-/// models, copied by `ClosetSnapshot` and packed by `ClosetArchiveWriter`. `make test` replays it.
+/// A test closet as a closet file, made the way Settings' Export closet makes one: a SwiftData store of the app's
+/// models, copied by `ClosetSnapshot` and packed by `ClosetArchiveWriter`. `make test-replay` replays it.
 enum SampleCloset {
-    /// A profile with a setting in it, so reading it back is checked too.
-    static let profile = StyleProfile(temperatureFeel: .runsWarm)
-
     @MainActor
-    static func write(_ items: [Item], to file: URL, workingIn folder: URL) throws {
+    static func write(_ items: [Item], profile: StyleProfile, to file: URL, workingIn folder: URL) throws {
         let store = folder.appending(path: "store").appending(path: ClosetFile.storeName)
         let container = try Persistence.makeContainer(url: store)
         let context = container.mainContext

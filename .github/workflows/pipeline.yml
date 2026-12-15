@@ -99,6 +99,10 @@ jobs:
       - name: Ingestion runner builds
         run: make build-runner
 
+      # Exports and replays the demo and women's test closets (never a real one), failing on findings nothing explains.
+      - name: Closet replay check
+        run: make test-replay
+
   proxy:
     name: Claude proxy
     runs-on: ubuntu-latest

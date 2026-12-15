@@ -2684,17 +2684,27 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
   photo are ordered across screens (`BackPhotoChanges` in AppDependencies), so a slow pick can't undo a later
   remove. Simulator: Today and the item screen checked by the builder; the staple preview not seen (the demo closet
   has no gaps); the camera path not tried (no camera in the Simulator).
-- **Batch 3 waits for Nadav:** the tagger already files overshirts, open flannels, cardigans and zip-ups as mid
-  layers, and the engine already puts a tee under those. Asked whether he meant a tee under an open shirt tagged as
-  a top (re-tag those few to mid layer, with his yes) or a tee under a pulled-on long sleeve (two tops in one
-  outfit: a large change across rules, swaps, packing, saved outfits and the outfit screens), and whether "split
-  tops by sleeve" is for the Closet screen or the engine only. Plan and Codex's review in the session's notes.
+- **Batch 3 (planned 2026-12-15, Codex-reviewed):** Nadav: "usually a tee under an open shirt", a tee under a
+  pulled-on long sleeve also works, a short sleeve over a long sleeve "sometimes"; Closet groups tops by sleeve.
+  Nothing of his is re-tagged: an item's sleeve (sleeveless, short, long) and whether it opens at the front are read
+  from its name and type; of his 64 tops only a mesh jersey can't be read. Re-filing his shirts as mid layers was
+  rejected (they could no longer be worn alone). Phase 1 (next, Fable): an outfit may hold two tops, outer and inner,
+  kept in that order in `items`, `id` and every stored `itemIDs`, rebuilt through one constructor (trip
+  alternatives, wear undo and swaps lose the order today); an open shirt over a plain tee or tank (casual, travel,
+  date, smart casual, beach; the two together within the day's top warmth, no slack); pairs searched on their own
+  budget, measured on a 160-piece closet and a trip; `baseKey` stays the visible top; Closet's Tops split into
+  Short sleeves / Long sleeves / Sleeveless / Other tops; a "Sleeves" correction on the item screen
+  (`ownerSleeve`, set only by him). Phases 2 and 3 after. Out of scope: the tagging prompt, the stylist chat
+  suggesting layered tops.
 - **The closet replay** (`make closet-replay FILE=<.fitmecloset> OUT=<folder outside any checkout>`): runs every
   occasion at 3/9/18/25/32°, dry and in rain, plus "Outfits with this" for each mid layer and jacket at 3° and 9°,
   on the export and on the demo closet, and writes `closet-replay.md` (owner-only) with six kinds of finding and what
   each day leads with. The terminal gets counts only. The engine half (`ReplayGrid`) runs in CI on the fixture and
-  women's closets; the Mac tool's self-check (`make test-replay`, part of `make test`) runs only locally until CI
-  gets a step for it (asked Nadav). An interrupted run can leave an owner-only `fitme-closet-replay-*` folder in the
+  women's closets; since 2026-12-15 CI also runs the Mac tool's check (`make test-replay`, step "Closet replay
+  check"): the demo and women's test closets (`Packages/FitEngine/Tests/FitEngineTests/Fixtures/womens-closet.json`)
+  through the app's exporter and the replay, failing on any finding `ReplayGrid.Result.unexplainedFindings` returns;
+  first a shoeless copy of the women's closet must fail, so a gate that stopped failing is seen. It never takes a
+  file. About 10–40 s of CI. An interrupted run can leave an owner-only `fitme-closet-replay-*` folder in the
   temp folder. Run on his export of 2026-12-14 (an older schema, migrated in the private copy): 160 pieces, 154
   searches, nothing flagged except no outfit on any Formal day. Not tested: a store needing migration in the
   self-check (building one failed four ways; see the builder's notes in the commit).

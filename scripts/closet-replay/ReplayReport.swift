@@ -96,7 +96,7 @@ struct ReplayReport {
     }
 
     /// "Casual, 3°, rain", or "With the navy fleece: Casual, 3°, dry".
-    private static func describe(_ day: ReplayGrid.Day) -> String {
+    static func describe(_ day: ReplayGrid.Day) -> String {
         let base = "\(day.occasion.title), \(TemperatureUnit.celsius.format(day.feelsLikeC)), "
             + (day.isRainy ? "rain" : "dry")
         return day.piece.map { "With \($0.name): \(base)" } ?? base
