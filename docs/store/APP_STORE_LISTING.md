@@ -79,9 +79,9 @@ clothes yourself.
 
 **Keywords** [100]: closet,wardrobe,outfit,packing,travel,stylist,clothes,capsule,weather,menswear,womenswear,ootd,style
 
-**Support URL:** https://nadavkrashin.github.io/fitme/support.html
-**Marketing URL:** https://nadavkrashin.github.io/fitme/
-**Privacy policy URL:** https://nadavkrashin.github.io/fitme/privacy.html
+**Support URL:** https://nadav-krashin-org.github.io/fitme/support.html
+**Marketing URL:** https://nadav-krashin-org.github.io/fitme/
+**Privacy policy URL:** https://nadav-krashin-org.github.io/fitme/privacy.html
 **Copyright:** 2026 Nadav Krashin
 
 **What's New in This Version** [4000] (1.0.2):

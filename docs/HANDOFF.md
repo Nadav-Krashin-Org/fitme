@@ -2800,6 +2800,18 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
     `admin:org` scope he added to this Mac's `gh` login (`gh auth refresh -h github.com -r admin:org`). Steps 2-4
     wait for his yes. This Mac already runs another runner as a service from `~/actions-runner` (not set up
     here, not touched).
+  - **The repo moved (2026-12-15):** Nadav transferred it to `Nadav-Krashin-Org/fitme` after the ranking fix's
+    Staging build 205 reached TestFlight. Secrets (`ASC_*`), the `APPLE_TEAM_ID` variable, the three
+    environments and their rules, Actions permissions and the approval rule for first-time contributors all
+    came across unchanged (compared by
+    name before and after). This checkout's `origin` points at the new address. Pages moved to
+    https://nadav-krashin-org.github.io/fitme/ (old address 404s: GitHub doesn't redirect Pages). Nadav chose
+    to change the links rather than keep the old address ("only like 3 people installed the app"): the app's
+    privacy and support links, the pages' "open an issue" links and the docs now use the new address. Builds
+    before this change link to a page that's gone. App Store Connect is his: the Privacy Policy URL can be
+    changed now (App Privacy); the support and marketing URLs only with the next version.
+  - **The runner group** now allows only `Nadav-Krashin-Org/fitme/.github/workflows/pipeline.yml@refs/heads/main`
+    (runner-test removed from it). The `ci-runner` user, its runner and the workflow switch are next.
 - **The closet replay** (`make closet-replay FILE=<.fitmecloset> OUT=<folder outside any checkout>`): runs every
   occasion at 3/9/18/25/32°, dry and in rain, plus "Outfits with this" for each mid layer and jacket at 3° and 9°,
   on the export and on the demo closet, and writes `closet-replay.md` (owner-only) with six kinds of finding and what

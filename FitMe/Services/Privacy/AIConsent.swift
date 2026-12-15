@@ -233,6 +233,6 @@ struct ConsentGatedAccess: ClaudeAccess {
 /// Where FitMe's privacy policy and support page live (GitHub Pages, built from `site/`).
 enum PrivacyLinks {
     // Statically valid literals; cannot fail.
-    static let policy = URL(string: "https://nadavkrashin.github.io/fitme/privacy.html")!
-    static let support = URL(string: "https://nadavkrashin.github.io/fitme/support.html")!
+    static let policy = URL(string: "https://nadav-krashin-org.github.io/fitme/privacy.html")!
+    static let support = URL(string: "https://nadav-krashin-org.github.io/fitme/support.html")!
 }

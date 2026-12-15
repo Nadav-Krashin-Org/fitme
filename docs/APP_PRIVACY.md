@@ -3,8 +3,8 @@
 What to enter under App Store Connect → FitForMe → App Privacy. Keep this in sync with
 [`FitMe/PrivacyInfo.xcprivacy`](../FitMe/PrivacyInfo.xcprivacy) and [`site/privacy.html`](../site/privacy.html).
 
-**Privacy policy URL:** https://nadavkrashin.github.io/fitme/privacy.html
-**Support URL:** https://nadavkrashin.github.io/fitme/support.html
+**Privacy policy URL:** https://nadav-krashin-org.github.io/fitme/privacy.html
+**Support URL:** https://nadav-krashin-org.github.io/fitme/support.html
 
 **Do you or your third-party partners collect data from this app?** Yes. "Collect" means it leaves the device and
 is kept longer than needed to answer the request. Anthropic (Claude), Google (studio photos) and the proxy's usage

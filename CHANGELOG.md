@@ -5,6 +5,8 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **The privacy policy and support links point to their new address**
+  (https://nadav-krashin-org.github.io/fitme/); the old one no longer works.
 - **When your closet can't dress the occasion, Today says what it takes** instead of "Nothing suits", for example
   "Nothing in your closet is dressy enough for Formal yet: it takes dress trousers, dress shoes, and a blazer or
   suit jacket", or "Your dress shoes are in the laundry." Under it are the closest outfits your closet makes,
