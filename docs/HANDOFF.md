@@ -2821,7 +2821,10 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
     login item for `ci-runner` prepared, and `/Users/Shared/fitme-runner-handover.sh`. Nadav runs that script
     with sudo (it creates the standard account `ci-runner`, refuses an admin one, moves the runner into its
     home, installs the login item, checks it can't read `/Users/atlas`), then logs in as CI runner once and
-    switches back. The runner is offline until then. No workflow uses `fitme-mini` yet.
+    switches back. Done the same evening: the script ran, and the runner was online as `ci-runner`
+    (fast user switching had to be turned on first; it was off). The Mac logs in to atlas
+    automatically after a restart but not `ci-runner`: after a restart the runner is offline until someone
+    logs in as CI runner. No workflow uses `fitme-mini` yet.
 - **The closet replay** (`make closet-replay FILE=<.fitmecloset> OUT=<folder outside any checkout>`): runs every
   occasion at 3/9/18/25/32°, dry and in rain, plus "Outfits with this" for each mid layer and jacket at 3° and 9°,
   on the export and on the demo closet, and writes `closet-replay.md` (owner-only) with six kinds of finding and what
