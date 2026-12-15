@@ -2812,6 +2812,9 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
     changed now (App Privacy); the support and marketing URLs only with the next version.
   - **The runner group** now allows only `Nadav-Krashin-Org/fitme/.github/workflows/pipeline.yml@refs/heads/main`
     (runner-test removed from it). The `ci-runner` user, its runner and the workflow switch are next.
+  - **The main account's home folder is owner-only** (`chmod 700 /Users/atlas`, Nadav's yes, 2026-12-15): it
+    was 750 with group `staff`, which every standard account is in, so `ci-runner` could have read most of it,
+    `~/.claude` included. Not yet checked from inside `ci-runner` (that account didn't exist yet).
 - **The closet replay** (`make closet-replay FILE=<.fitmecloset> OUT=<folder outside any checkout>`): runs every
   occasion at 3/9/18/25/32°, dry and in rain, plus "Outfits with this" for each mid layer and jacket at 3° and 9°,
   on the export and on the demo closet, and writes `closet-replay.md` (owner-only) with six kinds of finding and what
