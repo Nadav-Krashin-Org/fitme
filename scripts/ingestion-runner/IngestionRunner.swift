@@ -44,7 +44,7 @@ enum IngestionRunner {
             let files = try FileManager.default.contentsOfDirectory(at: input, includingPropertiesForKeys: nil)
                 .filter { isPhotoName($0.lastPathComponent) && options.includes($0.lastPathComponent) }
                 .sorted { $0.lastPathComponent < $1.lastPathComponent }
-            let heading = "Live run through \(RunnerServices.stagingProxy.host() ?? "the staging proxy"), " +
+            let heading = "Live run through \(StagingAccess.proxy.host() ?? "the staging proxy"), " +
                 "\(files.count) photos from \(input.path)."
             records = try await each(files, named: \.lastPathComponent, heading: heading, out: out) { run, file in
                 try await run.live(file, services: services, tagOnly: tagOnly)

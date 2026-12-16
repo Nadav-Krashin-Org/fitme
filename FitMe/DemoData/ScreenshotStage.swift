@@ -134,5 +134,12 @@ final class ScreenshotConsent: AIConsentStoring, Sendable {
     func writeStudio(_ consent: AIConsent) {
         studio.withLock { $0 = consent }
     }
+
+    /// Never asked: the screenshots show no try-on.
+    func readTryOn() -> AIConsent {
+        .notAsked
+    }
+
+    func writeTryOn(_: AIConsent) {}
 }
 #endif

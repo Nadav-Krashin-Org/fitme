@@ -51,6 +51,16 @@ enum AppEnvironment: String, Sendable {
         #endif
     }
 
+    /// Whether this build shows try-on at all: FitMe β only, until the owner says it may reach the App Store. The
+    /// production proxy answers 404 on its routes either way.
+    static var offersTryOn: Bool {
+        #if STAGING
+        true
+        #else
+        false
+        #endif
+    }
+
     /// Whether this run is the app hosting unit tests: then nothing is sent at launch. The test host opens the
     /// Simulator's own store, where photos may be waiting and studio photos allowed, and would send them for real.
     static var isHostingTests: Bool {

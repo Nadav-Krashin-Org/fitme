@@ -13,24 +13,29 @@ extension ImagePipeline {
     static func facesSeenByVision(in image: CGImage) -> Int? {
         let faces = VNDetectFaceRectanglesRequest()
         do {
-            // On the CPU: in the Simulator the default device fails every time ("Could not create inference context",
-            // Vision error 9), which would keep every crop there from being sent. The CPU answers there and on a phone.
-            let cpu = try faces.supportedComputeStageDevices[.main]?.first { device in
-                if case .cpu = device {
-                    true
-                } else {
-                    false
-                }
-            }
-            if let cpu {
-                faces.setComputeDevice(cpu, for: .main)
-            }
+            try runOnCPU(faces)
             try VNImageRequestHandler(cgImage: image).perform([faces])
         } catch {
             Logger.imagePipeline.notice("Face detection failed: \(String(describing: error))")
             return nil
         }
         return faces.results?.count
+    }
+
+    /// Has `request` run on the CPU: in the Simulator the default device fails every time ("Could not create inference
+    /// context", Vision error 9), which would keep every crop there from being sent. The CPU answers there and on a
+    /// phone.
+    static func runOnCPU(_ request: VNRequest) throws {
+        let cpu = try request.supportedComputeStageDevices[.main]?.first { device in
+            if case .cpu = device {
+                true
+            } else {
+                false
+            }
+        }
+        if let cpu {
+            request.setComputeDevice(cpu, for: .main)
+        }
     }
 
     /// Whether the encoded crop may be sent: read back as it would be uploaded, and found to have no face.

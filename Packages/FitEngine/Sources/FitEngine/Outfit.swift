@@ -66,6 +66,12 @@ public struct Outfit: Identifiable, Hashable, Sendable {
         items + extras
     }
 
+    /// The pieces in the order they're put on and listed: base first (of two tops the one worn over, then the one
+    /// under it), then layers from the inside out, then shoes, then the extras.
+    public var wearingOrder: [Item] {
+        [top ?? onePiece, innerTop, bottom, midLayer, outerwear, shoes].compactMap(\.self) + extras
+    }
+
     /// The clothes and shoes, joined: extras finish an outfit without making it a different one, so a saved, worn or
     /// hidden outfit is the same outfit whatever bag goes with it.
     public var id: String {

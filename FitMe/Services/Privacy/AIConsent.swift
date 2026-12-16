@@ -11,7 +11,9 @@ enum AIConsent: String, Sendable {
 
 /// The general permission, and the stylist chat's own: the chat sends more (what the user writes, and photos that
 /// may show them), so it has its own switch. Studio photos send photos of clothes to another company's AI
-/// (Google's), so they have their own too. A no to either outlives any later yes to Claude.
+/// (Google's), so they have their own too. A no to either outlives any later yes to Claude. Try-on sends a photo of the
+/// user, face and body, to both companies: it has its own answer too, and unlike the others nothing gives it but its
+/// own question.
 protocol AIConsentStoring: Sendable {
     func read() -> AIConsent
     func write(_ consent: AIConsent)
@@ -19,9 +21,16 @@ protocol AIConsentStoring: Sendable {
     func writeChat(_ consent: AIConsent)
     func readStudio() -> AIConsent
     func writeStudio(_ consent: AIConsent)
+    func readTryOn() -> AIConsent
+    func writeTryOn(_ consent: AIConsent)
 }
 
 extension AIConsentStoring {
+    /// Claude checks every try-on, so it needs Claude on as well as its own yes. Every try-on send checks this.
+    var tryOnMaySend: Bool {
+        read() == .allowed && readTryOn() == .allowed
+    }
+
     /// A studio photo is drawn from the piece Claude found in the photo (its box), so it needs Claude on as well as
     /// its own yes. Every studio send checks this.
     var studioMaySend: Bool {
@@ -38,6 +47,7 @@ struct UserDefaultsAIConsent: AIConsentStoring {
     static let studioKey = "studioConsentWithCheck"
     /// The answer to the studio question before the Claude check: a no stays a no, a yes is asked again.
     static let earlierStudioKey = "studioConsent"
+    static let tryOnKey = "tryOnConsent"
     var suiteName: String?
 
     private var defaults: UserDefaults {
@@ -75,10 +85,20 @@ struct UserDefaultsAIConsent: AIConsentStoring {
             defaults.set(consent.rawValue, forKey: Self.earlierStudioKey)
         }
     }
+
+    func readTryOn() -> AIConsent {
+        defaults.string(forKey: Self.tryOnKey).flatMap(AIConsent.init(rawValue:)) ?? .notAsked
+    }
+
+    func writeTryOn(_ consent: AIConsent) {
+        defaults.set(consent.rawValue, forKey: Self.tryOnKey)
+    }
 }
 
-/// The choices as the UI sees them. One explanation turns all three on at once (the owner, 2026-12-10: "everything is
-/// on by default"); each is changeable in Settings, under AI and privacy.
+/// The choices as the UI sees them. One explanation turns Claude, the chat and studio photos on at once (the owner,
+/// 2026-12-10: "everything is on by default"); each is changeable in Settings, under AI and privacy. Try-on is the
+/// exception, on purpose: it sends a photo of the user, so the explanation's Continue never answers it, and it is
+/// never among the features an explanation is owed for.
 @MainActor
 @Observable
 final class AIConsentModel {
@@ -86,6 +106,8 @@ final class AIConsentModel {
     /// Kept when Claude is turned off, so turning it on again brings the chat back as it was.
     private(set) var chatConsent: AIConsent
     private(set) var studioConsent: AIConsent
+    /// Answered only by `answerTryOn`, from try-on's own question.
+    private(set) var tryOnConsent: AIConsent
     private let store: any AIConsentStoring
 
     init(store: any AIConsentStoring) {
@@ -93,6 +115,17 @@ final class AIConsentModel {
         consent = store.read()
         chatConsent = store.readChat()
         studioConsent = store.readStudio()
+        tryOnConsent = store.readTryOn()
+    }
+
+    /// Claude on, and try-on allowed (see `AIConsentStoring.tryOnMaySend`).
+    var tryOnMaySend: Bool {
+        isAllowed && tryOnConsent == .allowed
+    }
+
+    func answerTryOn(allowed: Bool) {
+        tryOnConsent = allowed ? .allowed : .declined
+        store.writeTryOn(tryOnConsent)
     }
 
     var isStudioAllowed: Bool {

@@ -100,7 +100,7 @@ struct OutfitDetailView: View {
                         }
                     }
                     VStack(alignment: .leading, spacing: 4) {
-                        ForEach(Self.wearingOrder(outfit)) { item in
+                        ForEach(outfit.wearingOrder) { item in
                             pieceRow(item, record: recordsByID[item.id])
                             if let swapping = offered, swappingPiece == item {
                                 options(
@@ -306,20 +306,6 @@ extension OutfitDetailView {
         }
         guard option.innerTop != nil else { return nil }
         return swapped == current.innerTop ? option.innerTop : option.top
-    }
-
-    /// Base first (of two tops the one worn over, then the one under it), then layers from the inside out, then
-    /// shoes, then the extras.
-    static func wearingOrder(_ outfit: Outfit) -> [Item] {
-        [
-            outfit.top ?? outfit.onePiece,
-            outfit.innerTop,
-            outfit.bottom,
-            outfit.midLayer,
-            outfit.outerwear,
-            outfit.shoes,
-        ]
-        .compactMap(\.self) + outfit.extras
     }
 
     /// The outfit as the closet has it now: each piece with its tags of today (it can be edited from here, with the

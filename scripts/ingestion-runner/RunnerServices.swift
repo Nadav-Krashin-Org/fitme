@@ -5,9 +5,6 @@ import os
 /// The app's own Claude and studio clients, pointed at the staging proxy the way the Simulator reaches it: no App
 /// Attest, a stable install ID instead (only the staging proxy accepts that).
 struct RunnerServices {
-    /// Statically valid literal; cannot fail.
-    static let stagingProxy = URL(string: "https://fitme-claude-proxy-staging.krashin23.workers.dev")!
-
     let tagger: ClaudeTaggingService
     let studio: ProxyStudio
     let judge: StudioJudgeAgain
@@ -15,53 +12,17 @@ struct RunnerServices {
     let timings: TimingTransport
 
     static func live() throws -> RunnerServices {
-        let secrets = InMemorySecretStore()
-        try secrets.write(installID(), for: .installID)
         let consent = RunnerConsent()
-        let transport = TimingTransport()
-        let access = ProxyAccess(base: stagingProxy, attest: NoAppAttest(), secrets: secrets, transport: transport)
+        let transport = TimingTransport(path: "v1/studio")
+        let access = try StagingAccess.make(installFolder: "FitMe Ingestion Runner", transport: transport)
         let client = ClaudeClient(access: ConsentGatedAccess(inner: access, consent: consent), transport: transport)
-        let endpoint = stagingProxy.appending(path: "v1/studio")
+        let endpoint = StagingAccess.proxy.appending(path: "v1/studio")
         return RunnerServices(
             tagger: ClaudeTaggingService(client: client),
             studio: ProxyStudio(endpoint: endpoint, access: access, transport: transport, consent: consent),
             judge: StudioJudgeAgain(endpoint: endpoint, access: access, transport: transport),
             timings: transport
         )
-    }
-
-    /// The runner's install ID, kept outside the checkout so every run counts against one staging allowance.
-    private static func installID() throws -> String {
-        let folder = try FileManager.default
-            .url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
-            .appending(path: "FitMe Ingestion Runner")
-        let file = folder.appending(path: "install-id")
-        if let stored = try? String(contentsOf: file, encoding: .utf8), UUID(uuidString: stored) != nil {
-            return stored
-        }
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let id = UUID().uuidString
-        try id.write(to: file, atomically: true, encoding: .utf8)
-        return id
-    }
-}
-
-/// A Mac has no App Attest for a command-line tool: requests carry the install ID, as from the Simulator.
-struct NoAppAttest: AppAttesting {
-    var isSupported: Bool {
-        false
-    }
-
-    func generateKey() async throws -> String {
-        throw RunnerError.missing("App Attest")
-    }
-
-    func attestKey(_: String, clientDataHash _: Data) async throws -> Data {
-        throw RunnerError.missing("App Attest")
-    }
-
-    func generateAssertion(_: String, clientDataHash _: Data) async throws -> Data {
-        throw RunnerError.missing("App Attest")
     }
 }
 
@@ -84,6 +45,13 @@ struct RunnerConsent: AIConsentStoring {
     }
 
     func writeStudio(_: AIConsent) {}
+
+    /// This runner sends no photo of anyone.
+    func readTryOn() -> AIConsent {
+        .declined
+    }
+
+    func writeTryOn(_: AIConsent) {}
 }
 
 /// Tagging's whole answer, kept so a replay can crop to the same box: `TaggedReading` drops the box and the turn.
@@ -131,36 +99,6 @@ struct SavedTagger: TaggingService {
 
     func tag(jpeg _: Data, listing _: String?) async throws -> TaggedPhoto {
         saved.tagged
-    }
-}
-
-/// `URLSession`, keeping the proxy's timing headers from the last studio answer (never its body).
-final class TimingTransport: HTTPTransport {
-    struct Timings: Codable {
-        /// Google's drawing, from the request's start, in milliseconds.
-        var drawMilliseconds: Double?
-        var judgeMilliseconds: Double?
-        var judgeTokens: Int?
-    }
-
-    private let last = OSAllocatedUnfairLock(initialState: Timings())
-
-    var timings: Timings {
-        last.withLock { $0 }
-    }
-
-    func send(_ request: URLRequest) async throws -> (Data, URLResponse) {
-        let (data, response) = try await URLSession.shared.data(for: request)
-        if request.url?.path.hasSuffix("v1/studio") == true, let http = response as? HTTPURLResponse {
-            let header = { (name: String) in http.value(forHTTPHeaderField: name) }
-            let timings = Timings(
-                drawMilliseconds: header("x-fitme-draw-ms").flatMap(Double.init),
-                judgeMilliseconds: header("x-fitme-judge-ms").flatMap(Double.init),
-                judgeTokens: header("x-fitme-judge-tokens").flatMap(Int.init)
-            )
-            last.withLock { $0 = timings }
-        }
-        return (data, response)
     }
 }
 

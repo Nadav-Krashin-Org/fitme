@@ -284,7 +284,7 @@ struct PreviewTemperatureUnit: TemperatureUnitStoring {
     func write(_: TemperatureUnit) {}
 }
 
-/// Previews act as if the user already allowed Claude, the chat and studio photos.
+/// Previews act as if the user already allowed Claude, the chat, studio photos and try-on.
 struct PreviewConsent: AIConsentStoring {
     func read() -> AIConsent {
         .allowed
@@ -303,5 +303,11 @@ struct PreviewConsent: AIConsentStoring {
     }
 
     func writeStudio(_: AIConsent) {}
+
+    func readTryOn() -> AIConsent {
+        .allowed
+    }
+
+    func writeTryOn(_: AIConsent) {}
 }
 #endif

@@ -208,7 +208,7 @@ struct LayeredTopsAppTests {
     @Test func aPairIsShownShirtFirstAndSaidInOneLine() throws {
         let worn = try pair()
 
-        #expect(OutfitDetailView.wearingOrder(worn).map(\.id) == ["t06", "t01", "b04", "s03"])
+        #expect(worn.wearingOrder.map(\.id) == ["t06", "t01", "b04", "s03"])
         #expect(OutfitCard.title(for: worn) == "White oxford shirt with beige chinos")
         #expect(OutfitCard.supportingPieces(for: worn) == "White crew tee · Brown suede loafers")
         #expect(OutfitDetailView.howToWear(worn) == nil)
@@ -233,7 +233,7 @@ struct LayeredTopsAppTests {
 
         let reason = try #require(OutfitScorer.reasons(for: worn, context: nil, sayingWeather: true).first)
         #expect(OutfitExplanation.clause(for: reason, unit: .celsius) == "White crew tee under the black henley")
-        #expect(OutfitDetailView.wearingOrder(worn).map(\.id) == ["x-henley", "t01", "b04", "s03"])
+        #expect(worn.wearingOrder.map(\.id) == ["x-henley", "t01", "b04", "s03"])
         #expect(OutfitCard.title(for: worn) == "Black henley with beige chinos")
         #expect(OutfitCard.supportingPieces(for: worn) == "White crew tee · Brown suede loafers")
         #expect(OutfitDetailView.howToWear(worn) == nil)

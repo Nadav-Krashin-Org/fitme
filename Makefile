@@ -14,7 +14,7 @@ DESTINATION = platform=iOS Simulator,name=$(SIMULATOR)
 XCODEBUILD := xcodebuild -project $(PROJECT) -derivedDataPath $(DERIVED)
 
 .PHONY: help bootstrap project open format lint test test-engine test-app test-proxy build-runner ingestion-run \
-	build-replay test-replay closet-replay verify-release screenshots icons release usage clean print-simulator
+	build-tryon-runner tryon-run build-replay test-replay closet-replay verify-release screenshots icons release usage clean print-simulator
 
 help: ## List targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F ':.*## ' '{printf "  %-16s %s\n", $$1, $$2}'
@@ -36,7 +36,7 @@ lint: ## Check formatting and lint (what CI runs)
 	swiftformat --lint .
 	swiftlint lint --strict --quiet
 
-test: test-engine test-proxy test-app build-runner test-replay ## Run all tests, and build the Mac tools
+test: test-engine test-proxy test-app build-runner build-tryon-runner test-replay ## Run all tests, and build the Mac tools
 
 test-engine: ## FitEngine package tests (fast, no simulator)
 	cd Packages/FitEngine && swift test
@@ -61,6 +61,18 @@ ingestion-run: build-runner ## The app's photo pipeline on a folder: PHOTOS=<dir
 	@test -n "$(PHOTOS)" -o -n "$(findstring --replay,$(ARGS))" || { echo "PHOTOS=<folder> is required"; exit 1; }
 	@test -n "$(OUT)" || { echo "OUT=<folder> is required"; exit 1; }
 	"$(RUNNER)" $(if $(PHOTOS),--photos "$(PHOTOS)") --out "$(OUT)" $(ARGS)
+
+TRYON_RUNNER := $(DERIVED)/Build/Products/Release/TryOnRunner
+
+build-tryon-runner: project ## Build the try-on runner (macOS), so a change to the app's try-on code can't break it unseen
+	$(PIPEFAIL) $(XCODEBUILD) -scheme TryOnRunner -configuration Release -destination 'platform=macOS' build \
+		| xcbeautify
+
+# The set file, its photos and the output stay outside every checkout; the runner refuses otherwise.
+tryon-run: build-tryon-runner ## Try-ons on staging: SET=<set.json> OUT=<dir>; a dry run unless ARGS="--live --max <n>"
+	@test -n "$(SET)" || { echo "SET=<set.json> is required"; exit 1; }
+	@test -n "$(OUT)" || { echo "OUT=<folder> is required"; exit 1; }
+	"$(TRYON_RUNNER)" --set "$(SET)" --out "$(OUT)" $(ARGS)
 
 REPLAY := $(DERIVED)/Build/Products/Release/ClosetReplay
 

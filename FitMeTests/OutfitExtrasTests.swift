@@ -54,7 +54,7 @@ struct OutfitExtrasTests {
                 == "With navy canvas tote, charcoal wool scarf, and brown leather belt"
         )
         #expect(try OutfitCard.finishingTouches(for: demo("t07", "b04", "s03")) == nil)
-        #expect(OutfitDetailView.wearingOrder(outfit).map(\.id) == ["t07", "b04", "s03", "x02", "x07"])
+        #expect(outfit.wearingOrder.map(\.id) == ["t07", "b04", "s03", "x02", "x07"])
         #expect(try OutfitDetailView.role(of: item("x07")) == "Belt")
     }
 

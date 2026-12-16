@@ -61,10 +61,10 @@ struct ShortOverLongAppTests {
     /// way they are worn; one top is still a "Top".
     @Test func theTwoTopsRowsSayWhichIsWornOverWhich() throws {
         let worn = try teeOverHenley()
-        #expect(OutfitDetailView.wearingOrder(worn).map(\.name) == [
+        #expect(worn.wearingOrder.map(\.name) == [
             "Black graphic tee", "Cream waffle henley", "Beige chinos", "Brown suede loafers",
         ])
-        #expect(OutfitDetailView.wearingOrder(worn).map { OutfitDetailView.role(of: $0, in: worn) } == [
+        #expect(worn.wearingOrder.map { OutfitDetailView.role(of: $0, in: worn) } == [
             "Worn over", "Worn under", "Bottoms", "Shoes",
         ])
 
