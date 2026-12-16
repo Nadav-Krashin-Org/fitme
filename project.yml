@@ -134,6 +134,7 @@ targets:
       - path: FitMe/Services/ImagePipeline/ImagePipeline+CloseUp.swift
       - path: FitMe/Services/ImagePipeline/ImagePipeline+Turning.swift
       - path: FitMe/Services/ImagePipeline/ImagePipeline+Faces.swift
+      - path: FitMe/Services/ImagePipeline/ImagePipeline+Back.swift
       - path: FitMe/Services/ImagePipeline/PhotoReading.swift
       - path: FitMe/Services/ImagePipeline/PhotoCorrection.swift
       - path: FitMe/Services/ImagePipeline/SubjectInstances.swift
@@ -182,6 +183,7 @@ targets:
       - path: FitMe/Services/ImagePipeline/ImagePipeline+CloseUp.swift
       - path: FitMe/Services/ImagePipeline/ImagePipeline+Turning.swift
       - path: FitMe/Services/ImagePipeline/ImagePipeline+Faces.swift
+      - path: FitMe/Services/ImagePipeline/ImagePipeline+Back.swift
       - path: FitMe/Services/ImagePipeline/PhotoReading.swift
       - path: FitMe/Services/ImagePipeline/PhotoCorrection.swift
       - path: FitMe/Services/ImagePipeline/SubjectInstances.swift

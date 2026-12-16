@@ -156,6 +156,13 @@ struct PreviewTaggingService: TaggingService {
     }
 }
 
+/// Every back is plain, instantly.
+struct PreviewBackTagger: BackTagging {
+    func readBack(jpeg _: Data, name _: String, category _: ItemCategory) async throws -> BackLook {
+        BackLook(pattern: .solid, isStatement: false)
+    }
+}
+
 /// Mild and dry, instantly.
 struct PreviewWeatherService: WeatherProviding {
     var locationAccess: LocationAccess {

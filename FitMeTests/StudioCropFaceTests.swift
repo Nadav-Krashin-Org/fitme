@@ -156,19 +156,3 @@ struct StudioCropFaceTests {
         #expect(ImagePipeline.facesSeenByVision(in: image) == 0)
     }
 }
-
-/// The red channel of each pixel in the image's top row.
-private func topRow(of image: CGImage) -> [UInt8] {
-    var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
-    guard let context = CGContext(
-        data: &bytes,
-        width: image.width,
-        height: image.height,
-        bitsPerComponent: 8,
-        bytesPerRow: image.width * 4,
-        space: CGColorSpaceCreateDeviceRGB(),
-        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-    ) else { return [] }
-    context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
-    return (0 ..< image.width).map { bytes[$0 * 4] }
-}

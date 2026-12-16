@@ -21,6 +21,8 @@ struct ItemEditorSections: View {
     /// Set on the item screen only: a top gets a Sleeves row, where the owner says what the name doesn't. A piece
     /// under review has nobody's correction yet.
     var editsSleeves = false
+    /// Set on the item screen only, for a piece with a photo of its back: rows for how the back looks.
+    var backLook: BackLookEdit?
     /// Set on the item screen only: the Colors row names the colors and opens a picker. Review and Store Check show
     /// the colors as they were measured.
     var editColors: (() -> Void)?
@@ -63,6 +65,9 @@ struct ItemEditorSections: View {
                 Toggle(isOn: $item.isStatement) {
                     Text("Statement piece")
                     Text("Draws the eye on its own. FitMe prefers one in an outfit, not two.")
+                }
+                if let backLook {
+                    BackLookRows(edit: backLook, front: item)
                 }
                 // Not for metal: what a photo measures on it is a reflection, and its Metal says what it looks like.
                 if let editColors, !item.isJudgedByMetal {

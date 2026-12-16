@@ -243,7 +243,7 @@ private struct TripHeadline: View {
                 .font(.subheadline)
                 .foregroundStyle(Theme.terracotta)
             }
-            if let repeats = TripPlanner.repeatsNote(for: details.outfits, itemsByID: itemsByID) {
+            if let repeats = TripPlanner.repeatsNote(for: details, itemsByID: itemsByID) {
                 Label(repeats, systemImage: "arrow.uturn.backward")
                     .font(.subheadline)
                     .foregroundStyle(Theme.butterInk)
@@ -307,7 +307,7 @@ private struct TripOutfitCard: View {
                 }
                 if planned.repeatsAPiece {
                     Badge(
-                        text: "Repeats a \(TripPlanner.repeatedPiece(in: planned, itemsByID: itemsByID))",
+                        text: "Repeats \(TripPlanner.repeatedPiece(in: planned, of: details, itemsByID: itemsByID))",
                         tint: (Theme.butter, Theme.butterInk)
                     )
                 }

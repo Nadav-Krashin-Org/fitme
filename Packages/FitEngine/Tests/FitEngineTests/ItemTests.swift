@@ -18,6 +18,7 @@ struct ItemTests {
         ("fabric", { $0.fabric = $0.fabric == .wool ? .linen : .wool }),
         ("metal", { $0.metal = $0.metal == .gold ? .silver : .gold }),
         ("ownerSleeve", { $0.ownerSleeve = $0.ownerSleeve == .long ? .short : .long }),
+        ("backLook", { $0.backLook = BackLook(pattern: .graphic, isStatement: $0.backLook == nil) }),
         ("isAvailable", { $0.isAvailable.toggle() }),
         ("wearCount", { $0.wearCount += 1 }),
         ("lastWorn", { $0.lastWorn = Date(timeIntervalSince1970: 0) }),

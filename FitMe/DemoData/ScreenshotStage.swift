@@ -14,13 +14,20 @@ enum ScreenshotStage {
     }
 
     /// The app's services with steady weather, an empty calendar, Claude already allowed, a canned stylist chat,
-    /// canned readings for "Before you buy", canned studio photos and temperatures in Celsius. Adding clothes keeps
-    /// the live tagger. Studio photos ask their question as in the app, so it can be seen.
+    /// canned readings for "Before you buy" and for a back photo, canned studio photos and temperatures in Celsius.
+    /// Adding clothes keeps the live tagger. Studio photos ask their question as in the app, so it can be seen.
     static func dependencies(_ live: AppDependencies) -> AppDependencies {
         var stage = live
         stage.weather = SteadyWeather()
         stage.stylistChat = ScreenshotStylistChat()
         stage.storeCheckTagger = ScreenshotStoreTagger()
+        // Its detectors always see a piece alone: the Simulator's may not answer, which would keep every demo
+        // back "not read yet". Nothing is sent here whatever they say, since the reading is canned.
+        stage.backReader = BackPhotoReader(
+            processor: ImagePipeline(findPeople: { _ in .nobody }, findFaces: { _ in 0 }),
+            tagger: ScreenshotBackTagger(),
+            access: live.claudeAccess
+        )
         stage.calendar = EmptyCalendar()
         stage.aiConsent = ScreenshotConsent()
         stage.temperatureUnits = ScreenshotTemperatureUnit()

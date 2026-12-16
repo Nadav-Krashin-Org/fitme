@@ -39,3 +39,24 @@ func corner(of photo: CGImage) throws -> [UInt8] {
     try #require(drawn)
     return Array(rgba.prefix(3))
 }
+
+/// The red channel of each pixel in the image's top row.
+func topRow(of image: CGImage) -> [UInt8] {
+    redRow(0, of: image)
+}
+
+/// The red channel of each pixel in row `y` of the image, counted from the top.
+func redRow(_ y: Int, of image: CGImage) -> [UInt8] {
+    var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
+    guard let context = CGContext(
+        data: &bytes,
+        width: image.width,
+        height: image.height,
+        bitsPerComponent: 8,
+        bytesPerRow: image.width * 4,
+        space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+    ) else { return [] }
+    context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    return (0 ..< image.width).map { bytes[(y * image.width + $0) * 4] }
+}

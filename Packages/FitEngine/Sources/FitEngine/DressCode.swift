@@ -51,7 +51,22 @@ extension Rules {
         if !partial, requiresJacket(context), outfit.onePiece == nil, (outfit.midLayer?.formality ?? 0) < 4 {
             result.append(.occasionMismatch)
         }
+        if let top = outfit.top, isLeftOutForItsBack(top, context: context) {
+            result.append(.occasionMismatch)
+        }
         return result
+    }
+
+    /// Whether `top`, worn as the top that's seen, has a back the occasion's dress code leaves out: the code is asked
+    /// about the top as it looks from behind (`suitsDressCode`), so whatever it leaves out by the front (a graphic
+    /// top from a date and smart casual, a graphic or statement one from work) it leaves out by the back. Also
+    /// under a layer, which comes off. A tee under a shirt never shows its back, and is worn there whatever is on
+    /// it, so this is asked of the outfit's `top` and not of every piece: a piece is still eligible by its front.
+    ///
+    /// True of a partial outfit as of a finished one: its top is the one that's seen from the first step of the
+    /// search (two tops are searched apart, as a pair), and no piece added later hides a back for good.
+    static func isLeftOutForItsBack(_ top: Item, context: OutfitContext) -> Bool {
+        top.backLook != nil && !suitsDressCode(top.seenFromBehind, context: context)
     }
 
     /// Menswear formal is a suit or a jacket and trousers. Womenswear formal is complete without one, and a closet

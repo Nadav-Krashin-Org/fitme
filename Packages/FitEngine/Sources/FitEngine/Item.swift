@@ -169,6 +169,18 @@ public struct ItemColor: Codable, Hashable, Sendable {
     }
 }
 
+/// How the back of a piece looks, where it differs from the front: a plain tee with a large print across the
+/// shoulders. Only what the rules read of a look, and no colors: a back view goes by the front's (`BackView`).
+public struct BackLook: Codable, Hashable, Sendable {
+    public var pattern: ItemPattern
+    public var isStatement: Bool
+
+    public init(pattern: ItemPattern, isStatement: Bool) {
+        self.pattern = pattern
+        self.isStatement = isStatement
+    }
+}
+
 /// A piece of clothing in the closet.
 public struct Item: Identifiable, Codable, Hashable, Sendable {
     public var id: String
@@ -202,6 +214,9 @@ public struct Item: Identifiable, Codable, Hashable, Sendable {
     /// The sleeve length the owner set by hand for a top whose name doesn't say it, or says it wrong. Nil when they
     /// didn't, as for every piece from before it could be set: the sleeve is then read from the name (`sleeve`).
     public var ownerSleeve: Sleeve?
+    /// The look of the piece's back, read from a photo of it or set by the owner. Nil when it isn't known, as for
+    /// every piece without a photo of its back: the piece then counts the same from both sides (`BackView`).
+    public var backLook: BackLook?
     /// False while the item is in the laundry or otherwise unavailable.
     public var isAvailable: Bool
     public var wearCount: Int
@@ -223,6 +238,7 @@ public struct Item: Identifiable, Codable, Hashable, Sendable {
         fabric: Fabric? = nil,
         metal: MetalTone? = nil,
         ownerSleeve: Sleeve? = nil,
+        backLook: BackLook? = nil,
         isAvailable: Bool = true,
         wearCount: Int = 0,
         lastWorn: Date? = nil
@@ -243,6 +259,7 @@ public struct Item: Identifiable, Codable, Hashable, Sendable {
         self.fabric = fabric
         self.metal = metal
         self.ownerSleeve = ownerSleeve
+        self.backLook = backLook
         self.isAvailable = isAvailable
         self.wearCount = wearCount
         self.lastWorn = lastWorn
@@ -250,7 +267,8 @@ public struct Item: Identifiable, Codable, Hashable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case id, name, category, subcategory, colors, pattern, formality, warmth, fit
-        case isStatement, styleTags, waterResistant, fabric, metal, ownerSleeve, isAvailable, wearCount, lastWorn
+        case isStatement, styleTags, waterResistant, fabric, metal, ownerSleeve, backLook
+        case isAvailable, wearCount, lastWorn
     }
 
     /// Optional fields fall back to defaults so hand-written fixtures and AI tagging output stay short.
@@ -272,6 +290,7 @@ public struct Item: Identifiable, Codable, Hashable, Sendable {
             fabric: c.decodeIfPresent(Fabric.self, forKey: .fabric),
             metal: c.decodeIfPresent(MetalTone.self, forKey: .metal),
             ownerSleeve: c.decodeIfPresent(Sleeve.self, forKey: .ownerSleeve),
+            backLook: c.decodeIfPresent(BackLook.self, forKey: .backLook),
             isAvailable: c.decodeIfPresent(Bool.self, forKey: .isAvailable) ?? true,
             wearCount: c.decodeIfPresent(Int.self, forKey: .wearCount) ?? 0,
             lastWorn: c.decodeIfPresent(Date.self, forKey: .lastWorn)
@@ -295,7 +314,8 @@ public struct Item: Identifiable, Codable, Hashable, Sendable {
             && colors == other.colors && pattern == other.pattern && formality == other.formality
             && warmth == other.warmth && fit == other.fit && isStatement == other.isStatement
             && styleTags == other.styleTags && waterResistant == other.waterResistant && fabric == other.fabric
-            && metal == other.metal && ownerSleeve == other.ownerSleeve && isAvailable == other.isAvailable
+            && metal == other.metal && ownerSleeve == other.ownerSleeve && backLook == other.backLook
+            && isAvailable == other.isAvailable
     }
 
     public func hash(into hasher: inout Hasher) {
@@ -352,8 +372,10 @@ public struct Item: Identifiable, Codable, Hashable, Sendable {
     }
 
     /// Worn at most once between washes on a trip: the top or one-piece, and any statement piece of clothing (a
-    /// repeated red trouser reads as "the same outfit again" even with a different shirt). Extras repeat freely.
+    /// repeated red trouser reads as "the same outfit again" even with a different shirt), whichever side the
+    /// statement is on: trousers or a jacket with a loud back are remembered from behind. Extras repeat freely.
     public var isWornOncePerCycle: Bool {
-        category == .top || category == .onePiece || (isStatement && category.isCore)
+        let isStatementEitherSide = isStatement || backLook?.isStatement == true
+        return category == .top || category == .onePiece || (isStatementEitherSide && category.isCore)
     }
 }

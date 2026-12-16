@@ -142,35 +142,65 @@ extension TripPlanner {
     /// wear (`Item.isWornOncePerCycle`), walking the days in order.
     static func markingRepeats(in details: TripDetails, items: [Item]) -> TripDetails {
         let byID = Dictionary(items.map { ($0.id, $0) }) { first, _ in first }
-        let cycleLength = details.laundry.everyNDays ?? max(details.days.count, 1)
         var updated = details
-        var usedByCycle: [Int: Set<String>] = [:]
-        for index in updated.outfits.indices
-            .sorted(by: { updated.outfits[$0].dayIndex < updated.outfits[$1].dayIndex }) {
-            let cycle = updated.outfits[index].dayIndex / cycleLength
-            let oncePerCycle = updated.outfits[index].itemIDs.filter { byID[$0]?.isWornOncePerCycle == true }
-            updated.outfits[index].repeatsAPiece = !usedByCycle[cycle, default: []].isDisjoint(with: oncePerCycle)
-            usedByCycle[cycle, default: []].formUnion(oncePerCycle)
+        for (index, again) in zip(updated.outfits.indices, wornAgain(in: details, itemsByID: byID)) {
+            updated.outfits[index].repeatsAPiece = !again.isEmpty
         }
         return updated
     }
 
-    /// What a repeated outfit wears again, in the trip's words: the dress of an outfit built on one, otherwise its
-    /// top.
-    static func repeatedPiece(in planned: PlannedOutfit, itemsByID: [String: Item]) -> String {
-        planned.itemIDs.contains { itemsByID[$0]?.category == .onePiece } ? "dress" : "top"
+    /// For each outfit of the trip, in the trip's order: its pieces kept to one wear between washes that an earlier
+    /// day of the same laundry cycle already wore.
+    private static func wornAgain(in details: TripDetails, itemsByID: [String: Item]) -> [Set<String>] {
+        let cycleLength = details.laundry.everyNDays ?? max(details.days.count, 1)
+        var again = [Set<String>](repeating: [], count: details.outfits.count)
+        var usedByCycle: [Int: Set<String>] = [:]
+        for index in details.outfits.indices
+            .sorted(by: { details.outfits[$0].dayIndex < details.outfits[$1].dayIndex }) {
+            let cycle = details.outfits[index].dayIndex / cycleLength
+            let oncePerCycle = details.outfits[index].itemIDs.filter { itemsByID[$0]?.isWornOncePerCycle == true }
+            again[index] = usedByCycle[cycle, default: []].intersection(oncePerCycle)
+            usedByCycle[cycle, default: []].formUnion(oncePerCycle)
+        }
+        return again
+    }
+
+    /// What a repeated outfit wears again, in the trip's words and ready to follow "repeats": "a top", "trousers".
+    /// The piece that is worn again, which isn't always the top: statement trousers, or a jacket with a print across
+    /// its back, are kept to one wear too, and the outfit that repeats them may have a fresh top on. When several
+    /// are, the one the outfit is built on (the dress or the top) is named.
+    static func repeatedPiece(in planned: PlannedOutfit, of details: TripDetails, itemsByID: [String: Item]) -> String {
+        let again = details.outfits.firstIndex(of: planned)
+            .map { wornAgain(in: details, itemsByID: itemsByID)[$0] } ?? []
+        // A plan marked before the closet changed may have no piece to name: the outfit's own, as it always said.
+        let pieces = again.isEmpty ? Set(planned.itemIDs) : again
+        let kinds: [ItemCategory] = [.onePiece, .top, .bottom, .midLayer, .outerwear, .shoes]
+        let named = kinds.lazy.compactMap { kind in
+            planned.itemIDs.lazy.compactMap { itemsByID[$0] }.first { pieces.contains($0.id) && $0.category == kind }
+        }.first
+        return switch named?.category {
+        case .onePiece: "a dress"
+        case .bottom: named?.isSkirt == true ? "a skirt" : "trousers"
+        case .midLayer: "a layer"
+        case .outerwear: "a jacket"
+        case .shoes: "shoes"
+        default: "a top"
+        }
     }
 
     /// The trip's line about outfits that repeat a piece before the wash, or nil when none do.
-    static func repeatsNote(for outfits: [PlannedOutfit], itemsByID: [String: Item]) -> String? {
-        let repeating = outfits.filter(\.repeatsAPiece)
+    static func repeatsNote(for details: TripDetails, itemsByID: [String: Item]) -> String? {
+        let repeating = details.outfits.filter(\.repeatsAPiece)
         guard !repeating.isEmpty else { return nil }
-        // "a top", "a dress", or "a top or a dress".
-        let piece = Set(repeating.map { repeatedPiece(in: $0, itemsByID: itemsByID) }).sorted(by: >)
-            .joined(separator: " or a ")
+        // "a top", "a dress", "a top or a dress", "a top or trousers".
+        let said = Set(repeating.map { repeatedPiece(in: $0, of: details, itemsByID: itemsByID) })
+        let pieces = ["a top", "a dress", "a skirt", "trousers", "a layer", "a jacket", "shoes"].filter(said.contains)
+        let piece = pieces.joined(separator: " or ")
+        // Trousers and shoes are "they".
+        let washed = pieces.contains { !$0.hasPrefix("a ") } ? "they're" : "it's"
         let count = repeating.count
-        return "\(count) outfit\(count == 1 ? "" : "s") repeat\(count == 1 ? "s" : "") a \(piece) before it's washed. "
-            + "Add a \(piece), or plan laundry."
+        return "\(count) outfit\(count == 1 ? "" : "s") repeat\(count == 1 ? "s" : "") \(piece) before \(washed) "
+            + "washed. Add \(piece), or plan laundry."
     }
 }
 

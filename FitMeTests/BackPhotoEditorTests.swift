@@ -7,6 +7,7 @@ import Testing
 /// The back photo on the item screen: a new one replaces the old only once it's ready, and a Remove (or a newer
 /// photo) asked while one is being prepared wins.
 @MainActor
+@Suite(.timeLimit(.minutes(1)))
 struct BackPhotoEditorTests {
     private let old = Data("the back as it was".utf8)
     private let new = Data("a new back".utf8)
@@ -14,10 +15,16 @@ struct BackPhotoEditorTests {
     private let container = try! Persistence.makeInMemoryContainer()
     /// Shared by every item screen, as the app's is.
     private let changes = BackPhotoChanges()
+    /// A kept photo is read next (`BackPhotoReadingTests`); these tests are about the photo.
+    private let reader = BackPhotoReader(
+        processor: FakePhotoProcessor(),
+        tagger: FakeBackTagger(),
+        access: .proxy
+    )
 
     @Test func theOldPhotoStaysUntilTheNewOneIsReady() async throws {
         let record = try piece(back: old)
-        let editor = BackPhotoEditor(changes: changes)
+        let editor = BackPhotoEditor(changes: changes, reader: reader)
         let gate = Gate()
 
         let pending = editor.replace(on: record) {
@@ -25,11 +32,11 @@ struct BackPhotoEditorTests {
             return new
         }
         // While the new one is being prepared, not before that has started.
-        await gate.waitForArrivals(1)
+        await bounded { await gate.waitForArrivals(1) }
         #expect(record.backPhoto == old)
 
         gate.open()
-        await pending.value
+        await settled(pending)
         #expect(record.backPhoto == new)
         #expect(editor.problem == nil)
     }
@@ -37,7 +44,7 @@ struct BackPhotoEditorTests {
     /// A library photo can take a while to load: removing the back meanwhile must not have it come back.
     @Test func aPhotoArrivingAfterARemoveDoesntBringItBack() async throws {
         let record = try piece(back: old)
-        let editor = BackPhotoEditor(changes: changes)
+        let editor = BackPhotoEditor(changes: changes, reader: reader)
         let gate = Gate()
 
         let pending = editor.replace(on: record) {
@@ -48,7 +55,7 @@ struct BackPhotoEditorTests {
         #expect(record.backPhoto == nil)
 
         gate.open()
-        await pending.value
+        await settled(pending)
         #expect(record.backPhoto == nil)
     }
 
@@ -56,18 +63,18 @@ struct BackPhotoEditorTests {
     /// over the photo still on its way from the old one.
     @Test func aPhotoFromAScreenLeftDoesntOutliveARemoveOnTheNextOne() async throws {
         let record = try piece(back: old)
-        let left = BackPhotoEditor(changes: changes)
-        let reopened = BackPhotoEditor(changes: changes)
+        let left = BackPhotoEditor(changes: changes, reader: reader)
+        let reopened = BackPhotoEditor(changes: changes, reader: reader)
         let gate = Gate()
 
         let pending = left.replace(on: record) {
             await gate.pass()
             return new
         }
-        await gate.waitForArrivals(1)
+        await bounded { await gate.waitForArrivals(1) }
         reopened.remove(from: record)
         gate.open()
-        await pending.value
+        await settled(pending)
 
         #expect(record.backPhoto == nil)
     }
@@ -75,18 +82,18 @@ struct BackPhotoEditorTests {
     /// The same, with a photo picked on the new screen: the one it shows is the one kept.
     @Test func aPhotoFromAScreenLeftDoesntReplaceOnePickedOnTheNextOne() async throws {
         let record = try piece(back: nil)
-        let left = BackPhotoEditor(changes: changes)
-        let reopened = BackPhotoEditor(changes: changes)
+        let left = BackPhotoEditor(changes: changes, reader: reader)
+        let reopened = BackPhotoEditor(changes: changes, reader: reader)
         let gate = Gate()
 
         let pending = left.replace(on: record) {
             await gate.pass()
             return old
         }
-        await gate.waitForArrivals(1)
-        await reopened.replace(on: record) { new }.value
+        await bounded { await gate.waitForArrivals(1) }
+        await settled(reopened.replace(on: record) { new })
         gate.open()
-        await pending.value
+        await settled(pending)
 
         #expect(record.backPhoto == new)
     }
@@ -97,14 +104,14 @@ struct BackPhotoEditorTests {
         let other = try piece(back: old, id: "t1")
         let gate = Gate()
 
-        let pending = BackPhotoEditor(changes: changes).replace(on: record) {
+        let pending = BackPhotoEditor(changes: changes, reader: reader).replace(on: record) {
             await gate.pass()
             return new
         }
-        await gate.waitForArrivals(1)
-        BackPhotoEditor(changes: changes).remove(from: other)
+        await bounded { await gate.waitForArrivals(1) }
+        BackPhotoEditor(changes: changes, reader: reader).remove(from: other)
         gate.open()
-        await pending.value
+        await settled(pending)
 
         #expect(record.backPhoto == new)
         #expect(other.backPhoto == nil)
@@ -112,25 +119,25 @@ struct BackPhotoEditorTests {
 
     @Test func aNewerPhotoWinsOverASlowerEarlierOne() async throws {
         let record = try piece(back: nil)
-        let editor = BackPhotoEditor(changes: changes)
+        let editor = BackPhotoEditor(changes: changes, reader: reader)
         let gate = Gate()
 
         let slow = editor.replace(on: record) {
             await gate.pass()
             return old
         }
-        await editor.replace(on: record) { new }.value
+        await settled(editor.replace(on: record) { new })
         gate.open()
-        await slow.value
+        await settled(slow)
 
         #expect(record.backPhoto == new)
     }
 
     @Test func aPhotoThatCantBeUsedSaysSoAndKeepsTheOldOne() async throws {
         let record = try piece(back: old)
-        let editor = BackPhotoEditor(changes: changes)
+        let editor = BackPhotoEditor(changes: changes, reader: reader)
 
-        await editor.replace(on: record) { throw ImagePipelineError.unreadableImage }.value
+        await settled(editor.replace(on: record) { throw ImagePipelineError.unreadableImage })
 
         #expect(editor.problem == .unusable)
         #expect(record.backPhoto == old)
@@ -139,9 +146,9 @@ struct BackPhotoEditorTests {
     /// Kept at once, not when the item screen is left: it's on disk for the next launch.
     @Test func theBackIsSavedRightAway() async throws {
         let record = try piece(back: nil)
-        let editor = BackPhotoEditor(changes: changes)
+        let editor = BackPhotoEditor(changes: changes, reader: reader)
 
-        await editor.replace(on: record) { new }.value
+        await settled(editor.replace(on: record) { new })
 
         #expect(!container.mainContext.hasChanges)
         let saved = try container.mainContext.fetch(FetchDescriptor<ItemRecord>()).first
@@ -151,7 +158,7 @@ struct BackPhotoEditorTests {
     /// A piece deleted while its photo was being prepared gets nothing, and nothing goes wrong.
     @Test func aPieceDeletedMeanwhileIsLeftAlone() async throws {
         let record = try piece(back: nil)
-        let editor = BackPhotoEditor(changes: changes)
+        let editor = BackPhotoEditor(changes: changes, reader: reader)
         let gate = Gate()
 
         let pending = editor.replace(on: record) {
@@ -161,7 +168,7 @@ struct BackPhotoEditorTests {
         container.mainContext.delete(record)
         try container.mainContext.save()
         gate.open()
-        await pending.value
+        await settled(pending)
 
         #expect(editor.problem == nil)
         #expect(try container.mainContext.fetchCount(FetchDescriptor<ItemRecord>()) == 0)

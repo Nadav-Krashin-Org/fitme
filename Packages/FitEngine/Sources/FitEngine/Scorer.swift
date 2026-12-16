@@ -50,9 +50,10 @@ public struct OutfitScorer: Sendable {
     public func score(_ outfit: Outfit, context: OutfitContext, partial: Bool = false) -> ScoreBreakdown {
         let core = outfit.items
         let w = weights
+        let looks = patternAndStatement(of: outfit)
         var b = ScoreBreakdown(
             color: Self.colorHarmony(outfit, palette: context.palette),
-            pattern: Self.patternBalance(core),
+            pattern: looks.pattern,
             formality: Self.formalityCohesion(core),
             occasion: Self.occasionFit(core, occasion: context.occasion),
             weather: partial ? Self.partialWeatherFit(outfit, context: context)
@@ -63,7 +64,7 @@ public struct OutfitScorer: Sendable {
             clash: Self.clash(outfit, context: context),
             layerFit: Self.layerFit(outfit),
             fit: Self.fitBalance(outfit),
-            statement: Self.statementBudget(core),
+            statement: looks.statement,
             affinity: context.profile?.affinityScore(core, on: context.date) ?? 0.5,
             preference: context.profile?.preferences.score(core) ?? 0.5,
             novelty: Self.novelty(core, on: context.date),

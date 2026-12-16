@@ -29,9 +29,23 @@ final class ItemRecord: StudioPhotoHolding {
 
     /// Original photo (JPEG) and the item cut out on a transparent square (PNG). Stored outside the database file.
     @Attribute(.externalStorage) var photo: Data?
-    /// A photo of the piece's back (JPEG), shown beside the front on its screen. Nothing styles, colors or tags the
-    /// piece from it. Nil when there isn't one, as for every piece from before it could be added.
+    /// A photo of the piece's back (JPEG), shown beside the front on its screen. Its pattern, and whether it's a
+    /// statement, are read from it (`backLook`); the piece's colors and every other tag stay the front's. Nil when
+    /// there isn't one, as for every piece from before it could be added.
     @Attribute(.externalStorage) var backPhoto: Data?
+    /// Which back photo is stored: new each time one is kept (`BackPhotoEditor`), so a reading that was started on
+    /// a photo since replaced or removed is recognised and dropped. Nil without a back photo, and for one kept
+    /// before backs were read.
+    var backPhotoRevision: String?
+    /// What was read from the back photo (`backReading`). Written only by the reading, the two together. Nil until
+    /// the photo is read, as for every piece from before backs were.
+    var backPattern: ItemPattern?
+    var backIsStatement: Bool?
+    /// What the owner said the back looks like on the item screen (`ownerBackLook`), when the reading was wrong or
+    /// couldn't be made. Written only by that choice, the two together; they win over the reading, as `ownerColors`
+    /// do over the measured colors. Nil when not set.
+    var ownerBackPattern: ItemPattern?
+    var ownerBackIsStatement: Bool?
     /// The cutout shown: the phone's, or the studio photo (see `StudioPhotoHolding`). Pieces from before studio
     /// photos have only this.
     @Attribute(.externalStorage) var cutout: Data?
@@ -86,7 +100,8 @@ final class ItemRecord: StudioPhotoHolding {
     }
 
     /// Copies everything the user can edit, but for the sleeve he chose, which only his own choice changes
-    /// (`applyEdits`): tags from a shop's page know nothing of it. Identity, photos and wear history stay as they are.
+    /// (`applyEdits`): tags from a shop's page know nothing of it. Identity, photos and wear history stay as they are,
+    /// and so does the back's look, which is the back photo's and changes only with it or by the owner's own choice.
     func update(from item: Item) {
         name = item.name
         category = item.category
@@ -160,6 +175,37 @@ final class ItemRecord: StudioPhotoHolding {
         item(colors: currentColors)
     }
 
+    /// What Claude read from the back photo. Both fields or neither.
+    var backReading: BackLook? {
+        get { Self.look(backPattern, backIsStatement) }
+        set {
+            backPattern = newValue?.pattern
+            backIsStatement = newValue?.isStatement
+        }
+    }
+
+    /// What the owner said the back looks like. Both fields or neither.
+    var ownerBackLook: BackLook? {
+        get { Self.look(ownerBackPattern, ownerBackIsStatement) }
+        set {
+            ownerBackPattern = newValue?.pattern
+            ownerBackIsStatement = newValue?.isStatement
+        }
+    }
+
+    /// The look the piece's back goes by in outfits: the owner's, else the reading. Nil without a back photo, and
+    /// while its photo is neither read nor described: the piece then counts by its front from both sides. Nil too
+    /// for a piece whose back outfits don't count (a bag that was filed as a top when its back was read).
+    var backLook: BackLook? {
+        guard backPhoto != nil, category.isSeenFromBehind else { return nil }
+        return ownerBackLook ?? backReading
+    }
+
+    private static func look(_ pattern: ItemPattern?, _ isStatement: Bool?) -> BackLook? {
+        guard let pattern, let isStatement else { return nil }
+        return BackLook(pattern: pattern, isStatement: isStatement)
+    }
+
     /// The colors the piece goes by: the owner's pick, else the latest photo's.
     var currentColors: [StoredColor] {
         ownerColors ?? colors
@@ -182,6 +228,7 @@ final class ItemRecord: StudioPhotoHolding {
             fabric: fabric,
             metal: metal,
             ownerSleeve: ownerSleeve,
+            backLook: backLook,
             isAvailable: isAvailable,
             wearCount: wearCount,
             lastWorn: lastWorn

@@ -54,7 +54,11 @@ struct ItemDetailView: View {
 
             // Its own row too, for the same reason.
             Section {
-                BackPhotoControls(record: record, changes: dependencies.backPhotoChanges)
+                BackPhotoControls(
+                    record: record,
+                    changes: dependencies.backPhotoChanges,
+                    reader: dependencies.backReader
+                )
             }
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
@@ -65,7 +69,11 @@ struct ItemDetailView: View {
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets())
 
-            ItemEditorSections(item: $editable.item, editsSleeves: true) { isPickingColors = true }
+            ItemEditorSections(
+                item: $editable.item,
+                editsSleeves: true,
+                backLook: BackLookEdit(record: record, reader: dependencies.backReader)
+            ) { isPickingColors = true }
 
             Section {
                 Toggle("Available (not in the laundry)", isOn: $editable.item.isAvailable)
@@ -116,6 +124,9 @@ struct ItemDetailView: View {
         .onChange(of: record.ownerColors) { showColors() }
         // A back photo just added or replaced is shown; with it removed, the front is all there is.
         .onChange(of: record.backPhoto) { photoSide = record.backPhoto == nil ? .front : .back }
+        // The back's look is the record's own, changed there by its rows and by a reading that lands: the copy
+        // follows it, so "Outfits with this" counts it.
+        .onChange(of: record.backLook) { editable.item.backLook = record.backLook }
     }
 
     private var header: some View {

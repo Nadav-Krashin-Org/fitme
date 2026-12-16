@@ -5,6 +5,14 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **A piece's back photo counts in outfits.** Claude reads the back's pattern, and whether it draws the eye, from a
+  photo of the piece alone: a plain tee with a big print across the back is no longer counted as plain. FitMe
+  counts the print against the outfit's other loud ones, doesn't suggest it for a date or work where the back
+  shows, and on trips wears it once between washes. A back under a jacket still counts, since the jacket comes
+  off. Set the back yourself on the item's screen if the reading is wrong. A photo that shows a person isn't sent;
+  set the back yourself for those. Colors still go by the front.
+- **A trip's repeat note names what repeats**, for example "repeats trousers before they're washed", not always "a
+  top".
 - **The privacy policy and support links point to their new address**
   (https://nadav-krashin-org.github.io/fitme/); the old one no longer works.
 - **When your closet can't dress the occasion, Today says what it takes** instead of "Nothing suits", for example

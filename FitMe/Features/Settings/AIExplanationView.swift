@@ -25,7 +25,8 @@ struct AIExplanationView: View {
                     symbol: "tag",
                     title: "Fills in the details",
                     detail: "Photos of clothes you add or check before you buy, and the shop page you pick with Find "
-                        + "online, go to Claude, Anthropic's AI, to name each piece and tag its colors, fit and fabric."
+                        + "online, go to Claude, Anthropic's AI, to name each piece and tag its colors, fit and "
+                        + "fabric. A photo you add of a piece's back goes too, cut out, to read the back's pattern."
                 )
                 ConsentPoint(
                     symbol: "camera.aperture",
@@ -38,9 +39,9 @@ struct AIExplanationView: View {
                 ConsentPoint(
                     symbol: "bubble.left.and.text.bubble.right",
                     title: "The stylist",
-                    detail: "For its picks and bag checks, Claude gets descriptions of your clothes, your taste, the "
-                        + "occasion, the weather and the trip. In the chat it also gets what you write, the "
-                        + "conversation so far, and photos you attach, which may show you."
+                    detail: "For its picks and bag checks, Claude gets descriptions of your clothes, a back's "
+                        + "pattern included, your taste, the occasion, the weather and the trip. In the chat it also "
+                        + "gets what you write, the conversation so far, and photos you attach, which may show you."
                 )
                 Text(
                     "Your calendar's event titles never leave your iPhone, and the weather only uses your "

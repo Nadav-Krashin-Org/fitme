@@ -94,11 +94,17 @@ public extension ClosetAnalyzer {
     /// colors) still counts. A watch or jewelry judged by its metal (`Item.isJudgedByMetal`) is never compared by the
     /// colors measured on it, which are reflections: the same metal is the same color; an unknown metal could be any,
     /// so the same type of piece counts; and one with no metal, judged by its colors, is never like one with metal.
+    ///
+    /// The same from behind too (`Item.seenFromBehind`): a plain tee with a print across the shoulders is kept out
+    /// of days a plain one is worn on, so it isn't like a shop piece, which has only the look its photo shows. Two
+    /// pieces with the same back are alike.
     /// In closet order.
     internal static func playingTheSamePart(in closet: [Item], as candidate: Item) -> [Item] {
         closet.filter { item in
             guard item.category == candidate.category, item.isSkirt == candidate.isSkirt,
                   item.pattern == candidate.pattern, item.isStatement == candidate.isStatement,
+                  item.seenFromBehind.pattern == candidate.seenFromBehind.pattern,
+                  item.seenFromBehind.isStatement == candidate.seenFromBehind.isStatement,
                   abs(item.formality - candidate.formality) <= 1, abs(item.warmth - candidate.warmth) <= 1
             else { return false }
             switch (item.isJudgedByMetal, candidate.isJudgedByMetal) {

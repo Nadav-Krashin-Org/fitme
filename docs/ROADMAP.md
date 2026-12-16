@@ -137,6 +137,10 @@ Goal: at least 70% of top-5 suggestions rated "I'd wear that" over two weeks.
       examples").
     - [x] "Use today's weather" on Today after the temperature or rain was changed by hand.
     - [x] A back photo for an item (shown beside the front on its screen; carried in closet exports).
+    - [x] The back photo counts in outfits (2026-12-16): Claude reads the back's pattern and statement from the
+      piece alone; scoring, dress code, extras and trip washing judge each outfit from behind too. Not checked on a
+      phone: Vision's person and face checks on a real back photo.
+    - [ ] Back colors in color harmony (left out for now, Nadav 2026-12-16).
   - [ ] "Outfits with this" on the item screen shows a faint mark where its chevron should be (before batch 4 too).
   - [ ] At larger text Today's "Mixed" color chip breaks as "Mixe / d" (not checked against earlier builds).
   - Batch 3 (Nadav, 2026-12-15: "usually a tee under an open shirt", a tee under a pulled-on long sleeve also

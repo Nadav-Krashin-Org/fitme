@@ -37,6 +37,8 @@ struct AppDependencies: Sendable {
     let exportVisibility: any ClosetExportVisibility
     /// The order pieces' back photos were changed in, shared by every item screen.
     let backPhotoChanges = BackPhotoChanges()
+    /// Reads the look of a piece's back from its back photo, once for every item screen.
+    var backReader: BackPhotoReader
 
     static func live() -> AppDependencies {
         let secrets = KeychainSecretStore(service: Bundle.main.bundleIdentifier ?? "FitMe")
@@ -72,13 +74,14 @@ struct AppDependencies: Sendable {
         )
         let openMeteo = OpenMeteoTripWeather(transport: URLSession.shared)
         let tagger = ClaudeTaggingService(client: claude)
+        let photoProcessor = ImagePipeline()
         return AppDependencies(
             secrets: secrets,
             claudeAccess: accessKind,
             aiConsent: consent,
             temperatureUnits: UserDefaultsTemperatureUnit(),
             outfitGenerator: OutfitGenerator(),
-            photoProcessor: ImagePipeline(),
+            photoProcessor: photoProcessor,
             tagger: tagger,
             storeCheckTagger: tagger,
             studio: studio,
@@ -94,7 +97,8 @@ struct AppDependencies: Sendable {
             calendar: EventKitCalendar(),
             camera: CameraService(),
             thumbnails: ThumbnailCache(),
-            exportVisibility: AppEnvironment.current.closetExportVisibility()
+            exportVisibility: AppEnvironment.current.closetExportVisibility(),
+            backReader: .live(processor: photoProcessor, claude: claude, access: accessKind)
         )
     }
 
@@ -165,7 +169,8 @@ struct AppDependencies: Sendable {
             calendar: PreviewCalendar(),
             camera: PreviewCamera(),
             thumbnails: ThumbnailCache(),
-            exportVisibility: FixedExportVisibility(shows: true)
+            exportVisibility: FixedExportVisibility(shows: true),
+            backReader: BackPhotoReader(processor: ImagePipeline(), tagger: PreviewBackTagger(), access: .ownKey)
         )
     }
     #endif
@@ -173,4 +178,15 @@ struct AppDependencies: Sendable {
 
 extension EnvironmentValues {
     @Entry var dependencies = AppDependencies.live()
+}
+
+extension BackPhotoReader {
+    /// The app's own: backs read by Claude, through the client everything sent to Claude goes through.
+    nonisolated static func live(
+        processor: any PhotoProcessing,
+        claude: ClaudeClient,
+        access: ClaudeAccessKind
+    ) -> BackPhotoReader {
+        BackPhotoReader(processor: processor, tagger: ClaudeBackTagger(client: claude), access: access)
+    }
 }

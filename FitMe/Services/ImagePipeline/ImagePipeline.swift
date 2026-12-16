@@ -42,6 +42,9 @@ protocol PhotoProcessing: Sendable {
     /// A cut-out piece's colors (a transparent PNG, like `studioCutout`), measured as a phone cutout's are. Empty
     /// when it can't be read or shows nothing.
     func colors(ofCutout cutout: Data) async -> [ItemColor]
+    /// The piece in a photo of its back, alone on white (a JPEG): what may be sent to have the back read. Throws a
+    /// `BackPhotoRefusal` when the photo may show a person or what the piece lies on, or nothing can be picked out.
+    func pieceAloneOnWhite(in photo: Data) async throws -> Data
 }
 
 enum ImagePipelineError: Error {
@@ -83,7 +86,7 @@ struct ImagePipeline: PhotoProcessing {
     /// to about 1.0 with its margin), and would send the scene rather than the piece close up. A piece big in the
     /// frame still counts as close up, with what's around it: Nadav's cream shearling crops to 0.70 of its photo, and
     /// he agreed to that being sent.
-    private static let largestCrop = 0.85
+    static let largestCrop = 0.85
     /// Lifted things covering more than this share of the photo have the surface under the piece in them.
     private static let mostLifted = 0.5
     /// Vision rarely finds more; a cluttered photo isn't worth a mask per thing in it.
@@ -387,6 +390,12 @@ struct ImagePipeline: PhotoProcessing {
         ))
         guard let result = context.makeImage() else { throw ImagePipelineError.encodingFailed }
         return result
+    }
+
+    /// A cutout (`ProcessedPhoto.cutoutPNG`) on white, as a JPEG: only what was cut out, where `taggingJPEG` holds
+    /// everything lifted from the photo. For a back photo (`pieceAloneOnWhite`).
+    static func onWhite(cutout: Data) throws -> Data {
+        try encode(squared(decode(cutout), side: cutoutSide, background: .white), as: .jpeg)
     }
 
     /// Downsampled pixels for color extraction. With a cutout, only the item's (opaque) pixels count; without one,

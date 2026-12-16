@@ -5,6 +5,34 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-16: A back photo counts in outfits (supersedes "2026-12-14: A back photo is only shown")
+
+- **Decision:** a back photo is read by Claude for the back's pattern and whether it's a statement, and outfits
+  count it. The reading is kept beside the front's tags (`backPattern`, `backIsStatement`); the front's tags are
+  never rewritten. The owner can set the back on the item screen (`ownerBackPattern`, `ownerBackIsStatement`),
+  which wins, like `ownerColors`. Only clothes and shoes are read; an extra's back photo is only shown.
+- **Rules:** the engine judges each outfit from the front and from behind: as worn, with the jacket off, and with
+  the jacket and mid layer off. A layer hides the backs under it, and a top worn under another top never shows its
+  back. One picture, the worst, decides pattern balance and the statement budget together. Dress codes leave out a
+  top whose back they'd leave out from the front (date, smart casual, work), only when that back can show. Extras
+  budgets are checked per picture. A statement back makes a piece "worn once between washes" on trips. With no back
+  readings every score is the same as before (pinned by recorded baselines of both test closets).
+- **Privacy:** only the piece cut out on white is sent. Nothing is sent when Vision sees a person anywhere in the
+  photo, a face in what would be sent, or a cutout over 85% of the frame, or when the photo was removed or
+  replaced meanwhile (the read is cancelled, including while it is being signed). Every read goes through the AI
+  consent check.
+- **Why:** a plain-front tee with a big back print counted as plain. Nadav approved the plan with: read new backs
+  automatically, no back colors for now, a covered back counts once its layer can come off, a statement back means
+  worn once on trips, and no "Read N backs" button ("Build without button": he has no back photos yet).
+- **Rejected:** reading back colors (later, if wanted); checking every piece's back for dress code rather than the
+  seen top's (mirrors the front rule); sending worn back photos with the wearer's body but no face, as fronts do
+  (the plan said "never the wearer"; his call to loosen).
+- **Consequences:** one tagging use per back photo read, out of the monthly allowance (500 production, 200
+  Staging); the cost per read isn't measured. Worn back photos stay unread and are set by hand. A photo from before
+  this change is read only when the owner taps "Read the back".
+
+---
+
 ### 2026-12-16: "Lint & test" runs on the Mac mini for pushes to main
 
 - **Decision:** the repo moved to the free org `Nadav-Krashin-Org`, whose runner group limits the Mac mini's

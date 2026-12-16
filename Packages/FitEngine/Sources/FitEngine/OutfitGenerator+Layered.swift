@@ -30,7 +30,11 @@ extension OutfitGenerator {
         let budget = Self.budget(for: kind)
         // Only tops that can go over another this way are tried against every other top: a closet of tees and
         // one henley asks about the henley's partners, not about every tee over every tee.
-        let outers = tops.filter { Layering.canBeOuter($0, of: kind) }
+        // A top whose back the dress code leaves out can't be the one that's seen (`isLeftOutForItsBack`): left
+        // out here, before the few pairs are chosen, or its pairs take the places of ones that can be worn.
+        let outers = tops.filter {
+            Layering.canBeOuter($0, of: kind) && !Rules.isLeftOutForItsBack($0, context: context)
+        }
         let partners = { (outer: Item) in
             tops.lazy.filter { inner in
                 (asked == nil || asked == outer || asked == inner)

@@ -2905,6 +2905,34 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
   of its workflow files, and one would only restate one line of config; the comment above `beta` says why the
   line is there. Nadav can ask for one.
 
+## A back photo counts in outfits (2026-12-16)
+
+- **Asked:** the dispatcher relayed it as a plan-only task; Nadav saw the plan and said "Build without button" (no
+  "Read N backs": he has no back photos yet), with the recommended choices for the rest. Supersedes DECISIONS
+  "2026-12-14: A back photo is only shown"; the new entry has the rules.
+- **Who did what:** plan drafted on Fable, reviewed by Codex (all nine points taken). Built by the fitme-builder
+  on Fable in three rounds. Reviews: mine, Codex twice and a separate Fable reviewer. The main finding, from all
+  three: the first version could send the wearer or the room. Fixed: a person anywhere in the photo, a face in
+  what would be sent, or a cutout over 85% of the frame means nothing is sent.
+- **Where:** engine `BackView.swift` (pictures from behind, worst one decides), `DressCode.swift`
+  (`isLeftOutForItsBack`), `Finishing.swift`, `PurchaseCheck.swift`, `Item.backLook`; app `BackPhotoReader`,
+  `BackTagging.swift`, `ImagePipeline+Back.swift`, `BackLookRows.swift`, `BackPhotoEditor`, `ItemRecord` (five
+  new optional fields), `TripPlanner.repeatedPiece`.
+- **Checked:** `make lint test` (engine 778, proxy 269, app tests, both replays) and `make verify-release`, run by
+  me after the last round. The no-back-look baselines were re-recorded on 3aa08c8 and match byte for byte.
+  Simulator (screenshot mode, stub reader, demo navy tee with a flat-lay back photo): the new picker text, the
+  reading landing as Graphic + statement with the front's rows unchanged, an owner choice with "Use the photo's
+  reading" and back, and Remove clearing the photo and the back rows.
+- **Not verified:**
+  - Vision's real person and face checks on a real back photo: the Simulator stage uses detectors that always
+    answer "nobody", and the tests inject answers. Needs a phone: a worn back photo should stay "not read", a
+    flat lay should be read.
+  - A real Claude reading of a back (the cost per read isn't measured either).
+  - On screen: "Back not read yet" with its reasons, an extra's back photo (old picker text, no rows), and the trip
+    note naming trousers.
+- **Left as they are (older than this change):** AI turned off while a request is being signed can still let that
+  one request through (all Claude calls); the layered pair cap runs before the extras budget.
+
 ## Next steps, in order
 
 0. **1.0.2 to the App Store, when Nadav asks:** 1.0.1 is tagged and its build uploaded, but held: he doesn't

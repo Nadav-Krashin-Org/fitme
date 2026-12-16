@@ -27,6 +27,9 @@ struct ClosetFileFixture {
         item.studioCutout = Self.photo(4)
         item.studioSource = Self.photo(5)
         item.backPhoto = Self.photo(12)
+        item.backPhotoRevision = "the back photo"
+        item.backReading = BackLook(pattern: .graphic, isStatement: true)
+        item.ownerBackLook = BackLook(pattern: .stripe, isStatement: false)
         item.ownerColors = Self.ownerColors
         item.ownerSleeve = .long
         context.insert(item)

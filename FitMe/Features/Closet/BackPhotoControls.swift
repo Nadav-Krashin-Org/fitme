@@ -10,9 +10,9 @@ struct BackPhotoControls: View {
     @State private var isChoosingSource = false
     @State private var isConfirmingRemoval = false
 
-    init(record: ItemRecord, changes: BackPhotoChanges) {
+    init(record: ItemRecord, changes: BackPhotoChanges, reader: BackPhotoReader) {
         self.record = record
-        _editor = State(initialValue: BackPhotoEditor(changes: changes))
+        _editor = State(initialValue: BackPhotoEditor(changes: changes, reader: reader))
     }
 
     var body: some View {
@@ -21,7 +21,10 @@ struct BackPhotoControls: View {
             .photoSource(
                 isPresented: $isChoosingSource,
                 title: "A photo of the back",
-                message: "It's shown beside the front on this screen. Outfits and colors still go by the front."
+                message: record.category.isSeenFromBehind
+                    ? "Claude reads the back's pattern, so outfits count it. Colors still go by the front."
+                    // An extra's back isn't counted or read.
+                    : "It's shown beside the front on this screen. Outfits and colors still go by the front."
             ) { picked in
                 editor.replace(on: record) {
                     try await picked.prepared(shot: WearPhoto.prepared, file: WearPhoto.prepared)

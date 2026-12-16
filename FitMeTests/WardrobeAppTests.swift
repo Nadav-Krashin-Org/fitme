@@ -157,19 +157,82 @@ struct WardrobeAppTests {
             Item(id: "jeans", name: "Jeans", category: .bottom, colors: [], formality: 2, warmth: 3),
             Item(id: "flats", name: "Flats", category: .shoes, colors: [], formality: 3, warmth: 2),
         ].map { ($0.id, $0) })
-        let dress = PlannedOutfit(dayIndex: 1, occasion: .casual, itemIDs: ["dress", "flats"], repeatsAPiece: true)
-        let top = PlannedOutfit(dayIndex: 2, occasion: .casual, itemIDs: ["top", "jeans", "flats"], repeatsAPiece: true)
-        let fresh = PlannedOutfit(dayIndex: 0, occasion: .casual, itemIDs: ["dress", "flats"])
+        let dress = ["dress", "flats"]
+        let top = ["top", "jeans", "flats"]
+        func trip(_ outfits: [String]...) -> TripDetails {
+            var details = TripFixtures.trip(nights: 4)
+            details.outfits = outfits.enumerated().map {
+                PlannedOutfit(dayIndex: $0.offset, occasion: .casual, itemIDs: $0.element)
+            }
+            return TripPlanner.markingRepeats(in: details, items: Array(byID.values))
+        }
 
-        #expect(TripPlanner.repeatedPiece(in: dress, itemsByID: byID) == "dress")
-        #expect(TripPlanner.repeatedPiece(in: top, itemsByID: byID) == "top")
-        #expect(TripPlanner.repeatsNote(for: [fresh], itemsByID: byID) == nil)
-        #expect(TripPlanner.repeatsNote(for: [fresh, top], itemsByID: byID)
+        let dressAgain = trip(dress, dress)
+        let both = trip(dress, top, dress, top)
+        #expect(TripPlanner.repeatedPiece(in: dressAgain.outfits[1], of: dressAgain, itemsByID: byID) == "a dress")
+        #expect(TripPlanner.repeatedPiece(in: both.outfits[3], of: both, itemsByID: byID) == "a top")
+        #expect(TripPlanner.repeatsNote(for: trip(dress, top), itemsByID: byID) == nil)
+        #expect(TripPlanner.repeatsNote(for: trip(top, top), itemsByID: byID)
             == "1 outfit repeats a top before it's washed. Add a top, or plan laundry.")
-        #expect(TripPlanner.repeatsNote(for: [fresh, dress], itemsByID: byID)
+        #expect(TripPlanner.repeatsNote(for: dressAgain, itemsByID: byID)
             == "1 outfit repeats a dress before it's washed. Add a dress, or plan laundry.")
-        #expect(TripPlanner.repeatsNote(for: [dress, top], itemsByID: byID)
+        #expect(TripPlanner.repeatsNote(for: both, itemsByID: byID)
             == "2 outfits repeat a top or a dress before it's washed. Add a top or a dress, or plan laundry.")
+    }
+
+    /// Trousers with a print down the back are worn once between washes, like a statement piece (`isWornOncePerCycle`).
+    /// The outfit that wears them again has a fresh top on: the trip names the trousers, not the top.
+    @Test func aTripNamesThePieceThatRepeats() {
+        let loud = BackLook(pattern: .graphic, isStatement: true)
+        let closet = [
+            Item(id: "tee", name: "White tee", category: .top, colors: [], formality: 2, warmth: 1),
+            Item(id: "shirt", name: "Blue shirt", category: .top, colors: [], formality: 3, warmth: 2),
+            Item(id: "polo", name: "Polo", category: .top, colors: [], formality: 3, warmth: 2),
+            Item(id: "jeans", name: "Jeans", category: .bottom, colors: [], formality: 2, warmth: 3, backLook: loud),
+            Item(id: "skirt", name: "Skirt", category: .bottom, colors: [], formality: 2, warmth: 2, isStatement: true),
+            Item(
+                id: "bomber",
+                name: "Bomber",
+                category: .outerwear,
+                colors: [],
+                formality: 2,
+                warmth: 3,
+                backLook: loud
+            ),
+            Item(id: "boots", name: "Boots", category: .shoes, colors: [], formality: 2, warmth: 3, isStatement: true),
+        ]
+        let byID = Dictionary(uniqueKeysWithValues: closet.map { ($0.id, $0) })
+        func trip(_ outfits: [String]...) -> TripDetails {
+            var details = TripFixtures.trip(nights: 4)
+            details.outfits = outfits.enumerated().map {
+                PlannedOutfit(dayIndex: $0.offset, occasion: .casual, itemIDs: $0.element)
+            }
+            return TripPlanner.markingRepeats(in: details, items: closet)
+        }
+
+        let trousers = trip(["tee", "jeans"], ["shirt", "jeans"])
+        #expect(trousers.outfits.map(\.repeatsAPiece) == [false, true])
+        #expect(TripPlanner.repeatedPiece(in: trousers.outfits[1], of: trousers, itemsByID: byID) == "trousers")
+        #expect(TripPlanner.repeatsNote(for: trousers, itemsByID: byID)
+            == "1 outfit repeats trousers before they're washed. Add trousers, or plan laundry.")
+
+        let jacket = trip(["tee", "bomber"], ["shirt", "bomber"])
+        #expect(TripPlanner.repeatedPiece(in: jacket.outfits[1], of: jacket, itemsByID: byID) == "a jacket")
+        #expect(TripPlanner.repeatsNote(for: jacket, itemsByID: byID)
+            == "1 outfit repeats a jacket before it's washed. Add a jacket, or plan laundry.")
+
+        let skirt = trip(["tee", "skirt"], ["shirt", "skirt"])
+        #expect(TripPlanner.repeatedPiece(in: skirt.outfits[1], of: skirt, itemsByID: byID) == "a skirt")
+        let shoes = trip(["tee", "boots"], ["shirt", "boots"])
+        #expect(TripPlanner.repeatedPiece(in: shoes.outfits[1], of: shoes, itemsByID: byID) == "shoes")
+
+        // Both the top and the trousers a second time: the top is named, as before.
+        let same = trip(["tee", "jeans"], ["tee", "jeans"])
+        #expect(TripPlanner.repeatedPiece(in: same.outfits[1], of: same, itemsByID: byID) == "a top")
+        // One outfit repeats a top, another the trousers.
+        let mixed = trip(["tee", "jeans"], ["tee", "skirt"], ["polo", "jeans"])
+        #expect(TripPlanner.repeatsNote(for: mixed, itemsByID: byID)
+            == "2 outfits repeat a top or trousers before they're washed. Add a top or trousers, or plan laundry.")
     }
 }
 

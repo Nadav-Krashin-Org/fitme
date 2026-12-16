@@ -135,6 +135,11 @@ struct ClaudeStylist: OutfitStylist {
         if item.isStatement {
             details.append("statement piece")
         }
+        // Only for a piece whose back is known to look its own way; the stylist reads any other as the same all
+        // round.
+        if let back = item.backLook {
+            details.append("back: \(back.pattern.title.lowercased())" + (back.isStatement ? ", statement" : ""))
+        }
         return "\(item.name) (\(item.category.title.lowercased()); \(details.joined(separator: ", ")))"
     }
 

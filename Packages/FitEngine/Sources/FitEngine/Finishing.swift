@@ -112,8 +112,9 @@ public enum Finishing {
     }
 
     /// False when no outfit built on these pieces can wear the extra: its color already clashes with one of them, or
-    /// they already use up its pattern or statement budget. Adding pieces never mends either, so an outfit search can
-    /// drop the partial outfit early. Dress code and style are judged on the finished outfit, and so is a belt's
+    /// they already use up its pattern or statement budget. Adding pieces never mends either (a back that shows
+    /// is still seen once a layer added over it comes off), so an outfit search can drop the partial outfit early.
+    /// Dress code and style are judged on the finished outfit, and so is a belt's
     /// color: shoes in its leather, which come later, settle it whatever the rest is.
     static func mayStillSuit(_ extra: Item, _ partial: Outfit, context: OutfitContext) -> Bool {
         guard keepsBudgets(extra, with: partial) else { return false }
@@ -198,10 +199,17 @@ public enum Finishing {
         return !watch.styleTags.isDisjoint(with: occasion == .sport ? [.sporty] : [.sporty, .outdoor])
     }
 
-    /// One bold pattern and one statement piece at most, counting the clothes: an extra never adds a second.
+    /// One bold pattern and one statement piece at most, counting the clothes: an extra never adds a second. In
+    /// any one picture of the outfit, front or back (`BackView.pictures`), where the extras are seen with the
+    /// clothes that show in it: a scarf is left off for a print on the back of the tee that's seen, and not for
+    /// one on a tee under a shirt, which no picture shows.
     static func keepsBudgets(_ extra: Item, with outfit: Outfit) -> Bool {
-        !(extra.pattern.isBold && outfit.allItems.contains { $0.pattern.isBold })
-            && !(extra.isStatement && outfit.allItems.contains(where: \.isStatement))
+        guard extra.pattern.isBold || extra.isStatement else { return true }
+        return BackView.pictures(of: outfit).allSatisfy { clothes in
+            let seen = clothes + outfit.extras
+            return !(extra.pattern.isBold && seen.contains { $0.pattern.isBold })
+                && !(extra.isStatement && seen.contains(where: \.isStatement))
+        }
     }
 
     // MARK: Fit

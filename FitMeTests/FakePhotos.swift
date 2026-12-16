@@ -11,6 +11,16 @@ struct FakePhotoProcessor: PhotoProcessing {
     var rejectsStudio = false
     /// The tagger's box covers nearly the whole photo (`ProcessedPhoto.isTooClose`).
     var isTooClose = false
+    /// The piece couldn't be cut out: the images hold the photo's background (`ProcessedPhoto.hasCutout`).
+    var hasCutout = true
+    /// What the piece is cut out as, when a test needs a real picture; otherwise "cutout" and the photo.
+    var cutout: Data?
+    /// What each of these photos is cut out as, when a test must tell one photo's piece from another's.
+    var cutoutsByPhoto: [Data: Data] = [:]
+    /// Why a back photo isn't made ready to send, when it isn't.
+    var backRefusal: BackPhotoRefusal?
+    /// Where a photo waits while it's processed, so a test can change the piece meanwhile.
+    var processingGate: Gate?
     /// The face detector found a face in a crop, or didn't answer.
     var cropMayShowFace = false
     /// What a kept studio photo is cut out as, when a test needs real pixels to measure; otherwise "studio" and the
@@ -24,18 +34,30 @@ struct FakePhotoProcessor: PhotoProcessing {
     let cropsChecked = OSAllocatedUnfairLock(initialState: [Data]())
 
     func process(_ imageData: Data) async throws -> ProcessedPhoto {
+        await processingGate?.pass()
         if fails {
             throw ImagePipelineError.unreadableImage
         }
         return ProcessedPhoto(
             photoJPEG: Data("photo".utf8) + imageData,
-            cutoutPNG: Data("cutout".utf8) + imageData,
+            cutoutPNG: cutoutsByPhoto[imageData] ?? cutout ?? Data("cutout".utf8) + imageData,
             taggingJPEG: imageData,
             colors: [ItemColor(hex: "#1F2A44")],
-            hasCutout: true,
+            hasCutout: hasCutout,
             studioSource: hasStudioSource ? Data("source".utf8) + imageData : nil,
             isTooClose: isTooClose
         )
+    }
+
+    /// The cutout on white, as the pipeline makes it; what the pipeline refuses is the pipeline's tests' to show
+    /// (`BackPhotoAloneTests`). `backRefusal` makes it refuse.
+    func pieceAloneOnWhite(in photo: Data) async throws -> Data {
+        let processed = try await process(photo)
+        guard processed.hasCutout else { throw BackPhotoRefusal.noCutout }
+        if let backRefusal {
+            throw backRefusal
+        }
+        return try ImagePipeline.onWhite(cutout: processed.cutoutPNG)
     }
 
     /// Marks the cutout so tests can tell the crop ran, and the turn it was given.
