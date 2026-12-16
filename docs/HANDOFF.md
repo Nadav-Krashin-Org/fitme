@@ -2829,7 +2829,14 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
     (fast user switching), switching back to atlas left the Dell on a frozen login spinner, then black; the
     logs show atlas's session on the console and unlocked, with WindowServer's "Failed to select session"
     right after. Both times only a restart helped (the second a forced one). Nadav was told not to log in as
-    CI runner again; the runner is offline and unused. How to run it without a second login is undecided.
+    CI runner again; the runner is offline and unused.
+  - **The runner now starts at boot without a login (2026-12-16):** Nadav ran
+    `/Users/Shared/fitme-runner-daemon.sh` with sudo. It first booted an iPhone 18 Pro (iOS 27.2) Simulator as
+    `ci-runner` inside that account's own background session (`launchctl asuser`; nobody logged in), then turned
+    off the login item (`….plist.disabled`) and installed `/Library/LaunchDaemons/actions.runner.Nadav-Krashin-Org.mac-mini-fitme.plist`
+    (UserName `ci-runner`). The runner came online with nobody logged in as CI runner. Nobody needs to log in
+    to that account again. Not verified yet: full app tests inside the daemon itself (the first Mac run will
+    show), and that it comes back by itself after a restart.
 - **The closet replay** (`make closet-replay FILE=<.fitmecloset> OUT=<folder outside any checkout>`): runs every
   occasion at 3/9/18/25/32°, dry and in rain, plus "Outfits with this" for each mid layer and jacket at 3° and 9°,
   on the export and on the demo closet, and writes `closet-replay.md` (owner-only) with six kinds of finding and what
