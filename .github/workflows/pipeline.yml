@@ -31,6 +31,7 @@ jobs:
     # The switch: with the repo variable MAC_MINI_RUNNER set to "on", pushes to main run this job on Nadav's Mac mini
     # (self-hosted runner `fitme-mini`); unset, on GitHub's Macs. Tags, pull requests and runs started by hand stay on
     # GitHub's Macs on purpose: the runner only serves this workflow on main, and any other job would queue for a day.
+    # To turn it off: `gh variable delete MAC_MINI_RUNNER`, then cancel a run still queued for the Mac and push again.
     runs-on: >-
       ${{ (github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.MAC_MINI_RUNNER == 'on')
       && fromJSON('["self-hosted","fitme-mini"]') || 'xcode-27' }}
