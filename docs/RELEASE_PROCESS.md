@@ -68,7 +68,7 @@ How it's wired:
 
 | Job | Runs on | What it does |
 |---|---|---|
-| `checks` | every PR, every push to `main`, every tag | On tags, checks the tag matches `MARKETING_VERSION`. Boots the iOS Simulator early, best effort. Then runs `make lint`, `make test-engine`, `make test-app` (on that Simulator) and `make verify-release` (a Release build must contain no demo data). |
+| `checks` | every PR, every push to `main`, every tag (pushes to `main` on the Mac mini while `MAC_MINI_RUNNER=on`, below) | On tags, checks the tag matches `MARKETING_VERSION`. Boots the iOS Simulator early, best effort. Then runs `make lint`, `make test-engine`, `make test-app` (on that Simulator) and `make verify-release` (a Release build must contain no demo data). |
 | `proxy` | every PR, every push to `main`, every tag | Typechecks and tests the Claude proxy (`server/claude-proxy`). It doesn't deploy it: that is done by hand. |
 | `beta` | pushes to `main`, after `checks` and `proxy` | Uploads the Staging build to TestFlight (`staging` environment), only once both jobs have passed on the same commit (since 2026-12-14; before that it ran alongside them, and on 2026-12-12 a build whose tests failed reached TestFlight). If either fails, `beta` is skipped, and re-running the failed job with `gh run rerun <id> --failed` runs `beta` after it. A run cancelled by a newer push uploads nothing; the newer push's run does. A β build is out about 7 minutes after the checks end. |
 | `deploy` | `v*` tags, after `checks` and `proxy` | Uses the `production` environment, which waits for **manual approval**. Runs `scripts/deploy.sh`, which archives, re-checks Release for demo data, and uploads to TestFlight. |
@@ -81,6 +81,26 @@ What starts a run, and what stops one (2026-12-10):
 - A β upload cancelled midway may still appear in TestFlight; the next push's build has a higher build number.
 - When GitHub drops a job ("not acquired by Runner"), push again or start a fresh run; don't re-run the failed job
   of the Pages workflow (it then finds two artifacts).
+
+The Mac mini runner (since 2026-12-16):
+- With the repo variable `MAC_MINI_RUNNER` set to `on`, `checks` runs on Nadav's Mac mini for **pushes to `main`
+  only** (runner `mac-mini-fitme`, label `fitme-mini`, org `Nadav-Krashin-Org`). Pull requests, tags, runs started
+  by hand, `proxy`, `beta` and `deploy` stay on GitHub's machines; signing and App Store Connect secrets never
+  reach the Mac. The org's runner group serves only `pipeline.yml` on `main`, so anything else routed there would
+  wait in the queue.
+- The runner is the standard user `ci-runner`, started at boot by
+  `/Library/LaunchDaemons/actions.runner.Nadav-Krashin-Org.mac-mini-fitme.plist` (nobody logs in to that account;
+  logging in to it and switching back froze the screen twice). It can't use sudo, can't read `/Users/atlas`, and
+  installs nothing: Xcode (`/Applications/Xcode-27.2.0.app`) and the tools are installed by an admin, and the
+  job fails naming what's missing. Each run makes its own Simulator and deletes it, and removes the build folders.
+- A Mac run takes about 8 minutes against 45 on GitHub's Macs (2026-12-16, same checks).
+- **Turning it off** (the Mac is away, broken or being updated): `gh variable delete MAC_MINI_RUNNER`, cancel any
+  run waiting for the Mac (`gh run cancel <id>`), then push again; new runs go to GitHub. Whether re-running a
+  cancelled job picks up the change isn't known: push instead. A job waiting for an offline Mac waits up to 24 h.
+- **Updating Xcode on the Mac:** change the path in the "Use the Mac's Xcode and tools" step in the same commit.
+- **The runner itself:** official GitHub runner, updates itself. To remove it: as an admin,
+  `sudo launchctl bootout system /Library/LaunchDaemons/actions.runner.Nadav-Krashin-Org.mac-mini-fitme.plist`, then
+  remove it in the org's Settings → Actions → Runners.
 
 Signing:
 - Deploy jobs use Xcode **cloud-managed signing** with an App Store Connect API key (`-allowProvisioningUpdates`

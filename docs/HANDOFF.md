@@ -2835,8 +2835,14 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
     `ci-runner` inside that account's own background session (`launchctl asuser`; nobody logged in), then turned
     off the login item (`….plist.disabled`) and installed `/Library/LaunchDaemons/actions.runner.Nadav-Krashin-Org.mac-mini-fitme.plist`
     (UserName `ci-runner`). The runner came online with nobody logged in as CI runner. Nobody needs to log in
-    to that account again. Not verified yet: full app tests inside the daemon itself (the first Mac run will
-    show), and that it comes back by itself after a restart.
+    to that account again. Not verified yet: that it comes back by itself after a restart.
+  - **The checks run on the Mac (2026-12-16; Nadav: "Yes, build it"):** 9763fcb adds the switch (repo variable
+    `MAC_MINI_RUNNER`; plan reviewed by Codex, then the diff by me and Codex: two of four findings taken, a
+    sweep step of its own for leftover Simulators and a 25-minute limit on the Mac's app tests; rejected: runtimes
+    lacking `platform` (they have it) and keeping hosted on `@v5` with a saved token). Switch off: run 49737001103
+    hosted as before, Staging build 207. Switch on (f27178b): run 49745447203, "Lint & test" on `mac-mini-fitme`
+    in 8 minutes (45 on GitHub's Mac), app tests on its own Simulator in the daemon, Staging build 208. How to
+    turn it off is in RELEASE_PROCESS. Not tested: re-running a job queued for an offline Mac after switching off.
 - **The closet replay** (`make closet-replay FILE=<.fitmecloset> OUT=<folder outside any checkout>`): runs every
   occasion at 3/9/18/25/32°, dry and in rain, plus "Outfits with this" for each mid layer and jacket at 3° and 9°,
   on the export and on the demo closet, and writes `closet-replay.md` (owner-only) with six kinds of finding and what

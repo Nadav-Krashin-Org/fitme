@@ -5,6 +5,20 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-16: "Lint & test" runs on the Mac mini for pushes to main
+
+- **Decision:** the repo moved to the free org `Nadav-Krashin-Org`, whose runner group limits the Mac mini's
+  runner to `pipeline.yml` on `main`. Behind the repo variable `MAC_MINI_RUNNER`, `checks` runs there for pushes to
+  `main` only; pull requests, tags, manual runs and both TestFlight uploads stay on GitHub's machines. The runner
+  is the non-admin `ci-runner`, started at boot by a LaunchDaemon (no login), and installs nothing.
+- **Why:** GitHub's Macs were slow (45 minutes for the checks) and twice dropped the job. Nadav: "60 min + org",
+  "Go ahead with the move", "Yes, build it". On the Mac the same checks take about 8 minutes.
+- **Rejected:** a login session for `ci-runner` (switching back to atlas froze the screen twice); running the
+  runner as atlas (code from main would read everything of his).
+- **Consequences:** a push waits while the Mac is off (up to 24 h) unless the switch is turned off; Xcode on the
+  Mac can drift from GitHub's; lint runs the Mac's (older) swiftformat. The Pages address moved to
+  `nadav-krashin-org.github.io/fitme/`, and the app's links with it (Nadav: "Lets change the links").
+
 ### 2026-12-15: The closest outfits come closest to the occasion asked for first
 
 - **Decision:** on a day the closet can't dress the occasion asked for, the outfits found as its stand-in are
