@@ -19,6 +19,8 @@ entries (supersede them instead).
   Mac can drift from GitHub's; lint runs the Mac's (older) swiftformat. The Pages address moved to
   `nadav-krashin-org.github.io/fitme/`, and the app's links with it (Nadav: "Lets change the links").
 
+---
+
 ### 2026-12-15: The closest outfits come closest to the occasion asked for first
 
 - **Decision:** on a day the closet can't dress the occasion asked for, the outfits found as its stand-in are
