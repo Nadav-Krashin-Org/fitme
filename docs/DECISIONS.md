@@ -5,6 +5,24 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-16: Virtual try-on on Nano Banana 3, built from TRYON_PLAN.md
+
+- **Decision:** try-on is built from [TRYON_PLAN.md](TRYON_PLAN.md) on Google's `gemini-nano-banana-3`, after a
+  test on Nadav's photos and closet (run outside the repo) against Nano Banana 2.1 and FASHN Try-On Max. Nano
+  Banana 3 kept the face on 10 of 10 indoor try-ons at about $0.05 and 12.5 s; 2.1 changed the expression on half;
+  FASHN kept it but cost $0.075, took 30 s and needs one combined image of the outfit. Nadav: "Nano Banana 3".
+- **Defaults he said yes to** ("Yes, build with that"): 30 try-ons a month per phone; 40 a day on staging and 100
+  on production across every phone; try-on's own permission screen, not turned on by the AI explanation's Continue
+  (an exception to "2026-12-10: one explanation turns everything on"); the last picture per outfit kept on the
+  phone; staging test runs.
+- **His limits:** at most $3 in total for this build's real staging try-on calls, stopping to report before going
+  over; no real Google or Claude try-on calls in CI or the normal test suites (fakes there).
+- **Still his:** each production proxy deploy, try-on leaving FitMe β, and FitMe's age rating in App Store Connect
+  (Google's Gemini terms bar apps likely to be used by under-18s; that already applies to studio photos).
+- **Built by a Fable builder**, at the dispatcher's word, and reviewed by the session, Codex and a Fable reviewer.
+
+---
+
 ### 2026-12-16: A back photo counts in outfits (supersedes "2026-12-14: A back photo is only shown")
 
 - **Decision:** a back photo is read by Claude for the back's pattern and whether it's a statement, and outfits
