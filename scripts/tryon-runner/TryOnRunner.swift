@@ -64,7 +64,7 @@ enum TryOnRunner {
                 access: access,
                 transport: transport,
                 consent: TryOnRunnerConsent(),
-                photoRevision: { name }
+                photoRevision: { .kept(name) }
             )
             var receipt: String?
             if let jpeg = people[run.person.id]?.jpeg, let pieces = try? outfits[run.outfit.id]?.get() {
@@ -210,6 +210,8 @@ enum TryOnRunner {
         case .stillMaking: ("stillMaking", nil)
         case .gone: ("gone", nil)
         case .noConnection: ("noConnection", nil)
+        case .unreadable: ("unreadable", nil)
+        case .photoLocked: ("photoLocked", nil)
         case .consentNeeded: ("consentNeeded", nil)
         case .photoChanged: ("photoChanged", nil)
         case .paused: ("paused", nil)

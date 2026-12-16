@@ -39,10 +39,11 @@ struct TryOnConsentView: View {
                 ConsentPoint(
                     symbol: "clock.arrow.circlepath",
                     title: "How long they keep it",
-                    detail: "Google keeps requests up to 55 days to detect abuse, and its staff may review flagged "
-                        + "ones. Anthropic keeps them up to 30 days. Neither uses them to train its AI. If your "
-                        + "iPhone doesn't confirm a picture arrived, FitMe's server holds it up to 24 hours so it "
-                        + "isn't made twice."
+                    detail: "Google keeps requests and pictures up to 55 days to detect abuse; its staff may review "
+                        + "flagged ones, and it trains nothing on them but its abuse checks. Anthropic keeps them up "
+                        + "to 30 days, longer only if they're flagged for misuse, and doesn't train its AI on them. "
+                        + "If your iPhone doesn't confirm a picture arrived, FitMe's server holds it up to 24 hours "
+                        + "so it isn't made twice."
                 )
                 Text("You can turn try-on off or delete your photo in Settings, under AI and privacy.")
                     .font(.subheadline)

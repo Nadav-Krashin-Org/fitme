@@ -6,7 +6,8 @@ import Testing
 /// The app's side of `POST /v1/tryon`: what it sends, when it sends nothing, and what it makes of each answer.
 struct ProxyTryOnTests {
     private let endpoint = URL(string: "https://proxy.test/v1/tryon")!
-    private let drawn = Data([0xFF, 0xD8, 0xFF, 0x09, 0x08])
+    /// A real picture: a reply whose image can't be read is refused.
+    private let drawn = TryOnFixtures.cameraJPEG(width: 30, height: 40)
     private let person = Data([0xFF, 0xD8, 0xFF, 0xAA])
     private let tee = Data([0xFF, 0xD8, 0xFF, 0xBB])
     private let jeans = Data([0xFF, 0xD8, 0xFF, 0xCC])
@@ -26,6 +27,7 @@ struct ProxyTryOnTests {
         consent: ConsentBox = ConsentBox(.allowed, tryOn: .allowed),
         access: any ClaudeAccess = OwnKeyAccess(apiKey: { "signed" }),
         revision: @escaping @Sendable () -> String? = { "revision-1" },
+        photo: (@Sendable () -> PhotoRevision)? = nil,
         untilForeground: @escaping @Sendable () async -> Void = {}
     ) -> ProxyTryOn {
         ProxyTryOn(
@@ -33,7 +35,7 @@ struct ProxyTryOnTests {
             access: access,
             transport: transport,
             consent: consent,
-            photoRevision: revision,
+            photoRevision: photo ?? { revision().map(PhotoRevision.kept) ?? .none },
             untilForeground: untilForeground
         )
     }
@@ -203,6 +205,21 @@ struct ProxyTryOnTests {
         #expect(await transport.requests.isEmpty)
     }
 
+    /// The caller is told right before the request goes, after the wait, and can still stop it there.
+    @Test func theCallerIsToldRightBeforeTheSendAndCanStopIt() async throws {
+        let told = OSAllocatedUnfairLock(initialState: 0)
+        let going = AnsweringTransport(body: shown(), whileAnswering: { #expect(told.withLock { $0 } == 1) })
+        let service = tryOn(going, untilForeground: { #expect(told.withLock { $0 } == 0) })
+        _ = try await service.render(attempt) { told.withLock { $0 += 1 } }
+        #expect(await going.requests.count == 1)
+
+        let stopped = AnsweringTransport(body: shown())
+        await #expect(throws: CancellationError.self) {
+            try await tryOn(stopped).render(attempt) { throw CancellationError() }
+        }
+        #expect(await stopped.requests.isEmpty)
+    }
+
     @Test func aTryOnCalledOffWhileInTheBackgroundIsNotSent() async {
         let transport = AnsweringTransport(body: shown())
         let service = tryOn(transport, untilForeground: { withUnsafeCurrentTask { $0?.cancel() } })
@@ -311,12 +328,27 @@ struct ProxyTryOnTests {
         #"{"verdict":{"problems":[]}}"#,
         #"{"image":"","mime_type":"image/jpeg","verdict":{"problems":[]}}"#,
         #"{"image":"not base64 !","mime_type":"image/jpeg","verdict":{"problems":[]}}"#,
+        // Base64 of bytes that are no picture.
+        #"{"image":"/9j/CQg=","mime_type":"image/jpeg","verdict":{"problems":[]}}"#,
         "not json",
     ])
-    func anAnswerWithoutAPictureIsNoPicture(body: String) async {
+    func aSuccessThatCannotBeReadIsUnreadableNotNoPicture(body: String) async {
         let transport = AnsweringTransport(body: body)
 
-        await #expect(throws: TryOnError.noPicture) { try await tryOn(transport).render(attempt) }
+        // Not `noPicture`: that says Google drew nothing. Here the proxy may hold a picture that was paid for.
+        await #expect(throws: TryOnError.unreadable) { try await tryOn(transport).render(attempt) }
+    }
+
+    /// The phone locked while the picture was drawn: the revision can't be read, which isn't a photo taken back.
+    /// No receipt goes, so the proxy keeps the picture for this attempt.
+    @Test func aRevisionThatCannotBeReadAfterTheReplyIsNotAChangedPhoto() async {
+        let locked = OSAllocatedUnfairLock(initialState: false)
+        let transport = AnsweringTransport(body: shown(), whileAnswering: { locked.withLock { $0 = true } })
+        let service = tryOn(transport, photo: { locked.withLock { $0 } ? .unreadable : .kept("revision-1") })
+
+        await #expect(throws: TryOnError.photoLocked) { try await service.render(attempt) }
+
+        #expect(await transport.requests.count == 1, "the try-on alone: no receipt")
     }
 
     // MARK: The receipt

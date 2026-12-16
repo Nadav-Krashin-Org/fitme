@@ -27,6 +27,9 @@ struct OutfitDetailView: View {
     }
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dependencies) private var dependencies
+    /// Missing only in a preview, which has no try-on either.
+    @Environment(AIConsentModel.self) private var consent: AIConsentModel?
     @Environment(TemperatureUnitModel.self) private var temperatureUnit
     @Query private var records: [ItemRecord]
     var occasion: Occasion?
@@ -49,6 +52,8 @@ struct OutfitDetailView: View {
     @State private var swappingPiece: Item?
     /// The kind of extra whose choices are showing under "Add a …".
     @State private var addingKind: ItemCategory?
+    /// "See it on me": only where try-on shows and this build can draw one.
+    @State private var tryOn: TryOnModel?
 
     init(
         outfit: Outfit,
@@ -98,6 +103,15 @@ struct OutfitDetailView: View {
                                 .foregroundStyle(Theme.ink)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
+                    }
+                    if let tryOn {
+                        // Above the pieces: under eight rows of them nobody finds it. The outfit as it is now,
+                        // so a swap shows that outfit's picture or the button.
+                        TryOnSection(
+                            model: tryOn,
+                            inputs: TryOnInputs(outfit: outfit, records: recordsByID),
+                            close: { dismiss() }
+                        )
                     }
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(outfit.wearingOrder) { item in
@@ -153,6 +167,21 @@ struct OutfitDetailView: View {
                 }
             }
         }
+        .task {
+            if tryOn == nil, dependencies.showsTryOn, let renderer = dependencies.tryOn, let consent {
+                tryOn = TryOnModel(
+                    renderer: renderer,
+                    photo: dependencies.bodyPhoto,
+                    consent: consent,
+                    activity: dependencies.appActivity,
+                    isFaceFree: dependencies.photoProcessor.isFaceFree(crop:),
+                    attempts: dependencies.tryOnAttempts
+                )
+            }
+        }
+        // On the whole screen, not the section: looking at a piece pushes over the section without closing the
+        // outfit, and a try-on on its way must survive that. Closed, nothing more is asked.
+        .onDisappear { tryOn?.close() }
     }
 
     /// A planned outfit as the closet has its pieces now, the way a trip day's card builds it: a piece filed under

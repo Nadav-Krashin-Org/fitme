@@ -5,6 +5,11 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **See an outfit on you (FitMe β only).** Add a photo of yourself in Settings, under AI and privacy, then tap
+  "See it on me" on an outfit: about 15 seconds later FitMe shows you wearing it, drawn by Google from your photo
+  and your pieces' pictures and checked by Claude first. Try-on has its own permission, is off until you allow it,
+  and gives 30 pictures a month. The last picture of each outfit stays on your phone, and deleting your photo
+  deletes them. A piece is sent only as its cutout or studio photo, never a photo that shows someone.
 - **A piece's back photo counts in outfits.** Claude reads the back's pattern, and whether it draws the eye, from a
   photo of the piece alone: a plain tee with a big print across the back is no longer counted as plain. FitMe
   counts the print against the outfit's other loud ones, doesn't suggest it for a date or work where the back

@@ -243,7 +243,11 @@ Goal: on a real trip, wear at least 90% of what's packed, while packing noticeab
 
 ## Phase 5: Virtual try-on (optional)
 
-- [ ] Evaluate try-on APIs for cost, latency and accuracy, then add an optional "see it on me".
+- [x] Evaluate try-on APIs for cost, latency and accuracy (2026-12-16): Nano Banana 3, against Nano Banana 2.1 and
+  FASHN Try-On Max.
+- [x] "See it on me" on the outfit screen, in FitMe β only, behind its own permission (2026-12-17).
+- [ ] A real try-on from the app on Nadav's phone.
+- [ ] Nadav's go-ahead for production: deploy with try-on on, age rating, Google data logging off, billing.
 
 ## Phase 6: Going public (started 2026-11-14)
 

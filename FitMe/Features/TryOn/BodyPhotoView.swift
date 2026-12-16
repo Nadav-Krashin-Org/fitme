@@ -45,9 +45,8 @@ private struct BodyPhotoContent: View {
                 sources
                     .disabled(!model.mayAdd)
                 if !model.mayAdd {
-                    Text("Turn on try-on to add your photo.")
-                        .font(.subheadline)
-                        .foregroundStyle(Theme.inkMuted)
+                    Button("Turn on try-on", action: model.askAgain)
+                        .font(.subheadline.weight(.semibold))
                         .frame(maxWidth: .infinity)
                 }
                 if model.isReplacing {

@@ -20,6 +20,10 @@ struct AppDependencies: Sendable {
     var storeCheckTagger: any TaggingService
     /// Redraws new pieces' photos as studio photos, behind their own permission; nil without FitMe's proxy.
     var studio: (any StudioRendering)?
+    /// Draws the user in an outfit; nil where try-on doesn't show (`showsTryOn`), and in previews and tests.
+    var tryOn: (any TryOnRendering)?
+    /// Try-on attempts that haven't ended clearly, shared by every outfit screen (`TryOnAttempts`).
+    let tryOnAttempts = TryOnAttempts()
     /// The photo of the user that try-ons are drawn from: the app's own folder, a temporary one in previews, tests
     /// and the screenshot stage.
     var bodyPhoto: BodyPhoto
@@ -60,16 +64,12 @@ struct AppDependencies: Sendable {
         }
         let consent = UserDefaultsAIConsent()
         let activity = UIKitAppActivity()
-        let studio: (any StudioRendering)? = if let proxy, let url = AppEnvironment.proxyURL {
-            ProxyStudio(
-                endpoint: url.appending(path: "v1/studio"),
-                access: proxy,
-                transport: URLSession.shared,
-                consent: consent,
-                untilForeground: { await activity.untilForeground() }
-            )
-        } else {
-            nil
+        let studio = proxy.flatMap { liveStudio(proxy: $0, consent: consent, activity: activity) }
+        let bodyPhoto = BodyPhoto.live
+        let tryOn = proxy.flatMap { proxy in
+            showsTryOn(offered: AppEnvironment.offersTryOn, access: accessKind)
+                ? liveTryOn(proxy: proxy, consent: consent, photo: bodyPhoto, activity: activity)
+                : nil
         }
         let claude = ClaudeClient(
             access: ConsentGatedAccess(inner: access, consent: consent),
@@ -88,7 +88,8 @@ struct AppDependencies: Sendable {
             tagger: tagger,
             storeCheckTagger: tagger,
             studio: studio,
-            bodyPhoto: .live,
+            tryOn: tryOn,
+            bodyPhoto: bodyPhoto,
             appActivity: activity,
             weather: OpenMeteoWeatherService(locator: CoreLocationLocator(), transport: URLSession.shared),
             stylist: ClaudeStylist(client: claude),
@@ -114,6 +115,42 @@ struct AppDependencies: Sendable {
 
     static func showsTryOn(offered: Bool, access: ClaudeAccessKind) -> Bool {
         offered && access == .proxy
+    }
+
+    /// Studio photos through FitMe's proxy; nil without a proxy URL.
+    private static func liveStudio(
+        proxy: ProxyAccess,
+        consent: any AIConsentStoring,
+        activity: any AppActivity
+    ) -> (any StudioRendering)? {
+        AppEnvironment.proxyURL.map { url in
+            ProxyStudio(
+                endpoint: url.appending(path: "v1/studio"),
+                access: proxy,
+                transport: URLSession.shared,
+                consent: consent,
+                untilForeground: { await activity.untilForeground() }
+            )
+        }
+    }
+
+    /// Try-ons through FitMe's proxy, for the photo kept in `photo`; nil without a proxy URL.
+    private static func liveTryOn(
+        proxy: ProxyAccess,
+        consent: any AIConsentStoring,
+        photo: BodyPhoto,
+        activity: any AppActivity
+    ) -> (any TryOnRendering)? {
+        AppEnvironment.proxyURL.map { url in
+            ProxyTryOn(
+                endpoint: url.appending(path: "v1/tryon"),
+                access: proxy,
+                transport: URLSession.shared,
+                consent: consent,
+                photoRevision: { photo.revisionState },
+                untilForeground: { await activity.untilForeground() }
+            )
+        }
     }
 
     @MainActor
@@ -171,6 +208,7 @@ struct AppDependencies: Sendable {
             tagger: PreviewTaggingService(),
             storeCheckTagger: PreviewTaggingService(),
             studio: nil,
+            tryOn: nil,
             bodyPhoto: BodyPhoto(root: .temporaryDirectory.appending(path: "Preview")),
             appActivity: UIKitAppActivity(),
             weather: PreviewWeatherService(),

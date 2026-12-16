@@ -98,6 +98,36 @@ struct BodyPhotoPermissionTests {
         #expect(!model.canDelete)
     }
 
+    /// "Turn on try-on", under the tips after a "Not now": the question again.
+    @Test func turnOnTryOnAsksAgain() {
+        let box = ConsentBox(.allowed)
+        let model = BodyPhotoModel(store: store, consent: AIConsentModel(store: box)) { _ in BodyPhotoModelTests.good }
+        model.load()
+        model.decline()
+        #expect(!model.isAskingPermission)
+
+        model.askAgain()
+
+        #expect(model.isAskingPermission)
+        model.allow()
+        #expect(box.tryOn == .allowed)
+        #expect(model.mayAdd)
+    }
+
+    /// A photo checked while try-on was allowed isn't kept once it's turned off.
+    @Test func useWithoutPermissionSavesNothing() async {
+        let consent = AIConsentModel(store: ConsentBox(.allowed, tryOn: .allowed))
+        let model = BodyPhotoModel(store: store, consent: consent) { _ in BodyPhotoModelTests.good }
+        await model.picked(photo)
+        let candidate = model.state
+        consent.answerTryOn(allowed: false)
+
+        model.use()
+
+        #expect(store.load() == nil)
+        #expect(model.state == candidate)
+    }
+
     // MARK: A delete that stops half-way
 
     /// The kept pictures go first and the revision last, so a failure leaves a photo that Delete still shows for.

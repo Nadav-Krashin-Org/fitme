@@ -5,6 +5,28 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-17: Try-on as built: what the plan didn't settle
+
+- **The permission is asked before a photo is added**, not only on the first See it on me: opening "Your photo"
+  without it shows the question, and "Not now" leaves the tips with the buttons off. Viewing and deleting the photo
+  never need it.
+- **Body pose isn't checked in the Simulator**: Vision's body-pose request fails there (error 9), so its rows are
+  skipped there only; on a phone or Mac a failure is a failure.
+- **No 3-second camera timer yet**: the system camera has none, and a custom camera is left for later.
+- **A piece is sent only as its cutout or studio photo, never its original photo**, and a cutout that isn't Google's
+  studio photo goes through the studio path's face check first, so no one else's face reaches Google.
+- **Never pay twice on an unclear end**: after no connection, an unreadable success, a 5xx, or "still being made"
+  past the last ask, Try again sends the same attempt (the proxy answers from what it drew). The picture is saved
+  before the receipt; a picture that can't be saved gets no receipt, so the proxy keeps it 24 hours.
+- **A picture the check refuses still counts** (the plan): the staging run refused 3 of 16, so a user can lose a few
+  of the 30 a month to refusals. A Claude outage ends each try as "unchecked", which also counts.
+- **Staging run (2026-12-16)**: 16 real try-ons on three people's photos within Nadav's $3 ($1.17 by the
+  proxy's totals, `make usage ENV=staging`: about 7 cents each): 13 shown, 3 refused for a piece drawn wrong; face,
+  pose and background kept on every one shown; about 12 to 16 s to draw and 2 to 4 s to check. Try-on was on for the
+  run only and is off on staging again.
+
+---
+
 ### 2026-12-16: Virtual try-on on Nano Banana 3, built from TRYON_PLAN.md
 
 - **Decision:** try-on is built from [TRYON_PLAN.md](TRYON_PLAN.md) on Google's `gemini-nano-banana-3`, after a

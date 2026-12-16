@@ -30,4 +30,10 @@ if [[ "$matches" != "0" ]]; then
     echo "error: closet import code found in Release binary ($matches references)" >&2
     exit 1
 fi
+# The canned try-on is the screenshot stage's (DemoData/ScreenshotTryOn): a Release binary only ever asks the proxy.
+matches="$(strings "$binary" | grep -c 'ScreenshotTryOn' || true)"
+if [[ "$matches" != "0" ]]; then
+    echo "error: the screenshot stage's try-on found in Release binary ($matches references)" >&2
+    exit 1
+fi
 echo "Release bundle is clean: no demo data, no closet import."

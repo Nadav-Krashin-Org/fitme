@@ -99,7 +99,8 @@ struct TryOnRequest: Sendable, Equatable {
     }
 
     /// The outfit's pieces in wearing order, each with its role and its picture from `image`: the cutout the closet
-    /// shows (the studio photo once there is one), or else the piece's photo.
+    /// shows (the studio photo once there is one). Never the photo a piece was cut from, which can show its wearer;
+    /// the caller has looked at every cutout that isn't a studio photo for faces (`TryOnModel`).
     static func pieces(of outfit: Outfit, image: (Item) -> Data?) throws -> [TryOnPiece] {
         let worn = outfit.wearingOrder
         guard worn.count <= mostPieces else { throw TryOnRequestError.tooManyPieces(worn.count) }

@@ -13,6 +13,24 @@ enum BodyPhotoError: Error, Equatable {
     case tooSmall
 }
 
+/// What the phone can say of the kept photo's revision right now.
+enum PhotoRevision: Equatable, Sendable {
+    case kept(String)
+    /// No photo: never added, or deleted.
+    case none
+    /// There is one, and it can't be read: the files are protected while the phone is locked. Not the same as gone.
+    case unreadable
+
+    /// Whether the photo is known to be another than the one of `revision`, or gone. False while it can't be read.
+    func isOther(than revision: String) -> Bool {
+        switch self {
+        case let .kept(now): now != revision
+        case .none: true
+        case .unreadable: false
+        }
+    }
+}
+
 /// The photo of the user that try-ons are drawn from: one JPEG on the phone, in its own folder beside the closet's
 /// store, never in it. The closet export copies the store alone (`ClosetSnapshot`), so the photo can't be in an
 /// export, and it's kept out of device backups. It leaves the phone only inside a try-on request.
@@ -48,7 +66,7 @@ struct BodyPhoto: Sendable {
 
     /// One at a time, for every store: the photo and its revision are two files, and a save overlapping another save,
     /// a load or a delete could leave or read one save's photo with another's revision.
-    private static let lock = NSLock()
+    static let lock = NSLock()
 
     private var folder: URL {
         root.appending(path: "TryOn")
@@ -156,10 +174,27 @@ struct BodyPhoto: Sendable {
         }
     }
 
+    /// The revision, telling a photo that's gone from one that can't be read now (`PhotoRevision`).
+    var revisionState: PhotoRevision {
+        Self.lock.withLock { storedRevisionState }
+    }
+
     /// Read with the lock held.
-    private var storedRevision: String? {
-        guard let data = try? Data(contentsOf: revisionFile) else { return nil }
-        return String(data: data, encoding: .utf8)
+    var storedRevision: String? {
+        if case let .kept(revision) = storedRevisionState {
+            revision
+        } else {
+            nil
+        }
+    }
+
+    /// Read with the lock held.
+    var storedRevisionState: PhotoRevision {
+        guard FileManager.default.fileExists(atPath: revisionFile.path) else { return .none }
+        guard let data = try? Data(contentsOf: revisionFile), let revision = String(data: data, encoding: .utf8) else {
+            return .unreadable
+        }
+        return .kept(revision)
     }
 
     private func removeIfThere(_ url: URL) throws {

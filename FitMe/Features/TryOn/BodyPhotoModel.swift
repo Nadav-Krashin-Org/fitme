@@ -89,6 +89,11 @@ final class BodyPhotoModel {
         isAskingPermission = false
     }
 
+    /// "Turn on try-on", shown under the tips after "Not now": the question again.
+    func askAgain() {
+        isAskingPermission = true
+    }
+
     /// "Not now" on the question.
     func decline() {
         consent.answerTryOn(allowed: false)
@@ -121,7 +126,8 @@ final class BodyPhotoModel {
 
     /// "Use this photo".
     func use() {
-        guard case let .candidate(prepared, _) = state else { return }
+        // Like `picked`: nothing is kept once try-on is off, even a photo checked while it was on.
+        guard mayAdd, case let .candidate(prepared, _) = state else { return }
         do {
             state = try .kept(store.save(prepared).jpeg)
             failure = nil

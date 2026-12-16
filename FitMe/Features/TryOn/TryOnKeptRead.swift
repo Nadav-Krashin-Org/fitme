@@ -1,0 +1,57 @@
+import Foundation
+import os
+
+/// The picture kept for an outfit, as read from disk off the main actor.
+struct TryOnKeptRead: Sendable {
+    /// What a read was for: the outfit and its pieces' pictures, and the photo of the user by its revision.
+    struct Asked: Equatable, Sendable {
+        let inputs: TryOnInputs
+        let revision: PhotoRevision
+    }
+
+    let asked: Asked
+    let picture: Data?
+
+    /// Reads the photo's revision, works out the key (hashing each piece's picture) and loads the picture kept under
+    /// it. Nil when `last` was for the same outfit, pictures and photo: there's nothing new to show. No key without
+    /// a photo of the user that can be read: then nothing kept can be told to be its picture either.
+    @concurrent
+    static func onDisk(_ inputs: TryOnInputs, in photo: BodyPhoto, since last: Asked?) async -> TryOnKeptRead? {
+        let asked = Asked(inputs: inputs, revision: photo.revisionState)
+        guard asked != last else { return nil }
+        guard case let .kept(revision) = asked.revision else { return TryOnKeptRead(asked: asked, picture: nil) }
+        let picture = TryOnKept(photo: photo).load(
+            outfit: inputs.outfit.compositionID,
+            key: TryOnKept.key(personRevision: revision, outfit: inputs.outfit, pictures: inputs.pictures)
+        )
+        return TryOnKeptRead(asked: asked, picture: picture)
+    }
+}
+
+/// Whether one ask has gone out yet. Closing the screen stops an ask that hasn't (it costs nothing), and leaves one
+/// that has to finish (the proxy draws and counts its picture either way). One lock decides which, so a close and a
+/// send at the same moment can't both win: a request is never sent and then cut off.
+final class TryOnDeparture: Sendable {
+    private enum State {
+        case waiting, sent, calledOff
+    }
+
+    private let state = OSAllocatedUnfairLock(initialState: State.waiting)
+
+    /// Right before the request is handed to the network. Throws when the ask was called off first.
+    func sending() throws {
+        try state.withLock { state in
+            guard state != .calledOff else { throw CancellationError() }
+            state = .sent
+        }
+    }
+
+    /// True when nothing has gone out: the ask is called off, and `sending` will refuse.
+    func callOff() -> Bool {
+        state.withLock { state in
+            guard state == .waiting else { return false }
+            state = .calledOff
+            return true
+        }
+    }
+}

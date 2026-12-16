@@ -35,6 +35,13 @@ enum TryOnError: Error, Equatable {
     /// This attempt's picture can't be had any more: a new attempt is needed.
     case gone
     case noConnection
+    /// The proxy answered with a success the phone can't read: no reply it understands, or an image that isn't one.
+    /// Not `noPicture`: a picture may have been drawn and counted, and the proxy holds it until the receipt, so the
+    /// same attempt is asked again.
+    case unreadable
+    /// The photo's revision can't be read right now (the phone is locked), so whether the photo is still the
+    /// request's isn't known. Nothing is thrown away: the same attempt is asked again.
+    case photoLocked
     /// Claude or try-on isn't allowed (see `AIConsent`), checked right before the send.
     case consentNeeded
     /// The photo was deleted or replaced after this request was built from it: nothing is sent, and a picture that
@@ -51,9 +58,18 @@ enum TryOnError: Error, Equatable {
 /// Draws the user in an outfit: Google's image model behind FitMe's proxy, which has Claude check the picture and
 /// sends none that fails.
 protocol TryOnRendering: Sendable {
-    func render(_ attempt: TryOnAttempt) async throws -> TryOnPicture
+    /// `sending` is called right before the request is handed to the network, each time it is. Until then the
+    /// try-on can still be called off and costs nothing; when `sending` throws, nothing is sent.
+    func render(_ attempt: TryOnAttempt, sending: @escaping @Sendable () throws -> Void) async throws -> TryOnPicture
     /// Tells the proxy the phone has the attempt's picture, so it doesn't hold it. Best effort.
     func received(attempt: String) async
+}
+
+extension TryOnRendering {
+    /// For a caller that never calls a try-on off (the runner).
+    func render(_ attempt: TryOnAttempt) async throws -> TryOnPicture {
+        try await render(attempt) {}
+    }
 }
 
 /// FitMe's proxy (`POST /v1/tryon`), signed like every request (`SignedRequest`). The proxy holds the prompt and both
@@ -64,8 +80,8 @@ struct ProxyTryOn: TryOnRendering {
     let access: any ClaudeAccess
     let transport: any HTTPTransport
     let consent: any AIConsentStoring
-    /// The kept photo's revision now (`BodyPhoto.revision`): nil once it's deleted.
-    let photoRevision: @Sendable () -> String?
+    /// The kept photo's revision now (`BodyPhoto.revisionState`).
+    let photoRevision: @Sendable () -> PhotoRevision
     /// Waits while the app is in the background: nothing is first sent there, where iOS may suspend the app after the
     /// proxy has counted the try-on. The app passes `AppActivity.untilForeground`; the runner has no background.
     var untilForeground: @Sendable () async -> Void = {}
@@ -84,7 +100,10 @@ struct ProxyTryOn: TryOnRendering {
         let verdict: ReplyVerdict
     }
 
-    func render(_ attempt: TryOnAttempt) async throws -> TryOnPicture {
+    func render(
+        _ attempt: TryOnAttempt,
+        sending: @escaping @Sendable () throws -> Void
+    ) async throws -> TryOnPicture {
         let request = attempt.request
         let body = try attempt.body()
         let consent = consent
@@ -96,9 +115,14 @@ struct ProxyTryOn: TryOnRendering {
             await untilForeground()
             // The wait also ends when the try-on is called off; then nothing is sent.
             try Task.checkCancellation()
-            guard photoRevision() == request.personRevision else { throw TryOnError.photoChanged }
+            let photo = photoRevision()
+            // Unreadable while the phone is locked: not known to be another photo, and not known to be this one.
+            guard photo != .unreadable else { throw TryOnError.photoLocked }
+            guard photo == .kept(request.personRevision) else { throw TryOnError.photoChanged }
             // Last, with nothing to wait on between it and the send: permission withdrawn meanwhile stops the photo.
             guard consent.tryOnMaySend else { throw TryOnError.consentNeeded }
+            // The request goes out next, with nothing to wait on before it.
+            try sending()
         }
         let reply: Data
         do {
@@ -113,15 +137,22 @@ struct ProxyTryOn: TryOnRendering {
         }
         // The photo was deleted or replaced while the picture was drawn: the picture shows a photo the user took
         // back, so it's never handed on, and the proxy is told to drop its copy.
-        guard photoRevision() == request.personRevision else {
+        switch photoRevision() {
+        case .kept(request.personRevision):
+            break
+        case .unreadable:
+            // Locked meanwhile: the photo may well be the same. No receipt, so the proxy keeps the picture for this
+            // attempt, which is asked again.
+            throw TryOnError.photoLocked
+        case .kept, .none:
             await received(attempt: attempt.id)
             throw TryOnError.photoChanged
         }
         guard let decoded = try? JSONDecoder().decode(Reply.self, from: reply),
-              let image = Data(base64Encoded: decoded.image), !image.isEmpty
+              let image = Data(base64Encoded: decoded.image), (try? ImagePipeline.decode(image)) != nil
         else {
             Logger.tryOn.error("Try-on reply unreadable: \(reply.count, privacy: .public) bytes")
-            throw TryOnError.noPicture
+            throw TryOnError.unreadable
         }
         return TryOnPicture(
             image: image,

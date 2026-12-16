@@ -3,7 +3,7 @@
 **Read this first.** It's the single source of truth for "where are we and what's next". Whoever ends a work
 session (person or agent) updates it before the final commit.
 
-_Last updated: 2026-12-14._
+_Last updated: 2026-12-17._
 
 ## Start here (2026-12-12)
 
@@ -31,6 +31,8 @@ very end is old; where they disagree with this section, this section is right.
 
 ### In progress when this was written
 
+- **Virtual try-on ("See it on me") is built and in FitMe β only, with try-on off on both proxies.** See the
+  section "Virtual try-on (2026-12-17)" for what's there, what Nadav decides next and what is not verified.
 - **"Apple couldn't verify this iPhone" on some rows of a batch: a fix is on `main` and in FitMe β, not in the
   App Store, and not confirmed on a phone.** See the section "Apple couldn't verify this iPhone (2026-12-12)"
   for what was found, what changed, how to check it on an iPhone, and what is not verified.
@@ -116,6 +118,35 @@ very end is old; where they disagree with this section, this section is right.
   things.
 - **A shell's working folder drifts** after `cd` into a subfolder; start commands with an absolute `cd`.
 - **CI's SwiftFormat (0.64.7) rejects an `if` with its body on the same line.**
+
+## Virtual try-on (2026-12-17)
+
+Built from [TRYON_PLAN.md](TRYON_PLAN.md) on Google's Nano Banana 3, with Claude checking every picture before the
+phone gets it. Decisions are in DECISIONS.md under "2026-12-16: Virtual try-on on Nano Banana 3" and "2026-12-17:
+Try-on as built".
+
+- **On `main`:** the proxy route `/v1/tryon` (`30c9fd1`), off until `TRYON_ENABLED` is set; the app's services and
+  the staging runner (`312c577`); try-on's own permission, the photo screen and the Settings switch (`8de0653`);
+  "See it on me" on the outfit screen, the kept last picture per outfit, and the store of unfinished attempts
+  (batch 3b, this session's last commit).
+- **Where it shows:** FitMe β only (`AppEnvironment.offersTryOn`), and only with try-on's own permission. The
+  proxy route is off on staging and production; staging was turned on only for the 16-try-on run.
+- **Staging run (2026-12-16):** 16 real try-ons, $1.17 by `make usage ENV=staging`, inside Nadav's $3: 13 shown,
+  3 refused by Claude for a piece drawn wrong. Results and pictures stay outside the repo in
+  `~/FitMe-tryon-test/staging/`.
+- **Never paying twice:** an attempt that ends unclearly (no connection, an unreadable reply, a 5xx, still being
+  made) is held for the app's life and asked again with the same id; a sent request finishes even if the screen
+  closes, and its picture is kept and receipted; a picture kept by another screen of the same outfit is shown
+  instead of sending. Reviewed in four rounds by the session, Codex and (round 1) a Fable reviewer.
+- **Nadav decides before try-on leaves β:** a production deploy with `TRYON_ENABLED` (his yes each time); the App
+  Store age rating; turning off Google AI Studio's data logging for the project (Logs page; it is on by default
+  and would keep requests up to 55 days); billing on the Google project; the consent wording in
+  `TryOnConsentView`.
+- **Known, left as is:** a piece's studio photo that lands between closing an outfit mid-try-on and opening it
+  again changes the outfit's key, so the next tap makes a new attempt (it counts again). If reopening ever stops
+  asking a second time, `TryOnReopenedTests` line 79 would hang instead of failing; a `.timeLimit` would fix that.
+- **Not verified:** a real try-on from the app on a phone (needs his Allow and staging turned on); the try-on
+  screens on a small iPhone; VoiceOver on the picture.
 
 ## The session plans and reviews; Opus writes the code
 

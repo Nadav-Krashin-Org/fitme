@@ -12,11 +12,11 @@ counts qualify.
 
 | Data type (Apple's name) | Collected because | Linked to the user? | Used for tracking? | Purpose |
 |---|---|---|---|---|
-| Photos or Videos | clothing photos sent to Anthropic for tagging, including a shop photo checked with "Check before you buy" whether or not it's bought (only after the user allows Claude); photos the user attaches in the stylist chat, up to four with one message, all sent again when a failed message is retried, which may show them (only after they allow the chat); the photo of each new piece, cut out or cropped around it, sent to Google to be redrawn as a studio photo, and sent with that studio photo to Anthropic to check it's the same piece (only after they allow studio photos); the studio photo itself, held by the proxy for up to 24 hours when the phone didn't confirm it arrived | No | No | App Functionality |
+| Photos or Videos | clothing photos sent to Anthropic for tagging, including a shop photo checked with "Check before you buy" whether or not it's bought (only after the user allows Claude); photos the user attaches in the stylist chat, up to four with one message, all sent again when a failed message is retried, which may show them (only after they allow the chat); the photo of each new piece, cut out or cropped around it, sent to Google to be redrawn as a studio photo, and sent with that studio photo to Anthropic to check it's the same piece (only after they allow studio photos); the studio photo itself, held by the proxy for up to 24 hours when the phone didn't confirm it arrived; for try-on (only after the user allows it, FitMe β until Nadav says otherwise), a photo of the user, face and body, sent with the outfit's piece photos to Google to draw them wearing it and with Google's picture to Anthropic to check it, and that picture held up to 24 hours when undelivered | No | No | App Functionality |
 | Other User Content | descriptions of clothes, occasions and shop pages sent to Anthropic; what the user writes in the stylist chat; a new piece's name and kind, sent to Google with its photo | No | No | App Functionality |
 | Coarse Location | location rounded to ~1 km, sent to Open-Meteo for the weather | No | No | App Functionality |
 | Device ID | the App Attest key ID (or install ID) the proxy counts monthly AI use against, with the last UTC day it used the AI | No | No | App Functionality |
-| Other Diagnostic Data | the proxy's record of each studio photo request, kept 7 days in Cloudflare Workers Logs: the time, the kind of piece, the background and neckline asked for, timings, and the check's verdict as fixed codes; never the photo, the name or the device's key | No | No | App Functionality |
+| Other Diagnostic Data | the proxy's record of each studio photo request, kept 7 days in Cloudflare Workers Logs: the time, the kind of piece, the background and neckline asked for, timings, and the check's verdict as fixed codes; never the photo, the name or the device's key; and the same kind of record for each try-on (the time, how many pieces and their roles, timings, the check's codes), never a photo or picture | No | No | App Functionality |
 
 **Not collected:** contact info, health, financial info, precise location, contacts, browsing history (Find online's
 browser doesn't report pages to FitMe), search history, identifiers linked to an account, purchases, usage data,
@@ -101,3 +101,24 @@ keeps a marker per attempt for 7 days (the UUID, a state, a SHA-256 of the reque
   `PrivacyInfo.xcprivacy` is unchanged.
 - **Not known:** whether Cloudflare can restore a KV value after it expired or was deleted. Its docs don't say. The
   drawing is kept out of the Durable Object's storage on purpose, which can be restored for 30 days.
+
+**Try-on (2026-12-17)**: Nadav approved virtual try-on (`docs/TRYON_PLAN.md`, "Yes, build with that"). The user keeps
+one photo of themselves, face and whole body, on the phone (Application Support, complete file protection, excluded
+from backup); each try-on sends it, with the outfit's piece photos, through the proxy to Google (Gemini, `store:
+false`) and, with Google's picture, to Anthropic for the check. It has its own permission (`TryOnConsentView`), never
+turned on by the AI explanation, and needs Claude on.
+- **No new data type** by this reading: the photo isn't used to identify anyone, and face detection stays on the
+  phone. The photo row's reason and the diagnostic row's reason grow (above). `PrivacyInfo.xcprivacy` already
+  declares both types.
+- **"Linked to the user?" stays No**, looked at again for a picture of a face held up to 24 hours: it's found only by
+  the random App Attest key, as for held studio photos. Nadav's to confirm.
+- **Before try-on leaves FitMe β:** Nadav checks FitMe's age rating in App Store Connect (Google's Gemini API terms,
+  effective 2026-03-23, bar apps "likely to be accessed by" under-18s; that already applies to studio photos), and
+  confirms the Google project is on billing (paid terms: no training on requests) and that its **data logging** is
+  off. Google's data logging page (checked 2026-12-17) says logging is on by default for Interactions API calls and
+  for projects made on or after 2026-10-26, kept up to 55 days in the project, and turned off on AI Studio's Logs
+  page. Whether `store: false` also stops it isn't said there; the studio photos path has the same question.
+- `site/privacy.html` has the try-on section and "FitMe is for adults 18 and over" (was "not directed at children
+  under 13"). Providers' terms re-checked 2026-12-17: Google keeps abuse-monitoring logs 55 days, authorized staff may
+  review flagged content, trained on only for policy enforcement; Anthropic deletes API inputs and outputs within 30
+  days by default, up to 2 years if flagged under its Usage Policy, and doesn't train on them (Commercial Terms).

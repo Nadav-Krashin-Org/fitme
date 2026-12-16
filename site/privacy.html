@@ -10,7 +10,7 @@
 <main>
   <nav><a href="index.html">FitMe</a><a href="support.html">Help</a><a href="privacy.html">Privacy</a></nav>
   <h1>Privacy policy</h1>
-  <p class="muted">FitMe (FitForMe on the App Store), by Nadav Krashin. Last updated December 10, 2026.</p>
+  <p class="muted">FitMe (FitForMe on the App Store), by Nadav Krashin. Last updated December 17, 2026.</p>
 
   <p>FitMe keeps your closet on your iPhone. There are no accounts, no ads and no tracking, and nothing is sold.
     This page lists exactly what leaves your iPhone, where it goes and why.</p>
@@ -73,14 +73,40 @@
     it found. The record doesn't hold the photo, the studio photo, the piece's name or the key that identifies your
     copy of the app.</p>
 
+  <h2>Try-on, by Google (only if you turn it on)</h2>
+  <p>Try-on shows you wearing an outfit from your closet. It's off until you allow it on its own screen, and it works
+    only while AI is on. You can turn it off anytime in Settings, under AI and privacy. It's for adults 18 and over,
+    with a photo of yourself only.</p>
+  <p>You take or choose one photo of yourself for it. Your iPhone checks it (that it shows one person, and a face)
+    and keeps it, outside the iPhone's backups, until you delete or replace it in Settings, under AI and privacy.
+    Deleting or replacing it also deletes the try-on pictures made from it.</p>
+  <p>Only when you ask to see an outfit on you, your photo, face and body included, and the photos of the outfit's
+    pieces are sent through FitMe's server to Gemini, Google's AI, which draws the picture. The picture, your photo
+    and the pieces' photos are then sent to Claude, Anthropic's AI, which checks that it's you, wearing those pieces.
+    A picture that fails the check isn't shown. The last picture for each outfit is kept on your iPhone the same way
+    as your photo.</p>
+  <p>FitMe's server asks Google not to store these requests and doesn't keep your photo. Google keeps requests and
+    pictures for up to 55 days to detect abuse; its authorized staff may review flagged ones, and it trains nothing
+    on them but its abuse checks (<a href="https://ai.google.dev/gemini-api/terms">Gemini API terms</a>). Anthropic
+    deletes them within 30 days, keeps them longer only if they're flagged for misuse, and doesn't train its AI on
+    them.</p>
+  <p>As with studio photos, the server holds a finished picture for up to 24 hours only when your iPhone doesn't
+    confirm it arrived, so it isn't made, and counted, a second time; it's deleted when your iPhone confirms it has
+    it. For each try-on, the server keeps a short technical record for up to 7 days, so that failures can be found
+    and fixed: when it was asked for, how many pieces and of which kinds (such as "top"), how long each step took,
+    and whether the check passed or which kind of difference it found. The record holds no photo or picture, and not
+    the key that identifies your copy of the app.</p>
+  <p>Deleting your photo can't reach the copies Google and Anthropic keep for the times above, or a picture the
+    server holds until it expires.</p>
+
   <h2>Usage counts and app verification</h2>
-  <p>To give each iPhone its monthly AI allowance (studio photos included), FitMe's server stores a random key that identifies this copy of
+  <p>To give each iPhone its monthly AI allowance (studio photos and try-ons included), FitMe's server stores a random key that identifies this copy of
     the app (created with Apple's App Attest), how many requests it made this month and the last day it made one.
     It contains nothing about you and isn't linked to your name, Apple ID or any other data. The server also keeps
     daily totals across all iPhones together, for up to 90 days: how many iPhones used the AI features, how many
     requests each feature answered, and how much AI use that took. Nothing in the totals identifies an iPhone. For up to 7 days it also keeps, for each studio
-    photo asked for, a random number your iPhone made for that request and a fingerprint of the request (not the
-    photo), so that asking again for the same studio photo doesn't make it twice.</p>
+    photo or try-on asked for, a random number your iPhone made for that request and a fingerprint of the request (not the
+    photo), so that asking again for the same studio photo or try-on doesn't make it twice.</p>
 
   <h2>Weather</h2>
   <p>Your approximate location, rounded to about 1 km, is sent to <a href="https://open-meteo.com">Open-Meteo</a>
@@ -95,7 +121,7 @@
     these permissions anytime in the iPhone's Settings.</p>
 
   <h2>Children</h2>
-  <p>FitMe isn't directed at children under 13.</p>
+  <p>FitMe is for adults 18 and over.</p>
 
   <h2>Changes and contact</h2>
   <p>If this policy changes, the date above changes with it. Questions:

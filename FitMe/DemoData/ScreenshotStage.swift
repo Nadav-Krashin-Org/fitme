@@ -29,7 +29,11 @@ enum ScreenshotStage {
             access: live.claudeAccess
         )
         stage.calendar = EmptyCalendar()
-        stage.aiConsent = ScreenshotConsent()
+        // Try-on as asked for at launch (`-FitMeTryOn`): its permission already given, since the Simulator check
+        // can't give it, and a canned renderer. Without the argument there is no renderer at all, never the live one.
+        let tryOn = ScreenshotTryOn.outcome()
+        stage.aiConsent = ScreenshotConsent(tryOn: tryOn == nil ? .notAsked : .allowed)
+        stage.tryOn = tryOn.map(ScreenshotTryOn.init)
         stage.temperatureUnits = ScreenshotTemperatureUnit()
         stage.studio = ConsentGatedStudio(inner: ScreenshotStudio(), consent: stage.aiConsent)
         // A folder of its own, empty at every launch: the demo never shows or replaces the owner's real photo.
@@ -39,6 +43,13 @@ enum ScreenshotStage {
             try stage.bodyPhoto.delete()
         } catch {
             Logger.demoData.error("Couldn't clear the demo's photo of the user: \(String(describing: error))")
+        }
+        if let tryOn, tryOn != .noPhoto {
+            do {
+                try stage.bodyPhoto.save(ScreenshotTryOn.figure(on: .systemGray))
+            } catch {
+                Logger.demoData.error("Couldn't draw the demo's photo of the user: \(String(describing: error))")
+            }
         }
         return stage
     }
@@ -122,8 +133,12 @@ private struct ScreenshotTemperatureUnit: TemperatureUnitStoring {
 /// changes the owner's real answer.
 final class ScreenshotConsent: AIConsentStoring, Sendable {
     private let studio = OSAllocatedUnfairLock(initialState: AIConsent.allowed)
-    /// Never asked at launch, so its question can be seen.
-    private let tryOn = OSAllocatedUnfairLock(initialState: AIConsent.notAsked)
+    /// Never asked at a plain launch, so its question can be seen.
+    private let tryOn: OSAllocatedUnfairLock<AIConsent>
+
+    init(tryOn: AIConsent = .notAsked) {
+        self.tryOn = OSAllocatedUnfairLock(initialState: tryOn)
+    }
 
     func read() -> AIConsent {
         .allowed
