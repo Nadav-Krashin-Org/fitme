@@ -20,6 +20,9 @@ struct AppDependencies: Sendable {
     var storeCheckTagger: any TaggingService
     /// Redraws new pieces' photos as studio photos, behind their own permission; nil without FitMe's proxy.
     var studio: (any StudioRendering)?
+    /// The photo of the user that try-ons are drawn from: the app's own folder, a temporary one in previews, tests
+    /// and the screenshot stage.
+    var bodyPhoto: BodyPhoto
     /// Background time and the app's state, for studio photos in flight.
     let appActivity: any AppActivity
     var weather: any WeatherProviding
@@ -85,6 +88,7 @@ struct AppDependencies: Sendable {
             tagger: tagger,
             storeCheckTagger: tagger,
             studio: studio,
+            bodyPhoto: .live,
             appActivity: activity,
             weather: OpenMeteoWeatherService(locator: CoreLocationLocator(), transport: URLSession.shared),
             stylist: ClaudeStylist(client: claude),
@@ -100,6 +104,16 @@ struct AppDependencies: Sendable {
             exportVisibility: AppEnvironment.current.closetExportVisibility(),
             backReader: .live(processor: photoProcessor, claude: claude, access: accessKind)
         )
+    }
+
+    /// Whether try-on shows at all: only where this build offers it (FitMe β) and reaches FitMe's proxy, which draws
+    /// and checks every picture.
+    var showsTryOn: Bool {
+        Self.showsTryOn(offered: AppEnvironment.offersTryOn, access: claudeAccess)
+    }
+
+    static func showsTryOn(offered: Bool, access: ClaudeAccessKind) -> Bool {
+        offered && access == .proxy
     }
 
     @MainActor
@@ -157,6 +171,7 @@ struct AppDependencies: Sendable {
             tagger: PreviewTaggingService(),
             storeCheckTagger: PreviewTaggingService(),
             studio: nil,
+            bodyPhoto: BodyPhoto(root: .temporaryDirectory.appending(path: "Preview")),
             appActivity: UIKitAppActivity(),
             weather: PreviewWeatherService(),
             stylist: PreviewStylist(),

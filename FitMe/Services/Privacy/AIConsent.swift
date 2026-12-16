@@ -128,6 +128,13 @@ final class AIConsentModel {
         store.writeTryOn(tryOnConsent)
     }
 
+    /// "Allow try-on" on its own question. With Claude off it answers nothing: Claude checks every picture, and this
+    /// button turns on neither.
+    func allowTryOn() {
+        guard isAllowed else { return }
+        answerTryOn(allowed: true)
+    }
+
     var isStudioAllowed: Bool {
         studioConsent == .allowed
     }

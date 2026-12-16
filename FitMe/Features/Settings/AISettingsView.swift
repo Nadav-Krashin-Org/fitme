@@ -1,3 +1,4 @@
+import os
 import SwiftUI
 
 /// The AI switches, one page in from Settings: Claude, the chat and studio photos each keep their own answer, but most
@@ -9,6 +10,11 @@ struct AISettingsView: View {
     /// Holds the API key for a build that uses one; nil until Settings has made it.
     let settings: SettingsModel?
     @State private var isExplaining = false
+    @State private var isAskingTryOn = false
+    @State private var hasBodyPhoto = false
+    @State private var hasAnythingOfPhoto = false
+    @State private var isConfirmingDelete = false
+    @State private var deleteFailed = false
 
     var body: some View {
         Form {
@@ -36,6 +42,9 @@ struct AISettingsView: View {
                     if dependencies.studio != nil {
                         studio
                     }
+                }
+                if dependencies.showsTryOn {
+                    tryOn
                 }
                 Section {
                     Link("Privacy policy", destination: PrivacyLinks.policy)
@@ -69,6 +78,73 @@ struct AISettingsView: View {
                 isExplaining = false
             }
         }
+        // Try-on is turned on by its own question's Allow, never by the switch.
+        .sheet(isPresented: $isAskingTryOn) {
+            TryOnConsentView(canAllow: consent.isAllowed) {
+                consent.allowTryOn()
+                isAskingTryOn = false
+            } onDecline: {
+                consent.answerTryOn(allowed: false)
+                isAskingTryOn = false
+            }
+        }
+        // Every time the page shows: the photo may have been added or deleted on its own screen.
+        .onAppear(perform: readBodyPhoto)
+    }
+
+    /// Try-on's own answer, which only its own question gives. Turning it off keeps the photo: deleting it is the
+    /// button below.
+    private var tryOn: some View {
+        Section {
+            Toggle(isOn: Binding(get: { consent.tryOnMaySend }, set: switchTryOn)) {
+                switchLabel(
+                    "Try-on",
+                    consent.isAllowed
+                        ? "Shows you wearing an outfit. Gemini draws it from your photo and Claude checks it."
+                        : "Needs Use AI on: Claude checks every picture."
+                )
+            }
+            .disabled(!consent.isAllowed)
+            NavigationLink {
+                BodyPhotoView()
+            } label: {
+                LabeledContent("Your photo", value: hasBodyPhoto ? "Added" : "Not added")
+            }
+            // Offered while anything of the photo is left, so a delete that stopped half-way can be finished.
+            if hasAnythingOfPhoto {
+                Button("Delete my photo", role: .destructive) { isConfirmingDelete = true }
+                    .deletePhotoConfirmation(isPresented: $isConfirmingDelete, onDelete: deleteBodyPhoto)
+            }
+            if deleteFailed {
+                Text(BodyPhotoModel.couldNotDelete)
+                    .font(.footnote)
+                    .foregroundStyle(Theme.terracotta)
+            }
+        }
+    }
+
+    private func switchTryOn(_ isOn: Bool) {
+        if isOn {
+            isAskingTryOn = true
+        } else {
+            consent.answerTryOn(allowed: false)
+        }
+    }
+
+    private func deleteBodyPhoto() {
+        do {
+            try dependencies.bodyPhoto.delete()
+            deleteFailed = false
+        } catch {
+            Logger.tryOn.error("The photo of the user couldn't be deleted: \(String(describing: error))")
+            deleteFailed = true
+        }
+        readBodyPhoto()
+    }
+
+    private func readBodyPhoto() {
+        hasBodyPhoto = dependencies.bodyPhoto.load() != nil
+        hasAnythingOfPhoto = dependencies.bodyPhoto.hasAnything
     }
 
     /// Its own answer (it's another company's AI), kept while AI is off. Claude finds the piece it's drawn from, so

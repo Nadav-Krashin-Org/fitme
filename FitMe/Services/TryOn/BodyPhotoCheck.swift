@@ -36,12 +36,12 @@ enum BodyPhotoProblem: Equatable, Sendable {
 
     var message: String {
         switch self {
-        case .landscape: "Hold the phone upright: the photo has to be taller than it's wide"
-        case .tooSmall: "This photo is too small. Use a larger one"
-        case .noOne: "No one found in this photo. Stand where all of you shows"
-        case .severalPeople: "More than one person here. Use a photo of you alone"
-        case .noFace: "Your face doesn't show. Face the camera"
-        case .bodyCutOff: "Step back so more of you shows"
+        case .landscape: "Hold the phone upright: the photo has to be taller than it's wide."
+        case .tooSmall: "This photo is too small. Use a larger one."
+        case .noOne: "No one found in this photo. Stand where all of you shows."
+        case .severalPeople: "More than one person here. Use a photo of you alone."
+        case .noFace: "Your face doesn't show. Face the camera."
+        case .bodyCutOff: "Step back so more of you shows."
         }
     }
 }
@@ -54,9 +54,9 @@ enum BodyPhotoWarning: Equatable, Sendable {
 
     var message: String {
         switch self {
-        case .feetCutOff: "Your feet are cut off: the shoes will be guessed"
-        case .blurry: "This photo is blurry: the picture may come out soft"
-        case .notFacing: "You're turned to the side: face the camera, shoulders level"
+        case .feetCutOff: "Your feet are cut off: the shoes will be guessed."
+        case .blurry: "This photo is blurry: the picture may come out soft."
+        case .notFacing: "You're turned to the side: face the camera, shoulders level."
         }
     }
 }

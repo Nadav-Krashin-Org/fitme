@@ -142,9 +142,9 @@ A new route beside studio photos, built from the same parts. Studio photos don't
 |---|---|---|
 | One person | `VNDetectHumanRectanglesRequest` finds exactly one | Retake |
 | Face visible | `VNDetectFaceRectanglesRequest` finds exactly one face | Retake |
-| Most of the body | body pose finds the nose, both shoulders and both hips | Retake: "Step back so more of you shows" |
+| Most of the body | body pose finds the nose, both shoulders and both hips | Retake: "Step back so more of you shows." |
 | Big enough | at least 1,000 pixels on the long side, portrait | Retake |
-| Feet in the photo | body pose finds both ankles | Warning: "Your feet are cut off: the shoes will be guessed" |
+| Feet in the photo | body pose finds both ankles | Warning: "Your feet are cut off: the shoes will be guessed." |
 | Sharp | a blur measure | Warning |
 | Facing the camera | shoulders level, both visible | Warning |
 

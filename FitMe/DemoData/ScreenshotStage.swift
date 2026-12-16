@@ -32,6 +32,14 @@ enum ScreenshotStage {
         stage.aiConsent = ScreenshotConsent()
         stage.temperatureUnits = ScreenshotTemperatureUnit()
         stage.studio = ConsentGatedStudio(inner: ScreenshotStudio(), consent: stage.aiConsent)
+        // A folder of its own, empty at every launch: the demo never shows or replaces the owner's real photo.
+        let photos = URL.temporaryDirectory.appending(path: "ScreenshotStage")
+        stage.bodyPhoto = BodyPhoto(root: photos)
+        do {
+            try stage.bodyPhoto.delete()
+        } catch {
+            Logger.demoData.error("Couldn't clear the demo's photo of the user: \(String(describing: error))")
+        }
         return stage
     }
 
@@ -114,6 +122,8 @@ private struct ScreenshotTemperatureUnit: TemperatureUnitStoring {
 /// changes the owner's real answer.
 final class ScreenshotConsent: AIConsentStoring, Sendable {
     private let studio = OSAllocatedUnfairLock(initialState: AIConsent.allowed)
+    /// Never asked at launch, so its question can be seen.
+    private let tryOn = OSAllocatedUnfairLock(initialState: AIConsent.notAsked)
 
     func read() -> AIConsent {
         .allowed
@@ -135,11 +145,12 @@ final class ScreenshotConsent: AIConsentStoring, Sendable {
         studio.withLock { $0 = consent }
     }
 
-    /// Never asked: the screenshots show no try-on.
     func readTryOn() -> AIConsent {
-        .notAsked
+        tryOn.withLock { $0 }
     }
 
-    func writeTryOn(_: AIConsent) {}
+    func writeTryOn(_ consent: AIConsent) {
+        tryOn.withLock { $0 = consent }
+    }
 }
 #endif

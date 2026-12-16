@@ -59,6 +59,44 @@ struct TryOnConsentTests {
         #expect(store.tryOn == .allowed, "its own answer is kept for when Claude comes back")
     }
 
+    // MARK: Its own question
+
+    @Test func allowOnItsQuestionTurnsItOnAndNotNowAnswersNo() {
+        let allowed = ConsentBox(.allowed, chat: .allowed, studio: .allowed)
+        AIConsentModel(store: allowed).allowTryOn()
+        #expect(allowed.tryOn == .allowed)
+        #expect(allowed.tryOnMaySend)
+
+        let declined = ConsentBox(.allowed, chat: .allowed, studio: .allowed)
+        let model = AIConsentModel(store: declined)
+        model.answerTryOn(allowed: false)
+        #expect(declined.tryOn == .declined)
+        #expect(!model.tryOnMaySend)
+        #expect((declined.value, declined.chat, declined.studio) == (.allowed, .allowed, .allowed))
+    }
+
+    /// Claude checks every picture: with it off, Allow answers nothing and turns on neither.
+    @Test(arguments: [AIConsent.declined, .notAsked])
+    func allowWithClaudeOffWritesNothing(claude: AIConsent) {
+        let store = ConsentBox(claude)
+        let model = AIConsentModel(store: store)
+
+        model.allowTryOn()
+
+        #expect(store.tryOn == .notAsked)
+        #expect(model.tryOnConsent == .notAsked)
+        #expect(store.value == claude)
+        #expect(!model.tryOnMaySend)
+    }
+
+    /// Only FitMe β with FitMe's proxy shows try-on: the App Store build, and a build with its own key, show none.
+    @Test func tryOnShowsOnlyWhereItIsOfferedThroughTheProxy() {
+        #expect(AppDependencies.showsTryOn(offered: true, access: .proxy))
+        #expect(!AppDependencies.showsTryOn(offered: false, access: .proxy))
+        #expect(!AppDependencies.showsTryOn(offered: true, access: .ownKey))
+        #expect(!AppDependencies.showsTryOn(offered: true, access: .unavailable))
+    }
+
     /// A no stays a no: Claude turned back on, with the explanation's Continue, doesn't turn try-on on.
     @Test func aNoOutlivesContinue() {
         let store = ConsentBox(.declined, tryOn: .declined)

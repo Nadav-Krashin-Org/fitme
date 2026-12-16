@@ -103,14 +103,14 @@ struct BodyPhotoCheckTests {
 
     /// The words the owner gave, and the others in the same voice: short, what to do, no "please".
     @Test func theWordsSayWhatToDo() {
-        #expect(BodyPhotoProblem.bodyCutOff.message == "Step back so more of you shows")
-        #expect(BodyPhotoWarning.feetCutOff.message == "Your feet are cut off: the shoes will be guessed")
+        #expect(BodyPhotoProblem.bodyCutOff.message == "Step back so more of you shows.")
+        #expect(BodyPhotoWarning.feetCutOff.message == "Your feet are cut off: the shoes will be guessed.")
         let problems: [BodyPhotoProblem] = [.landscape, .tooSmall, .noOne, .severalPeople, .noFace, .bodyCutOff]
         let warnings: [BodyPhotoWarning] = [.feetCutOff, .blurry, .notFacing]
         for message in problems.map(\.message) + warnings.map(\.message) {
             #expect(!message.isEmpty)
             #expect(!message.localizedCaseInsensitiveContains("please"))
-            #expect(!message.hasSuffix("."))
+            #expect(message.hasSuffix("."))
         }
     }
 

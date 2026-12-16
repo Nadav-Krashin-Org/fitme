@@ -23,6 +23,16 @@ struct BodyPhoto: Sendable {
         let revision: String
     }
 
+    /// A photo re-encoded and ready to keep. Only `prepare` makes one, so nothing is kept that didn't go through it:
+    /// the photo screen checks these very bytes before they're saved.
+    struct Prepared: Equatable, Sendable {
+        let jpeg: Data
+
+        fileprivate init(jpeg: Data) {
+            self.jpeg = jpeg
+        }
+    }
+
     /// The proxy's limits (`server/claude-proxy/src/tryon.ts`): the long side at most this, and at least
     /// `leastHeight` tall.
     static let longestSide = 1536
@@ -86,7 +96,18 @@ struct BodyPhoto: Sendable {
     @discardableResult
     func save(_ photo: Data) throws -> Kept {
         // Outside the lock: re-encoding is the slow part, and touches no file.
-        let jpeg = try Self.reencoded(photo)
+        try save(Self.prepare(photo))
+    }
+
+    /// `photo` re-encoded (`reencoded`), to check before it's kept.
+    static func prepare(_ photo: Data) throws -> Prepared {
+        try Prepared(jpeg: reencoded(photo))
+    }
+
+    /// Keeps a prepared photo as it is, with no second re-encode: what was checked is what's kept and sent.
+    @discardableResult
+    func save(_ prepared: Prepared) throws -> Kept {
+        let jpeg = prepared.jpeg
         return try Self.lock.withLock {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             var values = URLResourceValues()
@@ -117,12 +138,21 @@ struct BodyPhoto: Sendable {
         Self.lock.withLock { storedRevision }
     }
 
-    /// Removes the photo, its revision and every try-on picture kept from it.
+    /// Removes every try-on picture kept from the photo, the photo, and its revision. The revision goes last: if a
+    /// step fails, what's left is still a photo with its revision, which the screens show and Delete can finish.
     func delete() throws {
         try Self.lock.withLock {
-            try removeIfThere(revisionFile)
-            try removeIfThere(file)
             try removeIfThere(keptFolder)
+            try removeIfThere(file)
+            try removeIfThere(revisionFile)
+        }
+    }
+
+    /// Whether anything of the photo is on the phone: the photo, its revision or pictures kept from it. "Delete my
+    /// photo" is offered on this, not on `load`, so a delete that stopped half-way can always be finished.
+    var hasAnything: Bool {
+        Self.lock.withLock {
+            [file, revisionFile, keptFolder].contains { FileManager.default.fileExists(atPath: $0.path) }
         }
     }
 
