@@ -1,13 +1,13 @@
 # FitMe's Claude proxy. Deploy with `npm run deploy:staging` / `npm run deploy:production` after `wrangler login`,
 # and set the secrets per environment:
 #   npx wrangler secret put ANTHROPIC_API_KEY --env production
-#   npx wrangler secret put GOOGLE_API_KEY --env production      (Gemini API key, for studio photos)
+#   npx wrangler secret put GOOGLE_API_KEY --env production      (Gemini API key, for studio photos and try-on)
 #   npx wrangler secret put CHALLENGE_SECRET --env production   (any long random string)
 name = "fitme-claude-proxy"
 main = "src/worker.ts"
 compatibility_date = "2025-10-01"
-# enable_request_signal: request.signal says when the phone has disconnected, so a studio photo it can't receive is
-# held at once instead of after the wait for its receipt.
+# enable_request_signal: request.signal says when the phone has disconnected, so a studio photo or a try-on it can't
+# receive is held at once instead of after the wait for its receipt.
 compatibility_flags = ["nodejs_compat", "enable_request_signal"]
 
 rules = [{ type = "Text", globs = ["**/*.pem"], fallthrough = true }]
@@ -22,8 +22,8 @@ durable_objects.bindings = [
   { name = "DEVICES", class_name = "DeviceLedgerObject" },
   { name = "DAILY", class_name = "DailyLedgerObject" },
 ]
-# The hold for studio photos the phone didn't confirm: the KV namespace "fitme-held-staging". The daily usage totals'
-# snapshot, for `make usage ENV=staging`: "fitme-stats-staging".
+# The hold for studio photos and try-ons the phone didn't confirm: the KV namespace "fitme-held-staging". The daily
+# usage totals' snapshot, for `make usage ENV=staging`: "fitme-stats-staging".
 kv_namespaces = [
   { binding = "HELD", id = "c68203790b0a443d9a3c94025567c457" },
   { binding = "STATS", id = "f23b5a9fe05b4a049dd12bdcfbd61d23" },
@@ -38,23 +38,33 @@ crons = ["0 * * * *"]
 APP_IDS = "4ARX779852.io.github.nadavkrashin.fitme.staging"
 ATTEST_ENVIRONMENTS = "production,development"
 ALLOWED_MODELS = "claude-opus-5-5"
-ALLOWANCE = '{"tag":200,"stylist":60,"bag":20,"chat":150,"studio":300}'
+ALLOWANCE = '{"tag":200,"stylist":60,"bag":20,"chat":150,"studio":300,"tryon":30}'
 # The Simulator and the ingestion runner (make ingestion-run) have no App Attest; they get an allowance by install
 # ID. Tags and studio photos are higher than the rest so the runner can take a test set of about 18 photos through
-# the whole chain several times a month, with its judge-only calls (each counts as a studio use).
-UNATTESTED_ALLOWANCE = '{"tag":300,"stylist":10,"bag":5,"chat":30,"studio":300}'
+# the whole chain several times a month, with its judge-only calls (each counts as a studio use). Try-ons as on a
+# phone, for the Simulator.
+UNATTESTED_ALLOWANCE = '{"tag":300,"stylist":10,"bag":5,"chat":30,"studio":300,"tryon":30}'
 DAILY_TOKEN_CAP = "2000000"
 # Studio photos: Google's image model, and how many it may draw a day across every device (about $0.04 each).
 # Kept low here: staging takes an install ID from anyone (the repo and this address are public), so this cap is what
 # bounds a day's spend, about $2. Enough for the runner's test set of about 18 photos twice a day.
 STUDIO_MODEL = "gemini-nano-banana-2.1"
 DAILY_IMAGE_CAP = "50"
+# Try-on: its own model (studio photos weren't tested on it), and its own count of a day's try-ons across every
+# device, so they can't use up the day's studio photos. About $0.10 each with Claude's check: about $4 a day at most.
+# TRYON_ENABLED "false" makes both try-on routes answer 404. Off here too, in what is committed: staging is deployed on
+# every push and takes install IDs from anyone, so "true" would let strangers draw up to the day's cap. It is turned on
+# by hand for a staging run or a check in FitMe β, and back off after.
+TRYON_MODEL = "gemini-nano-banana-3"
+TRYON_ENABLED = "false"
+DAILY_TRYON_CAP = "40"
 AI_PAUSED = "false"
-# A studio photo the phone didn't confirm stays in the hold this long, for the same attempt to fetch it again.
+# A studio photo or a try-on the phone didn't confirm stays in the hold this long, for the same attempt to fetch it
+# again.
 STUDIO_HOLD_HOURS = "24"
 
-# Workers Logs keeps the studio log's records. The automatic per-request log stays off: it would store the request's
-# headers, the install ID and the caller's IP among them.
+# Workers Logs keeps the studio and try-on logs' records. The automatic per-request log stays off: it would store the
+# request's headers, the install ID and the caller's IP among them.
 [env.staging.observability]
 enabled = true
 
@@ -81,13 +91,18 @@ crons = ["0 * * * *"]
 APP_IDS = "4ARX779852.io.github.nadavkrashin.fitme"
 ATTEST_ENVIRONMENTS = "production"
 ALLOWED_MODELS = "claude-opus-5-5"
-ALLOWANCE = '{"tag":500,"stylist":60,"bag":20,"chat":100,"studio":300}'
+ALLOWANCE = '{"tag":500,"stylist":60,"bag":20,"chat":100,"studio":300,"tryon":30}'
 UNATTESTED_ALLOWANCE = ""
 DAILY_TOKEN_CAP = "20000000"
 STUDIO_MODEL = "gemini-nano-banana-2.1"
 DAILY_IMAGE_CAP = "500"
+# As on staging. Off: the routes answer 404 here until the owner says try-on may leave FitMe β. Hiding the app's
+# button wouldn't stop a direct call. At 100 a day, about $10 a day at most once it's on.
+TRYON_MODEL = "gemini-nano-banana-3"
+TRYON_ENABLED = "false"
+DAILY_TRYON_CAP = "100"
 AI_PAUSED = "false"
-# A studio photo the phone didn't confirm stays in the hold this long, for the same attempt to fetch it again.
+# As on staging: a studio photo or a try-on the phone didn't confirm stays in the hold this long.
 STUDIO_HOLD_HOURS = "24"
 
 # As on staging: the studio log's records kept, the per-request log (with the request's headers) off.

@@ -11,12 +11,19 @@
 //   POST /v1/studio/received   { attempt }; headers prove the device -> 200: the phone has the attempt's drawing
 //   POST /v1/studio            { judgeOnly: true, image, drawing, category? } (Staging only) -> { verdict, judge? }:
 //                              an earlier drawing judged again, nothing drawn
+//   POST /v1/tryon             { person, pieces: [{ image, role }], attempt, check: true }; headers prove the device
+//                              -> { image, mime_type, verdict: { problems } }: the person drawn in the pieces by
+//                              Google's model, once Claude has checked the picture. A picture the check blocks, or
+//                              couldn't check, is never sent: 422 tryon_rejected, or 502 tryon_unchecked. Held and
+//                              asked for again by its attempt as a studio photo is. Not found unless TRYON_ENABLED.
+//   POST /v1/tryon/received    { attempt }; headers prove the device -> 200: the phone has the attempt's picture
 //
 // Errors use the Messages API's error shape, { type: "error", error: { type, message } }, so the app decodes them
 // the same way as Anthropic's.
 import type { AttestEnvironment, AttestedKey } from "./attest";
 import { base64ToBytes } from "./attest";
 import {
+  attemptName,
   heldMissWindowMs,
   holdKey,
   isAttempt,
@@ -24,11 +31,22 @@ import {
   receiptWaitMs,
   studioDeadlineMs,
   studioDigest,
+  tryOnDigest,
+  type AttemptKind,
   type StudioHold,
 } from "./attempt";
 import { checkChallenge, makeChallenge } from "./challenge";
 import { dayOf, type Allowance } from "./ledger";
-import { judgeRequest, readVerdict, type JudgeProblem, type Verdict } from "./judge";
+import {
+  blockingTryOnProblems,
+  judgeRequest,
+  readTryOnVerdict,
+  readVerdict,
+  tryOnJudgeRequest,
+  type JudgeProblem,
+  type TryOnProblem,
+  type Verdict,
+} from "./judge";
 import {
   isJudgeOnly,
   validateJudgeOnly,
@@ -39,7 +57,15 @@ import {
   type StudioBackground,
   type StudioRequest,
 } from "./studio";
-import { usageOf, type ModelUsage, type TotalsEvent } from "./totals";
+import { usageOf, type ModelUsage, type TokenLine, type TotalsEvent } from "./totals";
+import {
+  maxTryOnBytes,
+  validateTryOn,
+  type TryOnRatio,
+  type TryOnReply,
+  type TryOnRequest,
+  type TryOnRole,
+} from "./tryon";
 import { isClaudeFeature, validateRequest, type Feature } from "./validate";
 
 export interface Config {
@@ -58,6 +84,10 @@ export interface Config {
   dailyImageCap: number;
   /** Largest studio request body accepted, in bytes: one photo of about 1024 pixels on its long side. */
   maxStudioBytes: number;
+  /** Whether the try-on routes exist (`TRYON_ENABLED`). Not set, as in tests of something else, they don't. */
+  tryOnEnabled?: boolean;
+  /** Try-ons drawn per day across every device, counted apart from studio photos. Not set, none. */
+  dailyTryOnCap?: number;
 }
 
 export type DeviceVerdict =
@@ -69,31 +99,41 @@ export type Proof =
   | { kind: "assertion"; assertion: string; clientData: Uint8Array; appIds: string[] }
   | { kind: "install" };
 
-/** What a studio attempt's marker says to do (see `DeviceRules.beginStudio`). */
+/** What an attempt's marker says to do (see `DeviceRules.beginStudio`). */
 export type StudioStart =
   | Extract<DeviceVerdict, { ok: false }>
   /** No marker: the use is taken and the marker is this request's `claim`. */
   | { ok: true; start: "draw"; remaining: number; claim: string }
   /** No marker, and drawing is stopped (paused, or past the day's token cap): nothing taken. */
   | { ok: true; start: "stopped" }
-  /** Drawn and not confirmed: in the hold, under the marker's `claim`. */
-  | { ok: true; start: "held"; claim: string; heldAt: number }
+  /** Drawn and not confirmed: in the hold, under the marker's `claim`. `remaining`: the device's uses left now. */
+  | { ok: true; start: "held"; claim: string; heldAt: number; remaining: number }
   | { ok: true; start: "in_progress" | "gone" | "mismatch" };
 
-/** One device's ledger. Each call is atomic for that device, but `awaitReceipt`, which only waits. */
+/**
+ * One device's ledger. Each call is atomic for that device, but `awaitReceipt`, which only waits. The attempt methods
+ * are named for studio photos, which they were written for; `kind` says whose attempt each call is about.
+ */
 export interface DeviceLedger {
   register(key: AttestedKey): Promise<boolean>;
   authorize(assertion: string, clientData: Uint8Array, feature: Feature, appIds: string[]): Promise<DeviceVerdict>;
   authorizeUnattested(feature: Feature): Promise<DeviceVerdict>;
   returnUse(feature: Feature): Promise<void>;
-  beginStudio(proof: Proof, attempt: string, digest: string, mayDraw: boolean): Promise<StudioStart>;
-  abandonStudio(attempt: string, claim: string): Promise<boolean>;
-  settleStudio(attempt: string, claim: string, from: "drawing" | "held", to: "held" | "done"): Promise<boolean>;
+  beginStudio(proof: Proof, attempt: string, digest: string, mayDraw: boolean, kind: AttemptKind): Promise<StudioStart>;
+  abandonStudio(attempt: string, claim: string, kind: AttemptKind): Promise<boolean>;
+  settleStudio(
+    attempt: string,
+    claim: string,
+    from: "drawing" | "held",
+    to: "held" | "done",
+    kind: AttemptKind,
+  ): Promise<boolean>;
   receiveStudio(
     proof: Proof,
     attempt: string,
+    kind: AttemptKind,
   ): Promise<{ ok: true; wasHeld: boolean } | Extract<DeviceVerdict, { ok: false }>>;
-  awaitReceipt(attempt: string, ms: number): Promise<boolean>;
+  awaitReceipt(attempt: string, ms: number, kind: AttemptKind): Promise<boolean>;
   /**
    * Notes that the device used the AI on `day`: "new" the first time ever, "returning" the first time that day, null
    * when it was seen that day already.
@@ -101,7 +141,7 @@ export interface DeviceLedger {
   markSeen(day: string): Promise<"new" | "returning" | null>;
 }
 
-/** What studio attempts need beyond the ledger. */
+/** What attempts need beyond the ledger. */
 export interface AttemptDependencies {
   hold: StudioHold;
   /** How long a held drawing is kept (`STUDIO_HOLD_HOURS`). */
@@ -139,6 +179,25 @@ export interface Dependencies {
   attempts?: AttemptDependencies;
   /** The daily totals (see totals.ts). Absent in fakes that test something else: nothing is counted. */
   totals?: { count(day: string, events: TotalsEvent[]): Promise<void> };
+  /** Absent in fakes that test something else: the try-on routes are then not found. */
+  tryOn?: TryOnDependencies;
+}
+
+/** What try-on needs beyond what it shares with studio photos (the ledger, the attempts, the check's call). */
+export interface TryOnDependencies {
+  /** Asks Google's image model for the try-on, for `timeoutMs` at most. Resolves and rejects as `callStudio` does. */
+  call(request: TryOnRequest, timeoutMs: number): Promise<TryOnReply>;
+  /** Takes one of today's try-ons from the budget across every device: the day it counts against, or null. */
+  takeDaily(): Promise<string | null>;
+  /** Gives one back to the day it was taken from. */
+  returnDaily(day: string): Promise<void>;
+  /**
+   * Sets `tokens` of Claude's budget for today aside, counted at once: the day they count against, or null, with
+   * nothing counted, when there isn't room. In one step, so two try-ons can't both be given the last room.
+   */
+  reserveTokens(tokens: number): Promise<string | null>;
+  /** Replaces what was set aside on `day` with what was used; nothing used gives it all back. */
+  settleTokens(day: string, reserved: number, used: number): Promise<void>;
 }
 
 /**
@@ -146,6 +205,8 @@ export interface Dependencies {
  * isn't started with less than 3.
  */
 const judgeTimeoutMs = 25_000;
+/** How long Google may take to draw a try-on, when the app's wait has that much left before the check's share. */
+const tryOnGoogleMs = 60_000;
 const shortestJudgeMs = 3_000;
 /** A judge-only body may be this many times the studio limit: it holds two images. */
 const judgeOnlyBytesFactor = 2;
@@ -155,6 +216,14 @@ const judgeOnlyBytesFactor = 2;
  * measured tokens: never reported as what a call used.
  */
 export const judgeTokensIfFailed = 3_500;
+/**
+ * The same for try-on's check, which reads the person, the picture and every piece: about 1,000 tokens an image. Also
+ * what is set aside of the day's budget before Google is asked, so a picture isn't paid for and then left unchecked.
+ */
+const tryOnJudgeTokensPerImage = 1_000;
+export function tryOnJudgeTokensIfFailed(images: number): number {
+  return images * tryOnJudgeTokensPerImage;
+}
 
 export async function handle(request: Request, deps: Dependencies): Promise<Response> {
   const url = new URL(request.url);
@@ -164,7 +233,16 @@ export async function handle(request: Request, deps: Dependencies): Promise<Resp
   if (request.method === "POST" && url.pathname === "/v1/attest") return attest(request, deps);
   if (request.method === "POST" && url.pathname === "/v1/messages") return messages(request, deps);
   if (request.method === "POST" && url.pathname === "/v1/studio") return studio(request, deps);
-  if (request.method === "POST" && url.pathname === "/v1/studio/received") return received(request, deps);
+  if (request.method === "POST" && url.pathname === "/v1/studio/received") return received(request, deps, "studio");
+  if (request.method === "POST" && url.pathname === "/v1/tryon") return tryOn(request, deps);
+  if (request.method === "POST" && url.pathname === "/v1/tryon/received") {
+    // Off, the receipt route is as absent as the try-on route: hiding the app's button doesn't stop a direct call.
+    return tryOnParts(deps) ? received(request, deps, "tryon") : notFound();
+  }
+  return notFound();
+}
+
+function notFound(): Response {
   return error(404, "not_found_error", "No such endpoint.");
 }
 
@@ -397,7 +475,7 @@ async function attempted(
         })
       : null;
   const digest = await studioDigest(checked.request, checked.check);
-  const start = await who.ledger.beginStudio(who.proof, attempt.id, digest, stop === null);
+  const start = await who.ledger.beginStudio(who.proof, attempt.id, digest, stop === null, "studio");
   if (!start.ok) {
     const response = error(start.status, start.type, start.message);
     return ended(response, { outcome: "refused", status: start.status, type: start.type, ...about });
@@ -406,10 +484,7 @@ async function attempted(
     case "stopped":
       return stop ?? ended(error(503, "api_error", "Couldn't make the studio photo."), { outcome: "error" });
     case "in_progress":
-      return ended(error(409, "studio_in_progress", "This studio photo is still being made."), {
-        outcome: "in_progress",
-        ...about,
-      });
+      return inProgress(about);
     case "mismatch":
       return ended(error(409, "attempt_mismatch", "This attempt was for another photo."), {
         outcome: "mismatch",
@@ -417,13 +492,18 @@ async function attempted(
       });
     case "gone":
       return gone(about);
-    case "held":
-      return pickUp(request, who, { ...attempt, claim: start.claim }, start.heldAt, about, deps);
+    case "held": {
+      const held: HeldAttempt = { kind: "studio", id: attempt.id, claim: start.claim, deps: attempt.deps };
+      const picked = await pickUp(request, who, held, start.heldAt, deps);
+      if (picked === "in_progress") return inProgress(about);
+      if (picked === "gone") return gone(about);
+      return ended(heldResponse(picked.held, start.remaining), { outcome: "held", ...about });
+    }
     case "draw":
       break;
   }
   const { claim } = start;
-  const giveBack = () => who.ledger.abandonStudio(attempt.id, claim);
+  const giveBack = () => who.ledger.abandonStudio(attempt.id, claim, "studio");
   let day: string | null;
   try {
     day = await deps.takeDailyImage();
@@ -445,7 +525,8 @@ async function attempted(
   attempt.deps.waitUntil(
     drawing.then(
       async (result) => {
-        if (result.drawing) await keepUnconfirmed(result.drawing, request.signal, who, { ...attempt, claim }, deps);
+        const held: HeldAttempt = { kind: "studio", id: attempt.id, claim, deps: attempt.deps };
+        if (result.drawing) await keepUnconfirmed(result.drawing, request.signal, who, held, deps);
       },
       // The request's own record says how it failed.
       () => {},
@@ -459,13 +540,18 @@ function gone(about: StudioDetails): StudioResult {
   return ended(response, { outcome: "gone", ...about });
 }
 
+function inProgress(about: StudioDetails): StudioResult {
+  const response = error(409, "studio_in_progress", "This studio photo is still being made.");
+  return ended(response, { outcome: "in_progress", ...about });
+}
+
 type Identified = Extract<Identity, { ledger: DeviceLedger }>;
-type HeldAttempt = { id: string; claim: string; deps: AttemptDependencies };
+type HeldAttempt = { kind: AttemptKind; id: string; claim: string; deps: AttemptDependencies };
 
 /**
  * After the reply with a drawing: waits for the phone's receipt, and without one (or with the phone already gone)
- * holds the reply so the same attempt can fetch it again. Logs one `studio_receipt` record; a failure here is
- * logged as `store_failed` and never changes the reply already sent.
+ * holds the reply so the same attempt can fetch it again. Logs one `studio_receipt` or `tryon_receipt` record; a
+ * failure here is logged as `store_failed` and never changes the reply already sent.
  */
 async function keepUnconfirmed(
   drawing: string,
@@ -475,22 +561,23 @@ async function keepUnconfirmed(
   deps: Dependencies,
 ): Promise<void> {
   const waited = deps.now();
+  const { kind, id, claim } = attempt;
   const log = (outcome: "received" | "stored" | "too_large" | "store_failed") =>
-    console.log({ event: "studio_receipt", outcome, wait_ms: deps.now() - waited });
+    console.log({ event: receiptEvent(kind), outcome, wait_ms: deps.now() - waited });
   try {
     // A wait that fails (the device's object restarted) is no receipt: the drawing in hand is held all the same.
-    const received = !signal.aborted && (await who.ledger.awaitReceipt(attempt.id, receiptWaitMs).catch(() => false));
+    const received = !signal.aborted && (await who.ledger.awaitReceipt(id, receiptWaitMs, kind).catch(() => false));
     if (received) {
-      await who.ledger.settleStudio(attempt.id, attempt.claim, "drawing", "done");
+      await who.ledger.settleStudio(id, claim, "drawing", "done", kind);
       return log("received");
     }
     if (new TextEncoder().encode(drawing).length > maxHeldBytes) {
-      await who.ledger.settleStudio(attempt.id, attempt.claim, "drawing", "done");
+      await who.ledger.settleStudio(id, claim, "drawing", "done", kind);
       return log("too_large");
     }
-    const key = await holdKey(who.name, attempt.id);
+    const key = await holdKey(who.name, attemptName(kind, id));
     await attempt.deps.hold.put(key, drawing, Math.max(60, attempt.deps.holdHours * 3600));
-    if (!(await who.ledger.settleStudio(attempt.id, attempt.claim, "drawing", "held"))) {
+    if (!(await who.ledger.settleStudio(id, claim, "drawing", "held", kind))) {
       // The receipt came while the drawing was being stored: it isn't needed.
       await attempt.deps.hold.delete(key);
       return log("received");
@@ -502,45 +589,53 @@ async function keepUnconfirmed(
   }
 }
 
-/** The same attempt again, drawn and held: served from the hold, then the phone's receipt awaited as after a drawing. */
+function receiptEvent(kind: AttemptKind): "studio_receipt" | "tryon_receipt" {
+  return kind === "studio" ? "studio_receipt" : "tryon_receipt";
+}
+
+/**
+ * The same attempt again, drawn and held: its reply from the hold, with the phone's receipt awaited as after a
+ * drawing; or that it isn't there yet, or no longer.
+ */
 async function pickUp(
   request: Request,
   who: Identified,
   attempt: HeldAttempt,
   heldAt: number,
-  about: StudioDetails,
   deps: Dependencies,
-): Promise<StudioResult> {
-  const held = await attempt.deps.hold.get(await holdKey(who.name, attempt.id));
-  if (held === null && deps.now() - heldAt < heldMissWindowMs) {
-    // Stored moments ago: Workers KV may not show it at this Cloudflare location yet. Asked again, it will.
-    return ended(error(409, "studio_in_progress", "This studio photo is still being made."), {
-      outcome: "in_progress",
-      ...about,
-    });
-  }
+): Promise<{ held: string } | "in_progress" | "gone"> {
+  const held = await attempt.deps.hold.get(await holdKey(who.name, attemptName(attempt.kind, attempt.id)));
+  // Stored moments ago: Workers KV may not show it at this Cloudflare location yet. Asked again, it will.
+  if (held === null && deps.now() - heldAt < heldMissWindowMs) return "in_progress";
   if (held === null) {
     // Past its time in the hold.
-    await who.ledger.settleStudio(attempt.id, attempt.claim, "held", "done");
-    return gone(about);
+    await who.ledger.settleStudio(attempt.id, attempt.claim, "held", "done", attempt.kind);
+    return "gone";
   }
-  attempt.deps.waitUntil(awaitPickupReceipt(request.signal, who, attempt.id, deps));
-  const response = new Response(held, { headers: { "content-type": "application/json" } });
-  return ended(response, { outcome: "held", ...about });
+  attempt.deps.waitUntil(awaitPickupReceipt(request.signal, who, attempt, deps));
+  return { held };
+}
+
+/**
+ * A held reply as it was first sent, with how many uses the device has left now: the count the reply was first sent
+ * with was a header, and isn't in the hold.
+ */
+function heldResponse(held: string, remaining: number): Response {
+  return jsonResponse(held, { "x-fitme-remaining": String(remaining) });
 }
 
 /** The receipt route deletes the drawing from the hold and ends the attempt; this only waits and logs. */
 async function awaitPickupReceipt(
   signal: AbortSignal,
   who: Identified,
-  attempt: string,
+  attempt: HeldAttempt,
   deps: Dependencies,
 ): Promise<void> {
   const waited = deps.now();
   const log = (outcome: "received" | "stored" | "store_failed") =>
-    console.log({ event: "studio_receipt", outcome, wait_ms: deps.now() - waited });
+    console.log({ event: receiptEvent(attempt.kind), outcome, wait_ms: deps.now() - waited });
   try {
-    const received = !signal.aborted && (await who.ledger.awaitReceipt(attempt, receiptWaitMs));
+    const received = !signal.aborted && (await who.ledger.awaitReceipt(attempt.id, receiptWaitMs, attempt.kind));
     log(received ? "received" : "stored");
   } catch {
     log("store_failed");
@@ -551,11 +646,12 @@ async function awaitPickupReceipt(
  * The phone has an attempt's drawing. Signed like every request; takes no use, asks no cap, and answers 200 for an
  * attempt it doesn't know, or one it was told about already.
  */
-async function received(request: Request, deps: Dependencies): Promise<Response> {
-  if (!deps.attempts) return error(404, "not_found_error", "No such endpoint.");
+async function received(request: Request, deps: Dependencies, kind: AttemptKind): Promise<Response> {
+  if (!deps.attempts) return notFound();
   const day = today(deps);
-  const bytes = new Uint8Array(await request.arrayBuffer());
-  if (bytes.length > 1_000) return error(413, "request_too_large", "The request is too large.");
+  // No further than the limit: a receipt is a UUID, and whatever else is sent here isn't worth the memory.
+  const bytes = await readUpTo(request, 1_000);
+  if (!bytes) return error(413, "request_too_large", "The request is too large.");
   let body: unknown;
   try {
     body = JSON.parse(new TextDecoder().decode(bytes));
@@ -569,13 +665,13 @@ async function received(request: Request, deps: Dependencies): Promise<Response>
   }
   const who = identify(request, bytes, deps);
   if (!who.ledger) return who.response;
-  const result = await who.ledger.receiveStudio(who.proof, attempt);
+  const result = await who.ledger.receiveStudio(who.proof, attempt, kind);
   if (!result.ok) return error(result.status, result.type, result.message);
   if (result.wasHeld) {
     // Best effort: what isn't deleted here expires by itself.
-    await deps.attempts.hold.delete(await holdKey(who.name, attempt)).catch(() => {});
+    await deps.attempts.hold.delete(await holdKey(who.name, attemptName(kind, attempt))).catch(() => {});
     // Once per attempt: a second receipt finds it done, not held. Not a request: it took no use.
-    await count(deps, day, [{ kind: "pickup" }], who.ledger);
+    await count(deps, day, [{ kind: kind === "studio" ? "pickup" : "tryon_pickup" }], who.ledger);
   }
   return Response.json({});
 }
@@ -594,16 +690,11 @@ async function draw(
   const reply = await deps.callStudio(checked.request).catch(() => null);
   const drew = { ...about, google_ms: deps.now() - googleStarted };
   if (!reply?.ok) {
-    const google: StudioOutcome = !reply
-      ? { outcome: "google_failed", google: "threw" }
-      : reply.failure === "http"
-        ? { outcome: "google_failed", google: "http", google_status: reply.status }
-        : { outcome: "google_failed", google: "no_image" };
-    const failed = ended(error(502, "api_error", "Couldn't make the studio photo."), { ...google, ...drew });
+    const response = error(502, "api_error", "Couldn't make the studio photo.");
+    const failed = ended(response, { ...googleFailure(reply), ...drew });
     // Noted before the refund, which can throw: the record then still says how Google failed.
     note.record = failed.record;
-    await taken.giveBack();
-    await deps.returnDailyImage(taken.day);
+    await giveBackAll(taken.giveBack, () => deps.returnDailyImage(taken.day));
     return failed;
   }
   const { image } = reply;
@@ -623,6 +714,25 @@ async function draw(
   const drawing = JSON.stringify({ image: image.data, mime_type: image.mimeType, ...judged.body });
   await counting;
   return { ...ended(jsonResponse(drawing, { ...headers, ...judged.headers }), { ...judged.record, ...drew }), drawing };
+}
+
+/**
+ * Every give-back is tried, then the first failure is thrown. One after another they'd strand the rest: a device's
+ * ledger that can't be written would leave the day's count, shared by every phone, one short until midnight.
+ */
+async function giveBackAll(...giveBacks: Array<() => Promise<unknown>>): Promise<void> {
+  const results = await Promise.allSettled(giveBacks.map(async (giveBack) => giveBack()));
+  const failed = results.find((result) => result.status === "rejected");
+  if (failed) throw failed.reason;
+}
+
+/** How Google failed, for the log: `reply` is null when the call threw. Never the exception's name or message. */
+function googleFailure(
+  reply: Extract<GoogleReply, { ok: false }> | null,
+): Extract<StudioOutcome, { outcome: "google_failed" }> {
+  if (!reply) return { outcome: "google_failed", google: "threw" };
+  if (reply.failure === "http") return { outcome: "google_failed", google: "http", google_status: reply.status };
+  return { outcome: "google_failed", google: "no_image" };
 }
 
 /** As `Response.json`, from the JSON text: the same text is what a drawing's hold keeps. */
@@ -696,17 +806,12 @@ async function judge(
 }> {
   const judgeStarted = deps.now();
   const model = deps.config.allowedModels[0];
-  const answer = await askJudge(model ? judgeRequest(upload, drawing, category, model) : null, deps, started);
-  if (answer.tokens + answer.estimated > 0) await deps.addTokens(answer.tokens + answer.estimated);
-  // Measured tokens only: the estimate is for the cap, never usage.
-  await count(deps, day, tokens("judge", answer.usage));
-  const elapsed = deps.now() - judgeStarted;
-  const headers = { "x-fitme-judge-ms": String(elapsed), "x-fitme-judge-tokens": String(answer.tokens) };
-  const measured: StudioDetails = {
-    judge_ms: elapsed,
-    judge_tokens: answer.tokens,
-    ...(answer.estimated > 0 ? { judge_tokens_estimated: answer.estimated } : {}),
+  const body = model ? judgeRequest(upload, drawing, category, model) : null;
+  const answer = await askJudge(body, deps, started, readVerdict, judgeTokensIfFailed, "check");
+  const spent = async (used: number) => {
+    if (used > 0) await deps.addTokens(used);
   };
+  const { headers, measured } = await judgeCost(answer, "judge", deps, day, judgeStarted, spent);
   if ("why" in answer) {
     const record = { outcome: "judge_unavailable" as const, judge_why: answer.why, ...measured };
     return { body: { verdict: null, judge: "unavailable" }, headers, record };
@@ -717,34 +822,382 @@ async function judge(
   return { body: { verdict }, headers, record: { ...outcome, ...measured } };
 }
 
-/** Tokens the judge used, and the estimate counted when its call failed (see `judgeTokensIfFailed`). */
-type JudgeAnswer = { tokens: number; estimated: number; usage: ModelUsage[] } & (
-  | { verdict: Verdict }
+/**
+ * A judge's tokens counted toward the day's cap by `spent` (given what it used, or the estimate for a failed call)
+ * and, under `line`, the totals; then as the reply's headers and the record's fields.
+ */
+async function judgeCost(
+  answer: JudgeAnswer<unknown>,
+  line: "judge" | "tryon_judge",
+  deps: Dependencies,
+  day: string,
+  judgeStarted: number,
+  spent: (tokens: number) => Promise<void>,
+): Promise<{
+  headers: Record<string, string>;
+  measured: { judge_ms: number; judge_tokens: number; judge_tokens_estimated?: number };
+}> {
+  await spent(answer.tokens + answer.estimated);
+  // Measured tokens only: the estimate is for the cap, never usage.
+  await count(deps, day, tokens(line, answer.usage));
+  const elapsed = deps.now() - judgeStarted;
+  return {
+    headers: { "x-fitme-judge-ms": String(elapsed), "x-fitme-judge-tokens": String(answer.tokens) },
+    measured: {
+      judge_ms: elapsed,
+      judge_tokens: answer.tokens,
+      ...(answer.estimated > 0 ? { judge_tokens_estimated: answer.estimated } : {}),
+    },
+  };
+}
+
+/** Tokens a judge used, and the estimate counted when its call failed (`ifFailed`), with its verdict or why none. */
+type JudgeAnswer<V> = { tokens: number; estimated: number; usage: ModelUsage[] } & (
+  | { verdict: V }
   | { why: JudgeUnavailable }
 );
 
-async function askJudge(
+/**
+ * One judge's call, for a studio photo or a try-on: `read` finds its verdict in Claude's reply, and `ifFailed` is the
+ * estimate counted when the call throws. `budget` "reserved" skips the look at the day's cap: a try-on's room was set
+ * aside before Google drew, and tokens other requests spent since mustn't leave a paid picture unchecked.
+ */
+async function askJudge<V>(
   body: Record<string, unknown> | null,
   deps: Dependencies,
   started: number,
-): Promise<JudgeAnswer> {
+  read: (message: unknown) => V | null,
+  ifFailed: number,
+  budget: "check" | "reserved",
+): Promise<JudgeAnswer<V>> {
   if (!body) return { why: "no_request", tokens: 0, estimated: 0, usage: [] };
-  if (!(await deps.underDailyCap())) return { why: "daily_cap", tokens: 0, estimated: 0, usage: [] };
+  if (budget === "check" && !(await deps.underDailyCap())) return { why: "daily_cap", tokens: 0, estimated: 0, usage: [] };
   // What's left of the deadline is measured right before the call, after the cap's lookup has taken its time.
   const timeLeft = Math.min(judgeTimeoutMs, studioDeadlineMs - (deps.now() - started));
   if (timeLeft < shortestJudgeMs) return { why: "no_time_left", tokens: 0, estimated: 0, usage: [] };
   try {
     const reply = await deps.callJudge(body, timeLeft);
     const usage = usageOf(reply.message);
-    const verdict = readVerdict(reply.message);
-    if (!verdict) return { why: "no_verdict", tokens: reply.tokens, estimated: 0, usage };
+    const verdict = read(reply.message);
+    if (verdict === null) return { why: "no_verdict", tokens: reply.tokens, estimated: 0, usage };
     return { verdict, tokens: reply.tokens, estimated: 0, usage };
   } catch {
-    return { why: "failed_or_timed_out", tokens: 0, estimated: judgeTokensIfFailed, usage: [] };
+    return { why: "failed_or_timed_out", tokens: 0, estimated: ifFailed, usage: [] };
   }
 }
 
-/** A refusal carries its status and type apart from the response, for the studio log. */
+/** How a try-on request ended, with what that ending alone has to say. */
+type TryOnOutcome =
+  | { outcome: "paused" | "too_large" | "invalid" | "token_cap" | "tryon_cap" }
+  /** Served from the hold, still being drawn, gone, or the same attempt for another try-on. */
+  | { outcome: "held" | "in_progress" | "gone" | "mismatch" }
+  /** The handler threw (storage, say) before the request had an outcome. */
+  | { outcome: "error" }
+  | { outcome: "refused"; status: number; type: string }
+  | Extract<StudioOutcome, { outcome: "google_failed" }>
+  /** The upload took so long that Google had no time left before the check's share of the app's wait. */
+  | { outcome: "google_failed"; google: "not_asked" }
+  /** The check's codes: `shown` with none that block, `blocked` with one that does (the picture isn't sent). */
+  | { outcome: "shown" | "blocked"; problems: TryOnProblem[] }
+  | { outcome: "check_unavailable"; judge_why: JudgeUnavailable };
+
+/** What the request asked for, once validated, and what was measured on the way. */
+interface TryOnDetails {
+  pieces?: number;
+  roles?: TryOnRole[];
+  ratio?: TryOnRatio;
+  google_ms?: number;
+  judge_ms?: number;
+  judge_tokens?: number;
+  /** Counted toward the day's cap when the check's call failed; never what a call used. */
+  judge_tokens_estimated?: number;
+}
+
+/**
+ * The one record logged per try-on request, as `StudioRecord` is and under the same rule: fixed codes and values the
+ * proxy checked itself, never the person's photo, a piece, the picture, a header, a validation reason or an
+ * exception's text.
+ */
+type TryOnRecord = { event: "tryon" } & TryOnOutcome & TryOnDetails;
+
+/** `picture`: the body of a reply with a picture in it, to hold when the phone doesn't confirm it. */
+type TryOnResult = { response: Response; record: TryOnRecord; picture?: string };
+
+function tryOnEnded(response: Response, record: TryOnOutcome & TryOnDetails): TryOnResult {
+  return { response, record: { event: "tryon", ...record } };
+}
+
+type TryOnParts = { tryOn: TryOnDependencies; attempts: AttemptDependencies };
+
+/** What the try-on routes run on, or null when they don't exist: switched off, or (in a fake) not wired. */
+function tryOnParts(deps: Dependencies): TryOnParts | null {
+  const { tryOn: parts, attempts } = deps;
+  return deps.config.tryOnEnabled && parts && attempts ? { tryOn: parts, attempts } : null;
+}
+
+/**
+ * One try-on: the person drawn in an outfit's pieces by Google, then checked by Claude. Always with an attempt, so
+ * it runs as a studio photo with one does (see `attempted`): the device's monthly try-on is taken with the attempt's
+ * marker, then one of today's try-ons, and both are given back when Google draws nothing. Unlike a studio photo, the
+ * picture is sent only when the check passes it: a picture of the wrong person or the wrong clothes is worse than
+ * none. The use stays taken either way, since Google has drawn. Each request logs one `TryOnRecord`.
+ */
+async function tryOn(request: Request, deps: Dependencies): Promise<Response> {
+  const parts = tryOnParts(deps);
+  if (!parts) return notFound();
+  const started = deps.now();
+  const note: { record: TryOnRecord } = { record: { event: "tryon", outcome: "error" } };
+  try {
+    const { response, record } = await tryOnResult(request, deps, parts, started, note);
+    note.record = record;
+    return response;
+  } finally {
+    console.log({ ...note.record, total_ms: deps.now() - started });
+  }
+}
+
+async function tryOnResult(
+  request: Request,
+  deps: Dependencies,
+  parts: TryOnParts,
+  started: number,
+  note: { record: TryOnRecord },
+): Promise<TryOnResult> {
+  const day = today(deps);
+  const bytes = await readUpTo(request, maxTryOnBytes);
+  if (!bytes) return tryOnEnded(error(413, "request_too_large", "The photos are too large."), { outcome: "too_large" });
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(new TextDecoder().decode(bytes));
+  } catch {
+    return tryOnEnded(error(400, "invalid_request_error", "The body isn't JSON."), { outcome: "invalid" });
+  }
+  const checked = validateTryOn(parsed);
+  if (!checked.ok) {
+    return tryOnEnded(error(400, "invalid_request_error", `Not allowed: ${checked.reason}.`), { outcome: "invalid" });
+  }
+  const { request: asked, attempt: id } = checked;
+  const about: TryOnDetails = {
+    pieces: asked.pieces.length,
+    roles: asked.pieces.map((piece) => piece.role),
+    ratio: asked.ratio,
+  };
+  const who = identify(request, bytes, deps);
+  if (!who.ledger) {
+    return tryOnEnded(who.response, { outcome: "refused", status: who.status, type: who.type, ...about });
+  }
+  // Doesn't stop the pickup of a picture already drawn, which only the attempt's marker can tell.
+  const stop: TryOnResult | null = deps.config.paused
+    ? tryOnEnded(error(503, "ai_paused", "FitMe's AI features are paused for now."), { outcome: "paused" })
+    : null;
+  const start = await who.ledger.beginStudio(who.proof, id, await tryOnDigest(asked), stop === null, "tryon");
+  if (!start.ok) {
+    const response = error(start.status, start.type, start.message);
+    return tryOnEnded(response, { outcome: "refused", status: start.status, type: start.type, ...about });
+  }
+  const inProgress = () =>
+    tryOnEnded(error(409, "tryon_in_progress", "This try-on is still being made."), { outcome: "in_progress", ...about });
+  const gone = () =>
+    tryOnEnded(error(410, "attempt_gone", "This try-on can't be sent again. Make a new one."), {
+      outcome: "gone",
+      ...about,
+    });
+  switch (start.start) {
+    case "stopped":
+      return stop ?? tryOnEnded(error(503, "api_error", "Couldn't make the try-on."), { outcome: "error" });
+    case "in_progress":
+      return inProgress();
+    case "mismatch":
+      return tryOnEnded(error(409, "attempt_mismatch", "This attempt was for another try-on."), {
+        outcome: "mismatch",
+        ...about,
+      });
+    case "gone":
+      return gone();
+    case "held": {
+      const held: HeldAttempt = { kind: "tryon", id, claim: start.claim, deps: parts.attempts };
+      const picked = await pickUp(request, who, held, start.heldAt, deps);
+      if (picked === "in_progress") return inProgress();
+      if (picked === "gone") return gone();
+      return tryOnEnded(heldResponse(picked.held, start.remaining), { outcome: "held", ...about });
+    }
+    case "draw":
+      break;
+  }
+  const attempt: HeldAttempt = { kind: "tryon", id, claim: start.claim, deps: parts.attempts };
+  const giveBack = () => who.ledger.abandonStudio(id, attempt.claim, "tryon");
+  // Claude's tokens for the check are set aside before Google is asked: a check of the room alone would let two
+  // try-ons at once both pay Google with room for one check, and one picture would be paid for and never shown.
+  const reserved = tryOnJudgeTokensIfFailed(checkedImages(asked));
+  let tokenDay: string | null;
+  try {
+    tokenDay = await parts.tryOn.reserveTokens(reserved);
+  } catch (cause) {
+    // Nothing will be drawn: without this the attempt would stay "drawing", then "gone", with its use taken.
+    await giveBack();
+    throw cause;
+  }
+  if (!tokenDay) {
+    await giveBack();
+    const response = error(503, "daily_cap", "FitMe's AI is at capacity for today. Try again tomorrow.");
+    return tryOnEnded(response, { outcome: "token_cap", ...about });
+  }
+  const tokens = { day: tokenDay, reserved };
+  const release = () => parts.tryOn.settleTokens(tokenDay, reserved, 0);
+  let tryOnDay: string | null;
+  try {
+    tryOnDay = await parts.tryOn.takeDaily();
+  } catch (cause) {
+    await giveBackAll(giveBack, release);
+    throw cause;
+  }
+  if (!tryOnDay) {
+    await giveBackAll(giveBack, release);
+    const response = error(503, "daily_cap", "Try-on is at capacity for today. Try again tomorrow.");
+    return tryOnEnded(response, { outcome: "tryon_cap", ...about });
+  }
+  const taken = { giveBack, remaining: start.remaining, day: tryOnDay, tokens, countDay: day, who, attempt };
+  const drawing = drawTryOn(asked, taken, about, deps, parts.tryOn, started, note);
+  // As for a studio photo: registered before Google is asked, best effort, and nothing may depend on it finishing.
+  parts.attempts.waitUntil(
+    drawing.then(
+      async (result) => {
+        if (result.picture) await keepUnconfirmed(result.picture, request.signal, who, attempt, deps);
+      },
+      // The request's own record says how it failed.
+      () => {},
+    ),
+  );
+  return drawing;
+}
+
+/** The images a try-on's check reads: the person, the picture and each piece. */
+function checkedImages(asked: TryOnRequest): number {
+  return asked.pieces.length + 2;
+}
+
+/**
+ * The request's body, or null once it's longer than `limit`: by the length it declares, before any of it is read, or
+ * else as soon as what has arrived passes the limit, when the rest is dropped unread. A try-on's body is several
+ * megabytes, and a Worker has 128 MB for everything it's doing.
+ */
+async function readUpTo(request: Request, limit: number): Promise<Uint8Array | null> {
+  if (Number(request.headers.get("content-length")) > limit) return null;
+  if (!request.body) return new Uint8Array();
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let length = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    length += value.length;
+    if (length > limit) {
+      // Best effort: the refusal is the same whether or not the phone hears that the rest isn't wanted.
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(length);
+  let at = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, at);
+    at += chunk.length;
+  }
+  return bytes;
+}
+
+/**
+ * Google's picture, once the device's use, one of today's try-ons and the check's tokens are taken, then Claude's
+ * check of it. With a blocking code, or no verdict, the reply has no picture and the attempt ends there: nothing is
+ * held.
+ */
+async function drawTryOn(
+  asked: TryOnRequest,
+  taken: {
+    giveBack: () => Promise<unknown>;
+    remaining: number;
+    day: string;
+    tokens: { day: string; reserved: number };
+    countDay: string;
+    who: Identified;
+    attempt: HeldAttempt;
+  },
+  about: TryOnDetails,
+  deps: Dependencies,
+  tryOnDeps: TryOnDependencies,
+  started: number,
+  note: { record: TryOnRecord },
+): Promise<TryOnResult> {
+  const { ledger } = taken.who;
+  const googleStarted = deps.now();
+  // Google's time ends where the check's share of the app's wait begins. A picture that arrived later would be paid
+  // for and then thrown away unchecked; cut short here, nothing is drawn and everything is given back.
+  const timeoutMs = Math.min(tryOnGoogleMs, studioDeadlineMs - (googleStarted - started) - judgeTimeoutMs);
+  // Only that it threw: an exception's name or message could carry part of the request.
+  const reply = timeoutMs > 0 ? await tryOnDeps.call(asked, timeoutMs).catch(() => null) : null;
+  const drew = { ...about, google_ms: deps.now() - googleStarted };
+  if (!reply?.ok) {
+    const how: TryOnOutcome = timeoutMs > 0 ? googleFailure(reply) : { outcome: "google_failed", google: "not_asked" };
+    const failed = tryOnEnded(error(502, "api_error", "Couldn't make the try-on."), { ...how, ...drew });
+    // Noted before the refund, which can throw: the record then still says how Google failed.
+    note.record = failed.record;
+    // The use goes back, but Google bills what it read and thought for an answer with no picture: the cost report
+    // has to show it.
+    if (reply?.failure === "no_image" && reply.inputTokens + reply.thoughtTokens > 0) {
+      const { inputTokens, thoughtTokens } = reply;
+      await count(deps, taken.countDay, [{ kind: "tryon_no_image", inputTokens, thoughtTokens }]);
+    }
+    await giveBackAll(
+      taken.giveBack,
+      () => tryOnDeps.returnDaily(taken.day),
+      () => tryOnDeps.settleTokens(taken.tokens.day, taken.tokens.reserved, 0),
+    );
+    return failed;
+  }
+  // Counted once Google has drawn, whatever the check says: the picture was paid for. Awaited only before
+  // returning, as a studio photo's count is, so it never eats into the check's share of the deadline.
+  const drawn: TotalsEvent[] = [
+    { kind: "request", feature: "tryon" },
+    { kind: "tryon_image", inputTokens: reply.inputTokens, thoughtTokens: reply.thoughtTokens },
+  ];
+  const counting = count(deps, taken.countDay, drawn, ledger);
+  const judgeStarted = deps.now();
+  const model = deps.config.allowedModels[0];
+  const body = model ? tryOnJudgeRequest(asked, reply.image, model) : null;
+  const ifFailed = tryOnJudgeTokensIfFailed(checkedImages(asked));
+  const answer = await askJudge(body, deps, started, readTryOnVerdict, ifFailed, "reserved");
+  // What was set aside becomes what the check used: its estimate when the call failed, nothing when it wasn't made.
+  const spent = (used: number) => tryOnDeps.settleTokens(taken.tokens.day, taken.tokens.reserved, used);
+  const cost = await judgeCost(answer, "tryon_judge", deps, taken.countDay, judgeStarted, spent);
+  await counting;
+  const headers = {
+    "x-fitme-remaining": String(taken.remaining),
+    "x-fitme-draw-ms": String(deps.now() - started),
+    ...cost.headers,
+  };
+  const measured = { ...cost.measured, ...drew };
+  const withheld = async (result: TryOnResult): Promise<TryOnResult> => {
+    // Noted before the marker is written, which can throw: the record then still says what the check found.
+    note.record = result.record;
+    // The same attempt again hears "gone": this picture is never sent, and another needs a new attempt.
+    await ledger.settleStudio(taken.attempt.id, taken.attempt.claim, "drawing", "done", "tryon");
+    return result;
+  };
+  if ("why" in answer) {
+    const response = error(502, "tryon_unchecked", "Couldn't check the picture.", headers);
+    return withheld(tryOnEnded(response, { outcome: "check_unavailable", judge_why: answer.why, ...measured }));
+  }
+  const problems = answer.verdict;
+  if (problems.some((problem) => blockingTryOnProblems.has(problem))) {
+    const response = error(422, "tryon_rejected", "That one didn't come out right.", headers);
+    return withheld(tryOnEnded(response, { outcome: "blocked", problems, ...measured }));
+  }
+  const picture = JSON.stringify({ image: reply.image.data, mime_type: reply.image.mimeType, verdict: { problems } });
+  return { ...tryOnEnded(jsonResponse(picture, headers), { outcome: "shown", problems, ...measured }), picture };
+}
+
+/** A refusal carries its status and type apart from the response, for the log. */
 type Authorization =
   | { ledger: DeviceLedger; remaining: number; response?: never }
   | { ledger?: never; remaining?: never; response: Response; status: number; type: string };
@@ -796,7 +1249,7 @@ function today(deps: Dependencies): string {
   return dayOf(new Date(deps.now()));
 }
 
-function tokens(line: Feature | "judge", usage: ModelUsage[]): TotalsEvent[] {
+function tokens(line: TokenLine, usage: ModelUsage[]): TotalsEvent[] {
   return usage.map((counted) => ({ kind: "tokens", line, usage: counted }));
 }
 
@@ -808,7 +1261,9 @@ function tokens(line: Feature | "judge", usage: ModelUsage[]): TotalsEvent[] {
 async function count(deps: Dependencies, day: string, events: TotalsEvent[], ledger?: DeviceLedger): Promise<void> {
   if (!deps.totals || events.length === 0) return;
   try {
-    const counted = events.some((event) => event.kind === "request" || event.kind === "pickup");
+    const counted = events.some(
+      (event) => event.kind === "request" || event.kind === "pickup" || event.kind === "tryon_pickup",
+    );
     const seen = counted && ledger ? await ledger.markSeen(day).catch(() => null) : null;
     const phone: TotalsEvent[] = seen ? [{ kind: "phone", isNew: seen === "new" }] : [];
     await deps.totals.count(day, [...events, ...phone]);
@@ -817,6 +1272,6 @@ async function count(deps: Dependencies, day: string, events: TotalsEvent[], led
   }
 }
 
-export function error(status: number, type: string, message: string): Response {
-  return Response.json({ type: "error", error: { type, message } }, { status });
+export function error(status: number, type: string, message: string, headers: Record<string, string> = {}): Response {
+  return Response.json({ type: "error", error: { type, message } }, { status, headers });
 }

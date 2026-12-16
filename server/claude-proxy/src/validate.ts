@@ -5,8 +5,11 @@
 /** What goes to Claude through `/v1/messages`. */
 export const claudeFeatures = ["tag", "stylist", "bag", "chat"] as const;
 export type ClaudeFeature = (typeof claudeFeatures)[number];
-/** Everything a device has an allowance for: Claude's features, and studio photos through `/v1/studio`. */
-export type Feature = ClaudeFeature | "studio";
+/**
+ * Everything a device has an allowance for: Claude's features, studio photos through `/v1/studio`, and try-ons
+ * through `/v1/tryon`.
+ */
+export type Feature = ClaudeFeature | "studio" | "tryon";
 
 export function isClaudeFeature(value: string | null): value is ClaudeFeature {
   return claudeFeatures.includes(value as ClaudeFeature);
@@ -155,7 +158,7 @@ function hasExactly(value: Record<string, unknown>, keys: string[]): boolean {
   return own.length === keys.length && keys.every((key) => own.includes(key));
 }
 
-function isObject(value: unknown): value is Record<string, unknown> {
+export function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 

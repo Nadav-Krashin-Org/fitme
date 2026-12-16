@@ -23,6 +23,16 @@ export const PRICES = {
 /** Dollars per studio drawing from Google's image model: the owner's figure. */
 export const IMAGE_PRICE = 0.04;
 
+/**
+ * Try-on pictures are drawn by Nano Banana 3, at its own price: dollars per picture at 1K, per million input tokens
+ * (the photo of the person and the pieces), and per million of the tokens it thinks with before drawing. Google's
+ * pricing page, read on 2026-12-16.
+ */
+export const TRYON_IMAGE_PRICE = 0.0336;
+export const TRYON_INPUT_PRICE = 1.5;
+export const TRYON_THOUGHT_PRICE = 7.5;
+
+/** The day and month tables' columns. Try-on isn't one: it has its own row under "by feature", and is in the cost. */
 const FEATURES = ["tag", "stylist", "bag", "chat", "studio"];
 const DAYS_SHOWN = 30;
 const snapshotKey = "totals";
@@ -61,6 +71,7 @@ export function report(snapshot, environment) {
     `This month by feature (${thisMonth.month}):`,
     table(["Feature", "Requests", "Tokens in", "Tokens out", "Cost $"], featureRows(thisMonth.total)),
     `The studio row includes the judge's tokens and its images at $${IMAGE_PRICE} each.`,
+    tryOnNote(thisMonth.total),
   ];
   // By month: the 30 days shown all fall in this month or the last, so every starred day is under one of them.
   const unpriced = months.flatMap(({ label, total }) =>
@@ -83,14 +94,22 @@ function monthsOf(writtenAt) {
   ];
 }
 
-/** Days added up, the tokens still by line (a feature, or the judge) and model. */
+/**
+ * Days added up, the tokens still by line (a feature, the judge, or try-on's check) and model. A day counted before
+ * try-on has none of its fields: its images and pickups are all studio's.
+ */
 function sum(dayTotals) {
-  const total = { phones: 0, new_phones: 0, requests: {}, tokens: {}, images: 0, pickups: 0 };
+  const tryOn = { images: 0, inputTokens: 0, thoughtTokens: 0, pickups: 0 };
+  const total = { phones: 0, new_phones: 0, requests: {}, tokens: {}, images: 0, pickups: 0, tryOn };
   for (const day of dayTotals) {
     total.phones += day.phones ?? 0;
     total.new_phones += day.new_phones ?? 0;
     total.images += day.images ?? 0;
     total.pickups += day.pickups ?? 0;
+    total.tryOn.images += day.tryon_images ?? 0;
+    total.tryOn.inputTokens += day.tryon_input_tokens ?? 0;
+    total.tryOn.thoughtTokens += day.tryon_thought_tokens ?? 0;
+    total.tryOn.pickups += day.tryon_pickups ?? 0;
     for (const [feature, count] of Object.entries(day.requests ?? {})) {
       total.requests[feature] = (total.requests[feature] ?? 0) + count;
     }
@@ -134,6 +153,21 @@ function priced(models) {
   return out;
 }
 
+/** What Google's try-on pictures cost: each picture, and the input and thinking tokens it counted for them. */
+function tryOnImageCost(tryOn) {
+  const tokens = tryOn.inputTokens * TRYON_INPUT_PRICE + tryOn.thoughtTokens * TRYON_THOUGHT_PRICE;
+  return tryOn.images * TRYON_IMAGE_PRICE + tokens / 1_000_000;
+}
+
+function tryOnNote(total) {
+  const { images, inputTokens, thoughtTokens, pickups } = total.tryOn;
+  return (
+    `The tryon row includes its check's tokens, and its ${images} pictures at $${TRYON_IMAGE_PRICE} each with ` +
+    `Google's ${inputTokens} input tokens at $${TRYON_INPUT_PRICE} a million and ${thoughtTokens} thinking tokens ` +
+    `at $${TRYON_THOUGHT_PRICE} a million (${pickups} picked up from the hold).`
+  );
+}
+
 function dollars(cost, missing) {
   return `${cost.toFixed(2)}${missing ? "*" : ""}`;
 }
@@ -150,17 +184,20 @@ function row(label, total) {
     tokens.tokensOut,
     total.images,
     total.pickups,
-    dollars(tokens.cost + total.images * IMAGE_PRICE, tokens.missing),
+    dollars(tokens.cost + total.images * IMAGE_PRICE + tryOnImageCost(total.tryOn), tokens.missing),
   ];
 }
 
-/** One line per feature and a total; the judge and the images belong to the studio, the only feature that has them. */
+/**
+ * One line per feature and a total. The judge and the images belong to the studio; try-on has its own check and its
+ * own pictures, priced apart.
+ */
 function featureRows(total) {
-  const lines = FEATURES.map((feature) => {
-    const studio = feature === "studio";
-    const tokens = priced(merge([total.tokens[feature] ?? {}, ...(studio ? [total.tokens.judge ?? {}] : [])]));
-    const cost = tokens.cost + (studio ? total.images * IMAGE_PRICE : 0);
-    return { feature, requests: total.requests[feature] ?? 0, ...tokens, cost };
+  const lines = [...FEATURES, "tryon"].map((feature) => {
+    const judge = { studio: "judge", tryon: "tryon_judge" }[feature];
+    const tokens = priced(merge([total.tokens[feature] ?? {}, ...(judge ? [total.tokens[judge] ?? {}] : [])]));
+    const images = { studio: total.images * IMAGE_PRICE, tryon: tryOnImageCost(total.tryOn) }[feature] ?? 0;
+    return { feature, requests: total.requests[feature] ?? 0, ...tokens, cost: tokens.cost + images };
   });
   const add = (key) => lines.reduce((sofar, line) => sofar + line[key], 0);
   const cells = (label, line) => [label, line.requests, line.tokensIn, line.tokensOut, dollars(line.cost, line.missing)];

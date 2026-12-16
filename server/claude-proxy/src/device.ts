@@ -3,14 +3,16 @@
 // only waits.
 import { AttestError, verifyAssertion, type AttestedKey } from "./attest";
 import {
+  attemptName,
   drawingLimitMs,
   markerLifetimeMs,
+  type AttemptKind,
   type AttemptMarker,
   type AttemptStore,
   type ReceiptWaiters,
 } from "./attempt";
 import type { DeviceLedger, DeviceVerdict, Proof, StudioStart } from "./handler";
-import { acceptCounter, newDevice, returnUse, takeUse, type Allowance, type DeviceRecord } from "./ledger";
+import { acceptCounter, newDevice, returnUse, takeUse, usesLeft, type Allowance, type DeviceRecord } from "./ledger";
 import type { Feature } from "./validate";
 
 export interface RecordStore {
@@ -18,7 +20,7 @@ export interface RecordStore {
   put(record: DeviceRecord): Promise<void>;
 }
 
-/** The markers of studio attempts, and the requests waiting for the phone's receipt of one. */
+/** The markers of studio and try-on attempts, and the requests waiting for the phone's receipt of one. */
 export interface AttemptState {
   store: AttemptStore;
   receipts: ReceiptWaiters;
@@ -61,26 +63,36 @@ export class DeviceRules implements DeviceLedger {
   }
 
   /**
-   * One step for a studio request with an attempt: the proof checked and its counter kept whatever the answer (a
-   * replay must still be refused), then the attempt's marker decides. With none, the marker "drawing" and the month's
-   * use are written together, unless `mayDraw` is false (paused, or past the day's token cap): then nothing is taken.
+   * One step for a request with an attempt: the proof checked and its counter kept whatever the answer (a replay
+   * must still be refused), then the attempt's marker decides. With none, the marker "drawing" and the month's use
+   * are written together, unless `mayDraw` is false (paused, or past the day's token cap): then nothing is taken.
+   *
+   * Here and below, `kind` says whose attempt it is and which allowance it draws on. Left out, it's a studio photo's,
+   * as before try-on; the handler always says.
    */
-  async beginStudio(proof: Proof, attempt: string, digest: string, mayDraw: boolean): Promise<StudioStart> {
+  async beginStudio(
+    proof: Proof,
+    attempt: string,
+    digest: string,
+    mayDraw: boolean,
+    kind: AttemptKind = "studio",
+  ): Promise<StudioStart> {
     const proven = await this.prove(proof);
     if ("ok" in proven) return proven;
     const { store } = this.attempts();
     const now = this.now();
-    const marker = await store.marker(attempt);
+    const name = attemptName(kind, attempt);
+    const marker = await store.marker(name);
     if (!marker) {
-      const taken = mayDraw ? takeUse(proven.record, "studio", proven.allowance, now) : null;
+      const taken = mayDraw ? takeUse(proven.record, kind, proven.allowance, now) : null;
       if (!taken) {
         await this.store.put(proven.record);
         if (!mayDraw) return { ok: true, start: "stopped" };
         return denied(429, "allowance_exceeded", "This month's AI allowance is used up. It resets on the 1st.");
       }
       const claim = crypto.randomUUID();
-      const drawing: AttemptMarker = { state: "drawing", at: now.getTime(), digest, claim };
-      await store.write({ record: taken.record, attempt, marker: drawing });
+      const drawing: AttemptMarker = { state: "drawing", at: now.getTime(), digest, claim, month: taken.record.month };
+      await store.write({ record: taken.record, attempt: name, marker: drawing });
       await store.armAlarm(drawing.at + markerLifetimeMs);
       return { ok: true, start: "draw", remaining: taken.remaining, claim };
     }
@@ -88,31 +100,41 @@ export class DeviceRules implements DeviceLedger {
     if (marker.state === "done") return { ok: true, start: "gone" };
     if (marker.digest !== digest) return { ok: true, start: "mismatch" };
     if (marker.state === "held") {
-      return { ok: true, start: "held", claim: marker.claim ?? "", heldAt: marker.heldAt ?? marker.at };
+      const remaining = usesLeft(proven.record, kind, proven.allowance, now);
+      return { ok: true, start: "held", claim: marker.claim ?? "", heldAt: marker.heldAt ?? marker.at, remaining };
     }
     // Still drawing, or the request drawing it is gone, after Google may have been paid: never drawn again.
     return { ok: true, start: now.getTime() - marker.at < drawingLimitMs ? "in_progress" : "gone" };
   }
 
   /**
-   * Nothing was drawn (no image left today, or Google failed): the use is given back and the marker removed, so the
-   * same attempt may draw later. Only for the request that made the marker, while it's still drawing.
+   * Nothing was drawn (none left today, or Google failed): the use is given back, to the month it was taken in, and
+   * the marker removed, so the same attempt may draw later. Only for the request that made the marker, while it's
+   * still drawing.
    */
-  async abandonStudio(attempt: string, claim: string): Promise<boolean> {
+  async abandonStudio(attempt: string, claim: string, kind: AttemptKind = "studio"): Promise<boolean> {
     const { store } = this.attempts();
-    const marker = await store.marker(attempt);
+    const name = attemptName(kind, attempt);
+    const marker = await store.marker(name);
     if (marker?.claim !== claim || marker.state !== "drawing") return false;
     const record = await this.store.get();
-    await store.write({ record: record && returnUse(record, "studio"), attempt, marker: null });
+    await store.write({ record: record && returnUse(record, kind, marker.month), attempt: name, marker: null });
     return true;
   }
 
   /** Moves the attempt on, if it's still `claim`'s and in state `from`. "done" drops the digest. */
-  async settleStudio(attempt: string, claim: string, from: "drawing" | "held", to: "held" | "done"): Promise<boolean> {
+  async settleStudio(
+    attempt: string,
+    claim: string,
+    from: "drawing" | "held",
+    to: "held" | "done",
+    kind: AttemptKind = "studio",
+  ): Promise<boolean> {
     const { store } = this.attempts();
-    const marker = await store.marker(attempt);
+    const name = attemptName(kind, attempt);
+    const marker = await store.marker(name);
     if (marker?.claim !== claim || marker.state !== from) return false;
-    await store.write({ attempt, marker: settled(marker, to, this.now().getTime()) });
+    await store.write({ attempt: name, marker: settled(marker, to, this.now().getTime()) });
     return true;
   }
 
@@ -120,16 +142,21 @@ export class DeviceRules implements DeviceLedger {
    * The phone has the drawing: the proof checked and its counter kept, no use taken, no cap asked. The attempt is
    * "done", and a request waiting for the receipt is told. Says whether the drawing was held, to delete it there.
    */
-  async receiveStudio(proof: Proof, attempt: string): Promise<{ ok: true; wasHeld: boolean } | Refusal> {
+  async receiveStudio(
+    proof: Proof,
+    attempt: string,
+    kind: AttemptKind = "studio",
+  ): Promise<{ ok: true; wasHeld: boolean } | Refusal> {
     const proven = await this.prove(proof);
     if ("ok" in proven) return proven;
     await this.store.put(proven.record);
     const { store, receipts } = this.attempts();
-    const marker = await store.marker(attempt);
+    const name = attemptName(kind, attempt);
+    const marker = await store.marker(name);
     if (marker && marker.state !== "done") {
-      await store.write({ attempt, marker: settled(marker, "done", this.now().getTime()) });
+      await store.write({ attempt: name, marker: settled(marker, "done", this.now().getTime()) });
     }
-    receipts.receive(attempt);
+    receipts.receive(name);
     return { ok: true, wasHeld: marker?.state === "held" };
   }
 
@@ -137,11 +164,12 @@ export class DeviceRules implements DeviceLedger {
    * Resolves to true when the phone's receipt arrives, or has already, and to false after `ms`. Not a serialized
    * step: the receipt must be able to come in while this waits.
    */
-  async awaitReceipt(attempt: string, ms: number): Promise<boolean> {
+  async awaitReceipt(attempt: string, ms: number, kind: AttemptKind = "studio"): Promise<boolean> {
     const { store, receipts } = this.attempts();
+    const name = attemptName(kind, attempt);
     // Waiting first, then looking: a receipt between the two is caught either way.
-    const waiting = receipts.wait(attempt, ms);
-    const marker = await store.marker(attempt);
+    const waiting = receipts.wait(name, ms);
+    const marker = await store.marker(name);
     if (!marker || marker.state === "done") waiting.stop(true);
     return waiting.received;
   }
@@ -205,7 +233,7 @@ export class DeviceRules implements DeviceLedger {
   }
 
   private attempts(): AttemptState {
-    if (!this.attemptState) throw new Error("This ledger keeps no studio attempts.");
+    if (!this.attemptState) throw new Error("This ledger keeps no attempts.");
     return this.attemptState;
   }
 

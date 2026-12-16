@@ -3,8 +3,8 @@
 // them stays thin. Nothing in them names a device.
 import type { Feature } from "./validate";
 
-/** Where Claude's tokens went: a feature, or the studio judge. */
-export type TokenLine = Feature | "judge";
+/** Where Claude's tokens went: a feature, the studio judge, or try-on's check. */
+export type TokenLine = Feature | "judge" | "tryon_judge";
 
 export interface TokenCounts {
   input: number;
@@ -24,8 +24,18 @@ export interface DayTotals {
   tokens: Partial<Record<TokenLine, Record<string, TokenCounts>>>;
   /** Studio drawings Google returned. */
   images: number;
-  /** Held drawings the phone confirmed. */
+  /** Held studio drawings the phone confirmed. */
   pickups: number;
+  /**
+   * Try-on pictures Google returned, the input tokens it counted for them, and held ones the phone confirmed. Kept
+   * apart from studio's: they're another model at another price. Absent on a day with none, as on every day counted
+   * before try-on, whose `images` and `pickups` are all studio's.
+   */
+  tryon_images?: number;
+  tryon_input_tokens?: number;
+  /** Google's thinking before it draws, billed apart from the input. */
+  tryon_thought_tokens?: number;
+  tryon_pickups?: number;
 }
 
 /** Per UTC day, "2026-12-10". */
@@ -41,6 +51,10 @@ export type TotalsEvent =
   | { kind: "tokens"; line: TokenLine; usage: ModelUsage }
   | { kind: "image" }
   | { kind: "pickup" }
+  | { kind: "tryon_image"; inputTokens: number; thoughtTokens: number }
+  /** Google answered a try-on with no picture, and still billed what it read and thought. */
+  | { kind: "tryon_no_image"; inputTokens: number; thoughtTokens: number }
+  | { kind: "tryon_pickup" }
   | { kind: "phone"; isNew: boolean };
 
 /** Days kept: older ones are dropped when the snapshot is taken. */
@@ -78,6 +92,18 @@ export function countEvents(totals: Totals | undefined, day: string, events: Tot
         break;
       case "pickup":
         counted.pickups += 1;
+        break;
+      case "tryon_image":
+        counted.tryon_images = (counted.tryon_images ?? 0) + 1;
+        counted.tryon_input_tokens = (counted.tryon_input_tokens ?? 0) + event.inputTokens;
+        counted.tryon_thought_tokens = (counted.tryon_thought_tokens ?? 0) + event.thoughtTokens;
+        break;
+      case "tryon_no_image":
+        counted.tryon_input_tokens = (counted.tryon_input_tokens ?? 0) + event.inputTokens;
+        counted.tryon_thought_tokens = (counted.tryon_thought_tokens ?? 0) + event.thoughtTokens;
+        break;
+      case "tryon_pickup":
+        counted.tryon_pickups = (counted.tryon_pickups ?? 0) + 1;
         break;
       case "phone":
         counted.phones += 1;

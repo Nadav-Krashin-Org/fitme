@@ -1,8 +1,25 @@
 // Studio attempts: one try of the app's at one studio photo, named by a UUID the app makes. The proxy remembers each
 // attempt by a small marker in the device's ledger, so a drawing the phone never received can be asked for again
 // without paying for it twice; the drawing itself waits in a short-lived hold (Workers KV), never in the ledger.
+//
+// Try-ons use the same markers, waiters and hold. An attempt's kind is set by the route it came in on, never by the
+// app, and everything is looked up by kind and UUID together (`attemptName`), so the same UUID sent to both routes is
+// two attempts.
 import type { DeviceRecord } from "./ledger";
 import type { StudioRequest } from "./studio";
+import type { TryOnRequest } from "./tryon";
+
+/** What an attempt is for, which is also the allowance it draws on. */
+export type AttemptKind = "studio" | "tryon";
+
+/**
+ * An attempt as the markers, the receipt waiters and the hold know it. A studio photo's is its bare UUID, as it was
+ * before try-on: markers and held photos written by the proxy before this are found under the same names. A UUID
+ * never holds a colon, so a try-on's name can't be a studio photo's.
+ */
+export function attemptName(kind: AttemptKind, attempt: string): string {
+  return kind === "studio" ? attempt : `${kind}:${attempt}`;
+}
 
 /** Where an attempt stands. Markers hold nothing of the request but its digest, and "done" not even that. */
 export interface AttemptMarker {
@@ -15,6 +32,8 @@ export interface AttemptMarker {
   claim?: string;
   /** When the drawing was put in the hold, in milliseconds: a miss soon after isn't taken as expiry. */
   heldAt?: number;
+  /** "2026-12": the month the use was taken in, to give it back to. None on markers from before it was kept. */
+  month?: string;
 }
 
 /** Markers are kept this long, then removed by the ledger's alarm. */
@@ -42,7 +61,10 @@ export const heldMissWindowMs = 2 * 60 * 1000;
 /** A reply larger than this is not held. */
 export const maxHeldBytes = 8_000_000;
 
-/** The ledger's markers, by attempt. `write` is atomic: the device's record and a marker change together or not at all. */
+/**
+ * The ledger's markers, by attempt name (`attemptName`). `write` is atomic: the device's record and a marker change
+ * together or not at all.
+ */
 export interface AttemptStore {
   marker(attempt: string): Promise<AttemptMarker | undefined>;
   /** A null marker removes it. */
@@ -97,7 +119,15 @@ export async function studioDigest(request: StudioRequest, check: boolean): Prom
   return sha256(JSON.stringify([image, background, category ?? null, name ?? null, neckline ?? null, check]));
 }
 
-/** The hold's key for an attempt: a hash, so it reveals neither the device nor the attempt. */
+/** As `studioDigest`, for a try-on: the person, and each piece with its role, in the order sent. */
+export async function tryOnDigest(request: TryOnRequest): Promise<string> {
+  return sha256(JSON.stringify([request.person, request.pieces.map((piece) => [piece.image, piece.role])]));
+}
+
+/**
+ * The hold's key for an attempt, by its name (`attemptName`): a hash, so it reveals neither the device nor the
+ * attempt.
+ */
 export async function holdKey(device: string, attempt: string): Promise<string> {
   return sha256(`${device}\n${attempt}`);
 }

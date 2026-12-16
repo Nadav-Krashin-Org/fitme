@@ -66,6 +66,12 @@ export function takeUse(
   };
 }
 
+/** How many uses of `feature` the device has left this month. */
+export function usesLeft(record: DeviceRecord, feature: Feature, allowance: Allowance, now: Date): number {
+  const used = record.month === monthOf(now) ? (record.used[feature] ?? 0) : 0;
+  return Math.max(0, usesAllowed(allowance, feature) - used);
+}
+
 /**
  * A feature's monthly uses. The allowance is parsed from settings JSON, so a value can be missing (a feature added
  * to the app before the settings) or not a count at all: either gives 0 uses, never unlimited.
@@ -75,8 +81,13 @@ function usesAllowed(allowance: Allowance, feature: Feature): number {
   return Number.isInteger(value) && (value as number) >= 0 ? (value as number) : 0;
 }
 
-/** Gives a use back when Claude failed, so a server error doesn't cost the user. */
-export function returnUse(record: DeviceRecord, feature: Feature): DeviceRecord {
+/**
+ * Gives a use back when Claude or Google failed, so a server error doesn't cost the user. With `month`, the month the
+ * use was taken in, only to that month: a drawing started a minute before the month turned fails in the next one,
+ * whose count is for uses taken since.
+ */
+export function returnUse(record: DeviceRecord, feature: Feature, month?: string): DeviceRecord {
+  if (month !== undefined && record.month !== month) return record;
   const used = record.used[feature] ?? 0;
   return used > 0 ? { ...record, used: { ...record.used, [feature]: used - 1 } } : record;
 }
@@ -91,18 +102,53 @@ export function underDailyCap(record: DailyRecord | undefined, cap: number, now:
   return !record || record.day !== dayOf(now) || record.tokens < cap;
 }
 
+/**
+ * Sets `tokens` of today's budget aside for a call that is about to be paid for some other way first (a try-on's
+ * check, after Google has drawn): counted at once, so two requests can't both be promised the same room. Null, with
+ * nothing counted, when today's spend and `tokens` don't both fit under the cap.
+ */
+export function reserveDailyTokens(
+  record: DailyRecord | undefined,
+  cap: number,
+  tokens: number,
+  now: Date,
+): DailyRecord | null {
+  const today = dayOf(now);
+  const spent = record?.day === today ? record.tokens : 0;
+  return spent + tokens < cap ? { day: today, tokens: spent + tokens } : null;
+}
+
+/**
+ * Replaces what was set aside on `day` with what the call used (nothing, when it was never made). Past midnight the
+ * reservation went with that day's count, so only what was used is added to the new day's.
+ */
+export function settleDailyTokens(
+  record: DailyRecord | undefined,
+  day: string,
+  reserved: number,
+  used: number,
+  now: Date,
+): DailyRecord {
+  const today = dayOf(now);
+  const spent = record?.day === today ? record.tokens : 0;
+  return { day: today, tokens: Math.max(0, spent + used - (day === today ? reserved : 0)) };
+}
+
 export function addTokens(record: DailyRecord | undefined, tokens: number, now: Date): DailyRecord {
   const today = dayOf(now);
   return { day: today, tokens: (record?.day === today ? record.tokens : 0) + tokens };
 }
 
-/** Studio photos drawn today across every device: each costs the same, so they're counted, not weighed in tokens. */
+/**
+ * Pictures drawn today across every device: each costs the same, so they're counted, not weighed in tokens. Studio
+ * photos have one count and try-ons another, each with its own cap, so neither can use up the other's day.
+ */
 export interface DailyImages {
   day: string;
   images: number;
 }
 
-/** Takes one of today's studio photos if the budget has room, or returns null. */
+/** Takes one of today's pictures if the budget has room, or returns null. */
 export function takeDailyImage(record: DailyImages | undefined, cap: number, now: Date): DailyImages | null {
   const today = dayOf(now);
   const used = record?.day === today ? record.images : 0;

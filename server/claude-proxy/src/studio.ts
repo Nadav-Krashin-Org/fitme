@@ -81,7 +81,7 @@ export interface StudioRequest {
 /** A name from tagging: words and light punctuation, one short line. Nothing that reads like an instruction block. */
 const namePattern = /^[\p{L}\p{N} .,'&()/-]{1,60}$/u;
 /** Base64 of a JPEG: its first bytes, FF D8 FF, encode as "/9j/". */
-const jpegBase64 = /^\/9j\/[A-Za-z0-9+/]*={0,2}$/;
+export const jpegBase64 = /^\/9j\/[A-Za-z0-9+/]*={0,2}$/;
 /** Base64 of a PNG: its first bytes, 89 50 4E 47 0D 0A 1A 0A, encode as "iVBORw0KGgo". */
 const pngBase64 = /^iVBORw0KGgo[A-Za-z0-9+/]*={0,2}$/;
 const allowedKeys = new Set(["image", "background", "category", "name", "neckline", "check", "attempt"]);
@@ -249,6 +249,9 @@ export interface GoogleSettings {
   fetch: typeof fetch;
 }
 
+/** Google's parsed reply to an Interactions API request, or the error status it answered with. */
+export type GoogleAnswer = { ok: true; reply: unknown } | { ok: false; failure: "http"; status: number };
+
 /** Google's answer: the drawing, or why there is none (its error status, or a reply without an image). */
 export type GoogleReply =
   | { ok: true; image: { data: string; mimeType: string } }
@@ -261,10 +264,24 @@ export type GoogleReply =
  * Google's reply are the user's clothes.
  */
 export async function callGoogle(request: StudioRequest, settings: GoogleSettings): Promise<GoogleReply> {
+  const answer = await postToGoogle(googleRequest(request, settings.model), settings);
+  if (!answer.ok) return answer;
+  const image = readGoogleReply(answer.reply);
+  return image ? { ok: true, image } : { ok: false, failure: "no_image" };
+}
+
+/**
+ * One Interactions API request, for a studio photo or a try-on: `body` as built for the model. Rejects when Google
+ * can't be reached or takes longer than `timeoutMs`, and logs nothing, whoever calls it.
+ */
+export async function postToGoogle(
+  body: Record<string, unknown>,
+  settings: Omit<GoogleSettings, "model">,
+): Promise<GoogleAnswer> {
   const response = await settings.fetch(googleEndpoint, {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": settings.apiKey, "api-revision": googleApiRevision },
-    body: JSON.stringify(googleRequest(request, settings.model)),
+    body: JSON.stringify(body),
     signal: AbortSignal.timeout(settings.timeoutMs),
   });
   if (!response.ok) {
@@ -272,6 +289,5 @@ export async function callGoogle(request: StudioRequest, settings: GoogleSetting
     await response.body?.cancel().catch(() => {});
     return { ok: false, failure: "http", status: response.status };
   }
-  const image = readGoogleReply(await response.json());
-  return image ? { ok: true, image } : { ok: false, failure: "no_image" };
+  return { ok: true, reply: await response.json() };
 }
