@@ -2825,6 +2825,11 @@ _Superseded on 2026-12-14: β now waits for the checks (see "β waits for the ch
     (fast user switching had to be turned on first; it was off). The Mac logs in to atlas
     automatically after a restart but not `ci-runner`: after a restart the runner is offline until someone
     logs in as CI runner. No workflow uses `fitme-mini` yet.
+  - **Switching back from CI runner froze the screen twice (2026-12-15/16):** after logging in as CI runner
+    (fast user switching), switching back to atlas left the Dell on a frozen login spinner, then black; the
+    logs show atlas's session on the console and unlocked, with WindowServer's "Failed to select session"
+    right after. Both times only a restart helped (the second a forced one). Nadav was told not to log in as
+    CI runner again; the runner is offline and unused. How to run it without a second login is undecided.
 - **The closet replay** (`make closet-replay FILE=<.fitmecloset> OUT=<folder outside any checkout>`): runs every
   occasion at 3/9/18/25/32°, dry and in rain, plus "Outfits with this" for each mid layer and jacket at 3° and 9°,
   on the export and on the demo closet, and writes `closet-replay.md` (owner-only) with six kinds of finding and what
