@@ -144,25 +144,33 @@ struct TryOnFailure: Equatable {
                 .compactMap { finding in finding.piece.flatMap { $0 >= 1 ? pieces[safe: $0 - 1] : nil } }
                 .first
         }
-        // A refusal that counted can leave none of the month's try-ons.
-        var actions: [Action] = TryOnModel.offersTryAgain(remaining: remaining) ? [.tryAgain] : []
+        // A refusal that counted can leave none of the month's try-ons: then there's no button, and the message
+        // doesn't say to try again.
+        let canTryAgain = TryOnModel.offersTryAgain(remaining: remaining)
+        var actions: [Action] = canTryAgain ? [.tryAgain] : []
+        let tryAgain = canTryAgain ? " Try again." : ""
         let why: String
         if findings.contains(where: { $0.problem == .differentPerson }) {
             why = "The picture didn't look like you, so FitMe didn't show it. " +
                 "A photo facing the camera in good light helps: you can change yours in Settings, under AI and privacy."
             actions.append(.openSettings)
         } else if findings.contains(where: { $0.problem == .notATryOn }) {
-            why = "Google didn't draw you this time. Try again."
+            why = "Google didn't draw you this time.\(tryAgain)"
         } else if let wrong = piece(.pieceWrong) {
             // A studio photo shows the piece alone on white, which is easier to copy; no advice for a piece whose
             // picture already is one.
-            let advice = wrong.showsStudio ? "Try again." : "Try again, or make a studio photo of it first."
+            let advice = switch (canTryAgain, wrong.showsStudio) {
+            case (true, true): " Try again."
+            case (true, false): " Try again, or make a studio photo of it first."
+            case (false, true): ""
+            case (false, false): " A studio photo of it can help next time."
+            }
             why = "Google drew the \(wrong.name.lowercased()) wrong, so FitMe didn't show it. " +
-                "Prints and logos are the hardest to draw. \(advice)"
+                "Prints and logos are the hardest to draw.\(advice)"
         } else if let missing = piece(.pieceMissing) {
-            why = "Google left out the \(missing.name.lowercased()), so FitMe didn't show it. Try again."
+            why = "Google left out the \(missing.name.lowercased()), so FitMe didn't show it.\(tryAgain)"
         } else {
-            why = "Google's picture didn't come out right, so FitMe didn't show it. Try again."
+            why = "Google's picture didn't come out right, so FitMe didn't show it.\(tryAgain)"
         }
         return TryOnFailure(
             symbol: "eye.slash",

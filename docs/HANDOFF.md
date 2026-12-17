@@ -161,8 +161,7 @@ Try-on as built".
   says `counted: true`. Proxy needs a production deploy (his yes) to give refusals
   back there. Small known edges (Codex P3): one piece reported both missing and wrong reads as wrong; the
   `feetCutOff` stage shows a full-body photo; the style flag test only covers the parser.
-- **Small known edges after brief 5:** a refusal that leaves 0 this month still ends its message with "Try again."
-  though no button shows (only after the 10 free refusals are used); a stale first doc line on
+- **Small known edges after brief 5:** a stale first doc line on
   `TryOnBar.showsButton(for:)`; nothing tests "at most two actions" on a failure any more. Open Settings opens the
   Settings tab, not Your photo itself.
 - **The builder ran on Fable** despite `model: opus` in its definition, and hit Nadav's Fable limit (resets

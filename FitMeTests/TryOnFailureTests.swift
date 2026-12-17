@@ -247,6 +247,33 @@ struct TryOnFailureTests {
         #expect(says(.unchecked(remaining: nil)).actions == [.tryAgain])
     }
 
+    /// With none left there's no Try again button, so no refusal tells the user to try again (Nadav, 2026-12-17:
+    /// "Fix the 'Try again.' text when none are left"). With some left, it still does.
+    @Test func withNoneLeftNoRefusalSaysToTryAgain() {
+        let findings: [[TryOnFinding]] = [
+            [TryOnFinding(problem: .notATryOn)],
+            [TryOnFinding(problem: .pieceWrong, piece: 2)],
+            [TryOnFinding(problem: .pieceWrong, piece: 3)],
+            [TryOnFinding(problem: .pieceMissing, piece: 1)],
+            [],
+        ]
+        for finding in findings {
+            let noneLeft = says(.rejected(findings: finding, counted: true, remaining: 0)).message
+            #expect(!noneLeft.localizedCaseInsensitiveContains("try again"), "\(noneLeft)")
+            #expect(noneLeft.hasSuffix("."), "\(noneLeft)")
+            let someLeft = says(.rejected(findings: finding, counted: true, remaining: 3)).message
+            #expect(someLeft.contains("Try again"), "\(someLeft)")
+        }
+        // The studio-photo advice stays, for another time.
+        let wrong = says(.rejected(
+            findings: [TryOnFinding(problem: .pieceWrong, piece: 2)],
+            counted: true,
+            remaining: 0
+        ))
+        #expect(wrong.message == "Google drew the band hoodie wrong, so FitMe didn't show it. " +
+            "Prints and logos are the hardest to draw. A studio photo of it can help next time.")
+    }
+
     /// Every failure fills the card: a symbol, a title and an explanation.
     @Test func everyFailureFillsTheCard() {
         let errors: [TryOnError] = [
