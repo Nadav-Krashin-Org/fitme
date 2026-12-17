@@ -79,9 +79,9 @@ month per phone, 40 a day on staging. Decisions: DECISIONS.md, the 2026-12-16 an
    "make" one. Then deploy staging. Production's proxy must be deployed before any build sends fit to it.
 2. **AI quotas in Settings: planned, not built** (Codex-reviewed). Needs a signed read on the proxy (`/v1/usage`),
    a production deploy (his yes) and his answer on whether the screen may reach the proxy with AI not allowed.
-3. **CI speed, the warm run:** the first run with a kept build folder is the next code push after `e7d2c93`. Note
-   its "Engine and app tests" step (run #218, cold: 5.2 minutes; the builder measured about 35 s saved locally) and
-   check it says "App tests build in …/DerivedData-27B52-2.49.1-g1" with no warning.
+3. **CI speed, the warm run:** run 50073039934 (23bedd0) reused the build folder ("App tests build in
+   …/DerivedData-27B52-2.49.1-g1", no warning), but "Engine and app tests" took 5.6 minutes against 5.2 cold: that
+   push changed many app files. Checks 7.9 minutes, push to upload 13.2. Judge it again on a push that changes little.
 4. **Brief 6 on his phone** (build 217 or 218).
 5. **The ad** ([AD_PLAN.md](AD_PLAN.md)), last known 2026-12-12: his pick of music, a render at 1440x2560, a look on
    an iPhone in Reels and Stories, then budget and countries.

@@ -11,6 +11,10 @@ struct TryOnSection: View {
     /// Closes the outfit screen, a sheet over the tabs, before going to Settings.
     let close: () -> Void
 
+    /// How far the offer's row rises into the page's gap above it: less than the gap plus the collage's bottom
+    /// margin (18 + `OutfitCollage.verticalPadding`), so 10 points stay between the button and the pieces.
+    static let offerPullUp: CGFloat = 20
+
     static let feetNote = "Your feet are cut off in your photo, so the shoes will be guessed."
 
     /// Whether "See it on me" shows under the collage: for the first try-on of an outfit alone. Once there's a wait, a
@@ -57,6 +61,11 @@ struct TryOnSection: View {
                         SeeItOnMeButton(model: model)
                     }
                 }
+                // Closer to the collage and to what's under it (Nadav: too much space between them). Up into the
+                // collage's own bottom margin only: its pieces end `OutfitCollage.verticalPadding` above its edge,
+                // so the button stays clear of them.
+                .padding(.top, -Self.offerPullUp)
+                .padding(.bottom, -8)
             }
         case .waiting:
             TryOnWait()
