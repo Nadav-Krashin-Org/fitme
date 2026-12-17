@@ -95,6 +95,8 @@ struct OutfitCard: View {
     var tasteNote: String?
     /// A mid layer cut looser than the jacket over it (`StyleSummary.layerNote`).
     var layerNote: String?
+    /// Why the outfit wasn't offered, when it was swapped in anyway (`ScoredOutfit.forcedFor`).
+    var forcedNote: String?
     var isSaved = false
     /// Today's wear of this outfit, when it's what the user is wearing: a photo of them in it can be kept with it.
     var wornToday: WearEntry?
@@ -150,6 +152,9 @@ struct OutfitCard: View {
             // Below the rating's column, so at large text sizes it wraps over the card's whole width.
             if let layerNote {
                 LayerNoteLine(text: layerNote)
+            }
+            if let forcedNote {
+                ForcedNoteLine(text: forcedNote)
             }
 
             if let reason {
@@ -248,6 +253,23 @@ struct LayerNoteLine: View {
             Text(text)
         } icon: {
             Image(systemName: "info.circle")
+                .accessibilityHidden(true)
+        }
+        .font(.footnote)
+        .foregroundStyle(Theme.inkMuted)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// Why an outfit swapped in from "Not for today" wasn't offered: on its card and in its detail.
+struct ForcedNoteLine: View {
+    let text: String
+
+    var body: some View {
+        Label {
+            Text(text)
+        } icon: {
+            Image(systemName: "exclamationmark.circle")
                 .accessibilityHidden(true)
         }
         .font(.footnote)

@@ -36,4 +36,13 @@ if [[ "$matches" != "0" ]]; then
     echo "error: the screenshot stage's try-on found in Release binary ($matches references)" >&2
     exit 1
 fi
+# "Not for today" on show (DemoData/ScreenshotSwapReasons, `-FitMeSwapReasons`): the stage's laundry and turned-down
+# outfit are never a Release binary's.
+for marker in ScreenshotSwapReasons FitMeSwapReasons; do
+    matches="$(strings "$binary" | grep -c "$marker" || true)"
+    if [[ "$matches" != "0" ]]; then
+        echo "error: the swap reasons stage found in Release binary ($marker, $matches references)" >&2
+        exit 1
+    fi
+done
 echo "Release bundle is clean: no demo data, no closet import."

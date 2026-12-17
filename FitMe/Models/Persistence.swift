@@ -29,7 +29,7 @@ enum Persistence {
         return try ModelContainer(for: Schema(models), configurations: ModelConfiguration(url: url))
     }
 
-    /// For tests and previews.
+    /// For tests and previews, and the swap reasons stage (`ScreenshotSwapReasons`).
     static func makeInMemoryContainer() throws -> ModelContainer {
         try ModelContainer(for: Schema(models), configurations: ModelConfiguration(isStoredInMemoryOnly: true))
     }

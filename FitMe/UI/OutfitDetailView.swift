@@ -7,12 +7,14 @@ import SwiftUI
 struct OutfitDetailView: View {
     /// Where swap options come from and where a swap goes.
     struct Swapping {
-        /// Versions of the outfit with this piece changed, best first.
-        let options: (_ piece: Item, _ outfit: Outfit) -> [ScoredOutfit]
+        /// Versions of the outfit with this piece changed: those offered, best first, and those left out with why.
+        let options: (_ piece: Item, _ outfit: Outfit) -> SwapOptions
         /// Versions of the outfit with an extra of a kind it doesn't wear, best first.
         let additions: (_ kind: ItemCategory, _ outfit: Outfit) -> [ScoredOutfit]
-        /// Replaces `from` with the swapped version wherever the outfit came from.
-        let apply: (_ from: Outfit, _ to: ScoredOutfit) -> Void
+        /// Replaces `from` with the swapped version wherever the outfit came from: `replacing` changed, or an extra
+        /// added. The version that went in, as judged again now (its pieces as the closet has them); nil when the
+        /// one tapped no longer can.
+        let apply: (_ from: Outfit, _ to: ScoredOutfit, _ replacing: Item?) -> ScoredOutfit?
         /// Whether the outfit is still where it came from. It can leave while its detail is open (a piece of it
         /// edited from here and sent to the laundry), and then a swap would have nowhere to go.
         var isCurrent: (_ outfit: Outfit) -> Bool = { _ in true }
@@ -42,6 +44,8 @@ struct OutfitDetailView: View {
     /// what keeps it from that occasion, said first. `context` is then the occasion it was found as.
     var shortfall: String?
     var swapping: Swapping?
+    /// Why the outfit wasn't offered, when it was swapped in anyway from "Not for today" (`ScoredOutfit.forcedFor`).
+    @State private var forcedFor: SwapReason?
     /// The swaps on offer: none once the outfit is no longer where it came from.
     private var offered: Swapping? {
         swapping.flatMap { $0.isCurrent(outfit) ? $0 : nil }
@@ -52,6 +56,8 @@ struct OutfitDetailView: View {
     @State private var swappingPiece: Item?
     /// The kind of extra whose choices are showing under "Add a …".
     @State private var addingKind: ItemCategory?
+    /// A tap that swapped nothing: the version tapped was no longer what it was when listed.
+    @State private var swappedNothing = false
     /// "See it on me": only where try-on shows and this build can draw one.
     @State private var tryOn: TryOnModel?
     /// The scrolling area's size: a try-on's picture is sized from it.
@@ -63,9 +69,11 @@ struct OutfitDetailView: View {
         context: OutfitContext? = nil,
         explainsWeather: Bool = true,
         shortfall: String? = nil,
-        swapping: Swapping? = nil
+        swapping: Swapping? = nil,
+        forcedFor: SwapReason? = nil
     ) {
         _outfit = State(initialValue: outfit)
+        _forcedFor = State(initialValue: forcedFor)
         self.occasion = occasion
         self.context = context
         self.explainsWeather = explainsWeather
@@ -114,19 +122,35 @@ struct OutfitDetailView: View {
                                 .foregroundStyle(Theme.ink)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
+                        if let forcedFor {
+                            ForcedNoteLine(text: forcedFor.text(
+                                occasion: context?.occasion,
+                                unit: temperatureUnit.unit
+                            ))
+                        }
                     }
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(outfit.wearingOrder) { item in
                             pieceRow(item, record: recordsByID[item.id])
                             if let swapping = offered, swappingPiece == item {
-                                options(
-                                    swapping.options(item, outfit),
-                                    of: item.category,
-                                    replacing: item,
-                                    swapping: swapping,
-                                    recordsByID: recordsByID
-                                )
+                                let options = swapping.options(item, outfit)
+                                SwapChoices(
+                                    offered: options.offered,
+                                    leftOut: options.leftOut,
+                                    category: item.category,
+                                    swapped: item,
+                                    outfit: outfit,
+                                    recordsByID: recordsByID,
+                                    occasion: context?.occasion,
+                                    unit: temperatureUnit.unit
+                                ) { pick($0, replacing: item, swapping: swapping) }
                             }
+                        }
+                        if swappedNothing {
+                            Text("Nothing was swapped: this outfit changed on Today.")
+                                .font(.footnote)
+                                .foregroundStyle(Theme.inkMuted)
+                                .padding(.top, 8)
                         }
                         if let swapping = offered {
                             additions(swapping: swapping, recordsByID: recordsByID)
@@ -261,74 +285,31 @@ struct OutfitDetailView: View {
                 }
                 .padding(.vertical, 6)
                 if isOpen {
-                    options(choices, of: kind, swapping: swapping, recordsByID: recordsByID)
+                    SwapChoices(
+                        offered: choices,
+                        category: kind,
+                        outfit: outfit,
+                        recordsByID: recordsByID,
+                        unit: temperatureUnit.unit
+                    ) { pick($0, replacing: nil, swapping: swapping) }
                 }
             }
         }
     }
 
-    /// Versions of the outfit to pick from, each shown by its piece of `category` (or "Without it"): the one that
-    /// takes the place of `swapped`, when a piece is being swapped and not added.
-    @ViewBuilder
-    private func options(
-        _ options: [ScoredOutfit],
-        of category: ItemCategory,
-        replacing swapped: Item? = nil,
-        swapping: Swapping,
-        recordsByID: [String: ItemRecord]
-    ) -> some View {
-        if options.isEmpty {
-            Text("Nothing else in your closet works here today.")
-                .font(.footnote)
-                .foregroundStyle(Theme.inkMuted)
-                .padding(.vertical, 8)
-        } else {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(alignment: .top, spacing: 12) {
-                    // Options for an extra are the same clothes, so they're told apart by everything worn.
-                    ForEach(options, id: \.outfit.compositionID) { option in
-                        let replacement = swapped.map { Self.shownPiece(of: option.outfit, replacing: $0, in: outfit) }
-                            ?? option.outfit.allItems.first { $0.category == category }
-                        Button {
-                            swapping.apply(outfit, option)
-                            outfit = option.outfit
-                            swappingPiece = nil
-                            addingKind = nil
-                        } label: {
-                            VStack(spacing: 6) {
-                                if let replacement {
-                                    ItemThumbnail(
-                                        item: replacement,
-                                        image: recordsByID[replacement.id]?.cutout,
-                                        size: 84
-                                    )
-                                } else {
-                                    Image(systemName: "minus.circle")
-                                        .font(.title)
-                                        .foregroundStyle(Theme.inkMuted)
-                                        .frame(width: 84, height: 84)
-                                        .background(Theme.photoTile, in: .rect(cornerRadius: 17))
-                                }
-                                Text(replacement?.name ?? "Without it")
-                                    .font(.caption)
-                                    .foregroundStyle(Theme.ink)
-                                    .lineLimit(2)
-                                    .multilineTextAlignment(.center)
-                                // An extra doesn't change the match, so there's nothing to compare.
-                                if category.isCore {
-                                    Text(option.matchTitle)
-                                        .font(.caption2)
-                                        .foregroundStyle(Theme.inkMuted)
-                                }
-                            }
-                            .frame(width: 96)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(.vertical, 8)
+    /// Swaps a version in, if it still can be (`Swapping.apply`). A new piece of clothing brings the version's own
+    /// reason for being left out, or none; another extra keeps the outfit's, which is about its clothes.
+    private func pick(_ option: ScoredOutfit, replacing swapped: Item?, swapping: Swapping) {
+        let committed = swapping.apply(outfit, option, swapped)
+        swappedNothing = committed == nil
+        if let committed {
+            outfit = committed.outfit
+            if swapped?.category.isCore == true {
+                forcedFor = committed.forcedFor
             }
         }
+        swappingPiece = nil
+        addingKind = nil
     }
 }
 
@@ -438,6 +419,8 @@ struct OutfitSelection: Identifiable {
     /// What keeps a stand-in from the occasion asked for (`OutfitDetailView.shortfall`).
     var shortfall: String?
     var swapping: OutfitDetailView.Swapping?
+    /// Why it was swapped in though left out (`OutfitDetailView.forcedFor`).
+    var forcedFor: SwapReason?
 
     var id: String {
         outfit.id

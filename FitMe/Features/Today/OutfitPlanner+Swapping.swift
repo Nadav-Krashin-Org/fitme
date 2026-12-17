@@ -16,7 +16,7 @@ extension OutfitPlanner {
     ) -> OutfitDetailView.Swapping {
         .init(
             options: { piece, outfit in
-                model.swaps(
+                model.swapOptions(
                     replacing: piece,
                     in: outfit,
                     closet: closet(),
@@ -35,7 +35,19 @@ extension OutfitPlanner {
                     listedIn: list
                 )
             },
-            apply: { from, swapped in model.replace(from, with: swapped, in: list) },
+            // A swap of a piece is judged again as things are now; an extra added only needs its list on screen.
+            apply: { from, swapped, piece in
+                guard let piece else { return model.replace(from, with: swapped, in: list) ? swapped : nil }
+                let now = model.swapOptions(
+                    replacing: piece,
+                    in: from,
+                    closet: closet(),
+                    profile: profile(),
+                    scoredFor: scoredFor,
+                    listedIn: list
+                )
+                return model.applySwap(swapped, judgedNow: now, for: from, in: list)
+            },
             isCurrent: { model.isShown($0, in: list) },
             offersSwaps: { model.offersSwaps(of: $0) }
         )

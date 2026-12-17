@@ -142,12 +142,22 @@ public struct ScoredOutfit: Identifiable, Hashable, Sendable {
     /// them: the closest outfits are ordered by how close they come to the occasion asked for, then by their score
     /// as it (`OutfitGenerator.chosen`).
     public let standIn: Occasion?
+    /// Set for a version swapped in from "Not for today": why it wasn't offered, which its card says. It isn't marked
+    /// too cold for it (`coldCause`): its reason says what's wrong, and the closet didn't fall short.
+    public let forcedFor: SwapReason?
 
-    public init(outfit: Outfit, breakdown: ScoreBreakdown, coldCause: ColdCause?, standIn: Occasion? = nil) {
+    public init(
+        outfit: Outfit,
+        breakdown: ScoreBreakdown,
+        coldCause: ColdCause?,
+        standIn: Occasion? = nil,
+        forcedFor: SwapReason? = nil
+    ) {
         self.outfit = outfit
         self.breakdown = breakdown
         self.coldCause = coldCause
         self.standIn = standIn
+        self.forcedFor = forcedFor
     }
 
     public init(outfit: Outfit, breakdown: ScoreBreakdown, isWarmEnough: Bool = true) {
@@ -182,12 +192,29 @@ public struct ScoredOutfit: Identifiable, Hashable, Sendable {
     /// The same score, warmth mark and stand-in mark for the same clothes worn with other extras: extras change
     /// none of them.
     public func wearing(_ finished: Outfit) -> ScoredOutfit {
-        ScoredOutfit(outfit: finished, breakdown: breakdown, coldCause: coldCause, standIn: standIn)
+        ScoredOutfit(
+            outfit: finished,
+            breakdown: breakdown,
+            coldCause: coldCause,
+            standIn: standIn,
+            forcedFor: forcedFor
+        )
     }
 
     /// The same outfit, found as `occasion` in place of the occasion asked for.
     func standingIn(_ occasion: Occasion) -> ScoredOutfit {
-        ScoredOutfit(outfit: outfit, breakdown: breakdown, coldCause: coldCause, standIn: occasion)
+        ScoredOutfit(
+            outfit: outfit,
+            breakdown: breakdown,
+            coldCause: coldCause,
+            standIn: occasion,
+            forcedFor: forcedFor
+        )
+    }
+
+    /// The same outfit swapped in from "Not for today", for `reason`: never marked too cold (`coldCause`).
+    func forced(for reason: SwapReason) -> ScoredOutfit {
+        ScoredOutfit(outfit: outfit, breakdown: breakdown, coldCause: nil, standIn: standIn, forcedFor: reason)
     }
 
     /// The same clothes and extras, however they scored, found for the same occasion. A stand-in and the same

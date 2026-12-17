@@ -219,51 +219,23 @@ public struct OutfitGenerator: Sendable {
             return (more + [scoredAsWorn(rest, context: context, coldCause: coldCause, standIn: standIn)])
                 .filter { keeps(asked, $0) }
         }
-        // The replacement takes the piece's place, so of two tops the other stays over or under it.
-        let replacements = closet
-            .filter { $0.category == piece.category && !outfit.items.contains($0) && Rules.isEligible($0, for: context)
-            }
-            .map { Outfit(items: outfit.clothes(replacing: piece, with: $0)) }
-        // Either of two tops can come off, leaving the other alone.
-        let isLayer = [ItemCategory.midLayer, .outerwear].contains(piece.category)
-            || (outfit.innerTop != nil && piece.category == .top)
-        let withoutLayer = isLayer ? [Outfit(items: outfit.clothes(replacing: piece, with: nil))] : []
-        let ranked = (replacements + withoutLayer)
-            .filter { context.profile?.rejects($0) != true }
-            .filter { Rules.isValid($0, context: context, builtAround: asked) }
-            // Nor one that would be an outfit already there: the list would show it twice.
-            .filter { version in !shown.contains { $0.id == version.id || Self.cannotBeShown(version, beside: $0) } }
-            .map { ScoredOutfit(
-                outfit: $0,
-                breakdown: scorer.score($0, context: context),
-                coldCause: nil,
-                standIn: standIn
-            ) }
-            .sorted(by: Self.ranking(on: context.date))
-        // Each version refitted once, and only as far as the limit if there is one, which counts the versions that keep
-        // the piece asked for. (A lazy filter's `prefix` walks it twice: every refit ran twice.)
-        var kept: [ScoredOutfit] = []
-        for version in ranked {
-            if let limit, kept.count == limit {
-                break
-            }
-            let refitted = version.wearing(Finishing.refit(
-                outfit,
-                onto: version.outfit.items,
-                from: closet,
-                context: context
-            ))
-            if keeps(asked, refitted) {
-                kept.append(refitted)
-            }
-        }
-        return kept
+        let offered = swapOptions(
+            replacing: piece,
+            in: outfit,
+            from: closet,
+            context: context,
+            rejected: context.profile?.rejectedOutfitIDs ?? [],
+            builtAround: asked,
+            standIn: standIn,
+            beside: shown
+        ).offered
+        return limit.map { Array(offered.prefix($0)) } ?? offered
     }
 
     /// Whether a version still wears the piece its outfit was asked to include ("Outfits with this"), as every
     /// version offered must: it takes the place of an outfit with it. The rules only judge the piece, so swapping it,
     /// going without it, or refitting the extras after another swap (a belt left off with joggers) can each lose it.
-    private func keeps(_ asked: Item?, _ version: ScoredOutfit) -> Bool {
+    func keeps(_ asked: Item?, _ version: ScoredOutfit) -> Bool {
         asked.map(version.outfit.contains) ?? true
     }
 

@@ -148,7 +148,8 @@ struct OutfitPlanner: View {
                 occasion: $0.occasion,
                 context: $0.context,
                 shortfall: $0.shortfall,
-                swapping: $0.swapping
+                swapping: $0.swapping,
+                forcedFor: $0.forcedFor
             )
         }
         .sheet(isPresented: $isShowingGuide) {
@@ -227,6 +228,10 @@ struct OutfitPlanner: View {
             tasteNote: reason == nil
                 ? StyleSummary.fitNote(for: outfit.breakdown, leaning: profile.preferences.fit) : nil,
             layerNote: StyleSummary.layerNote(for: outfit.outfit, isWarmEnough: outfit.isWarmEnough),
+            forcedNote: outfit.forcedFor?.text(
+                occasion: (reason == nil ? model.scoredFor(outfit) : model.pickedFor)?.occasion,
+                unit: model.units.unit
+            ),
             isSaved: isSaved,
             wornToday: worn,
             onToggleSave: { model.toggleSaved(outfit, isSaved: isSaved, recorder: recorder) },
@@ -255,7 +260,8 @@ struct OutfitPlanner: View {
                         list: reason == nil ? model.shownSuggestions : model.shownPicks,
                         closet: { closet },
                         profile: { profile }
-                    )
+                    ),
+                    forcedFor: outfit.forcedFor
                 )
             },
             openLabel: "See pieces or swap one"

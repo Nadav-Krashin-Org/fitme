@@ -24,9 +24,14 @@ enum AppEnvironment: String, Sendable {
 
     /// The closet store the app opens at launch. FitMe β opens the closet imported from a file once one is (see
     /// `ClosetImport`), except in screenshot mode, which always uses the default store and fills it with the demo
-    /// closet. Release opens the default store, as it always has.
-    static func makeContainer() throws -> ModelContainer {
+    /// closet, or a store in memory with `-FitMeSwapReasons`. Release opens the default store, as it always has.
+    static func makeContainer(arguments: [String] = ProcessInfo.processInfo.arguments) throws -> ModelContainer {
         #if STAGING
+        // The swap reasons stage sends a piece to the laundry and turns an outfit down: in a store that ends with
+        // the run, so a launch without it finds neither, and the profile has no dislike nobody made.
+        if ScreenshotSwapReasons.isActive(in: arguments) {
+            return try Persistence.makeInMemoryContainer()
+        }
         if ScreenshotStage.isActive {
             return try Persistence.makeContainer()
         }
@@ -45,7 +50,15 @@ enum AppEnvironment: String, Sendable {
         guard ScreenshotStage.isActive else { return dependencies }
         ScreenshotStage.loadCloset(into: container.mainContext)
         Task { await ScreenshotStage.packSampleTrip(into: container.mainContext) }
-        return ScreenshotStage.dependencies(dependencies)
+        let stage = ScreenshotStage.dependencies(dependencies)
+        // "Not for today" on show (`-FitMeSwapReasons`): a piece in the laundry and an outfit turned down, chosen
+        // from the first card the stage's weather gives.
+        if ScreenshotSwapReasons.isActive() {
+            let units = TemperatureUnitModel(store: stage.temperatureUnits, locale: .current)
+            let today = stage.makeTodayModel(anchor: nil, units: units)
+            Task { await ScreenshotSwapReasons.stage(into: container.mainContext, today: today) }
+        }
+        return stage
         #else
         return dependencies
         #endif

@@ -70,18 +70,7 @@ extension TodayModel {
         piece != anchor
     }
 
-    /// Versions of an outfit with one piece changed, for today's occasion and weather. On "Outfits with this" they
-    /// are judged as the outfit was, so one whose layer got a jacket over it can still change its shoes.
-    ///
-    /// `scoredFor` is the day the outfit was suggested for, when its detail holds one: the versions are scored
-    /// for that day, not for controls changed since, so the detail explains them by what they were scored with.
-    ///
-    /// A version takes the outfit's place in its list (`list`, the suggestions when not given), so it is offered
-    /// beside the other outfits there now, and only those: not one that would be a second tee over a long sleeve
-    /// there (`OutfitGenerator.cannotBeShown`), nor one of them again. A pick's swaps go into the picks, so a
-    /// suggestion doesn't hold them back.
-    ///
-    /// A stand-in's versions are found as the occasion it was (`ScoredOutfit.standIn`), and are stand-ins too.
+    /// Versions of an outfit with one piece changed, for today's occasion and weather: what `swapOptions` offers.
     func swaps(
         replacing piece: Item,
         in outfit: Outfit,
@@ -90,17 +79,63 @@ extension TodayModel {
         scoredFor: OutfitContext? = nil,
         listedIn list: ShownList? = nil
     ) -> [ScoredOutfit] {
+        swapOptions(
+            replacing: piece, in: outfit, closet: closet, profile: profile, scoredFor: scoredFor, listedIn: list
+        ).offered
+    }
+
+    /// Every version of an outfit with one piece changed, for today's occasion and weather: offered, or left out
+    /// with its reason ("Not for today"). On "Outfits with this" they are judged as the outfit was, so one whose
+    /// layer got a jacket over it can still change its shoes.
+    ///
+    /// `scoredFor` is the day the outfit was suggested for, when its detail holds one: the versions are scored
+    /// for that day, not for controls changed since, so the detail explains them by what they were scored with.
+    /// What was turned down is read as it is now: `profile`, and the cards hidden with ✕ since (`dismissed`), which
+    /// a search under way may not have in its profile yet.
+    ///
+    /// A version takes the outfit's place in its list (`list`, the suggestions when not given), so it is judged
+    /// beside the other outfits there now, and only those: one that would be a second tee over a long sleeve there
+    /// (`OutfitGenerator.cannotBeShown`), or one of them again, is left out and can't be swapped in. A pick's swaps
+    /// go into the picks, so a suggestion doesn't hold them back.
+    ///
+    /// A stand-in's versions are found as the occasion it was (`ScoredOutfit.standIn`), and are stand-ins too.
+    func swapOptions(
+        replacing piece: Item,
+        in outfit: Outfit,
+        closet: [Item],
+        profile: StyleProfile,
+        scoredFor: OutfitContext? = nil,
+        listedIn list: ShownList? = nil
+    ) -> SwapOptions {
         let shown = shown(outfit, in: list)
-        return generator.swaps(
+        return generator.swapOptions(
             replacing: piece,
             in: outfit,
             from: closet,
             context: dressed(scoredFor ?? context(profile: profile), as: shown?.standIn),
+            rejected: profile.rejectedOutfitIDs.union(dismissed),
             builtAround: anchor,
             coldCause: shown?.coldCause,
             standIn: shown?.standIn,
             beside: listed(list).filter { $0.id != outfit.id }
         )
+    }
+
+    /// Swaps `chosen`, a version of `original` with one piece changed, into the list the detail was opened on, after
+    /// judging it again as things are now: `now` is that piece's `swapOptions` found just before, with the closet,
+    /// what was turned down and the list on screen as they are. Only if it is still offered, or still left out for
+    /// the same reason and can be swapped in. The version that went in, as judged now (its pieces as the closet has
+    /// them); nil when none did.
+    @discardableResult
+    func applySwap(_ chosen: ScoredOutfit, judgedNow now: SwapOptions, for original: Outfit, in list: ShownList)
+        -> ScoredOutfit? {
+        let same = { (version: ScoredOutfit) in version.outfit.compositionID == chosen.outfit.compositionID }
+        let fresh = now.offered.first(where: same)
+            ?? now.leftOut.first { same($0.version) && $0.isTappable }?.version
+        guard let fresh, fresh.forcedFor == chosen.forcedFor, replace(original, with: fresh, in: list) else {
+            return nil
+        }
+        return fresh
     }
 
     /// Versions of an outfit with an extra of a kind it goes without, for today's occasion and weather. On "Outfits

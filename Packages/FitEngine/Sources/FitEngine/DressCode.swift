@@ -44,15 +44,19 @@ extension Rules {
     /// What a whole outfit needs beyond its pieces: menswear formal wears a tailored jacket, and a suit jacket only
     /// goes with its own trousers.
     static func dressCodeViolations(of outfit: Outfit, context: OutfitContext, partial: Bool) -> [Violation] {
-        var result: [Violation] = []
+        dressCodeProblems(of: outfit, context: context, partial: partial).map(\.violation)
+    }
+
+    static func dressCodeProblems(of outfit: Outfit, context: OutfitContext, partial: Bool) -> [OutfitProblem] {
+        var result: [OutfitProblem] = []
         if isSplitSuit(outfit) {
             result.append(.splitSuit)
         }
         if !partial, requiresJacket(context), outfit.onePiece == nil, (outfit.midLayer?.formality ?? 0) < 4 {
-            result.append(.occasionMismatch)
+            result.append(.needsTailoredJacket)
         }
         if let top = outfit.top, isLeftOutForItsBack(top, context: context) {
-            result.append(.occasionMismatch)
+            result.append(.backNotForDressCode)
         }
         return result
     }

@@ -5,6 +5,7 @@ entries (supersede them instead).
 
 ## Index
 
+- 2026-12-17: ["Not for today": what a swap leaves out, and why](#2026-12-17-not-for-today-what-a-swap-leaves-out-and-why)
 - 2026-12-17: [A swap offers every option that passes](#2026-12-17-a-swap-offers-every-option-that-passes)
 - 2026-12-17: [Try again keeps the picture in place under the wait](#2026-12-17-try-again-keeps-the-picture-in-place-under-the-wait)
 - 2026-12-17: [A try-on picture from before fits keeps showing](#2026-12-17-a-try-on-picture-from-before-fits-keeps-showing)
@@ -146,6 +147,28 @@ entries (supersede them instead).
 - 2026-11-05: [Personal tool, native iOS, local-first](#2026-11-05-personal-tool-native-ios-local-first)
 
 ---
+
+## 2026-12-17: "Not for today": what a swap leaves out, and why
+
+Step 2 of 3 of Nadav's "A and B" (every option, and what was left out with its reason, still tappable).
+
+- One judgment per version (`OutfitGenerator.swapOptions`) puts it either in `offered` or in `leftOut` with a
+  `SwapReason`; `swaps` is `offered`. A differential test against step 1's swap over three closets (and their
+  no-dressy/no-layer variants), every occasion and four weathers, with stand-ins and too-cold cards, finds no change
+  to what's offered.
+- Reasons in order: on screen (an exact repeat of a card, then the same two tops the other way round, then a second tee
+  over a long sleeve: these can't be tapped, and show that reason even if a piece is also in the laundry); in the
+  laundry (any piece, as the closet is now); turned down (live: the profile and ✕ this session); the pieces' own
+  eligibility (formality, dress code, the occasion's style, the weather for the kind at the temperature that failed);
+  then the outfit's first problem (`Rules.problems`, of which `violations` is now a map).
+- Each version is judged as worn: extras refitted, pieces as the closet has them now (only where still filed in the
+  same slot). A tap re-judges the version against the live closet, rejections and list, and goes in only if it's still
+  offered, or still tappable with the same reason; otherwise "Nothing was swapped: this outfit changed on Today."
+- A forced version carries its reason (`ScoredOutfit.forcedFor`), shown on its card and in the detail; a later swap
+  to an offered version clears it. No carry-forward: every version is judged on its own. It lasts until Today rebuilds.
+  A forced swap into a stylist pick stays visible though its outfit was hidden with ✕, and stays turned down for
+  searches. Fixed on the way: turned down was read from the search's profile, missing a ✕ made since.
+- Demo only: `-FitMeScreenshots -FitMeSwapReasons` (Formal), in a store in memory; release checks for it.
 
 ## 2026-12-17: A swap offers every option that passes
 

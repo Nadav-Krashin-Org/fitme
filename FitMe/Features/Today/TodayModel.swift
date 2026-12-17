@@ -59,6 +59,9 @@ final class TodayModel {
     private(set) var pickedFor: OutfitContext?
     /// Outfits hidden with 👎 this session.
     private(set) var dismissed: Set<String> = []
+    /// Outfits swapped into the stylist's picks by hand, shown there though hidden with ✕ elsewhere until the
+    /// picks are asked for again. They stay in `dismissed`, which the next search goes by.
+    private var swappedIntoPicks: Set<String> = []
     /// The latest confirmation to show, if any.
     var toast: Toast?
     private(set) var weather: WeatherState = .idle
@@ -211,7 +214,7 @@ final class TodayModel {
     /// The stylist's picks, less any outfit hidden with ✕ since (also while the stylist was still answering).
     var stylistPicks: [StylistPick] {
         guard case let .picked(picks) = stylist else { return [] }
-        return picks.filter { !dismissed.contains($0.outfit.id) }
+        return picks.filter { !dismissed.contains($0.outfit.id) || swappedIntoPicks.contains($0.outfit.id) }
     }
 
     // MARK: Reactions
@@ -234,6 +237,7 @@ final class TodayModel {
         let search = shownSearch
         suggestions.remove(at: index)
         dismissed.insert(outfit.id)
+        swappedIntoPicks.remove(outfit.id)
         recorder.record(.disliked, for: outfit.outfit, on: now)
         let correctedAt = recorder.profile().correctedAt
         toast = Toast(symbol: "eye.slash", message: "Hidden. FitMe won't suggest it again.") { [weak self] in
@@ -246,7 +250,10 @@ final class TodayModel {
             // and stays off the list until a search chooses it. A refresh can have changed the occasion, and it
             // can have filled its place: with another tee over a long sleeve, of which the list shows one, or with
             // its two tops the other way round.
-            let canBeShown = !suggestions.contains { OutfitGenerator.cannotBeShown(outfit.outfit, beside: $0.outfit) }
+            // Nor when a swap has put it on screen again since.
+            let canBeShown = !suggestions.contains {
+                $0.id == outfit.id || OutfitGenerator.cannotBeShown(outfit.outfit, beside: $0.outfit)
+            }
             if shownSearch == search, canBeShown {
                 suggestions.insert(outfit, at: min(index, suggestions.count))
             }
@@ -284,25 +291,32 @@ final class TodayModel {
     /// on screen. A new piece changes only that card: a pick and a suggestion of the same clothes are two choices.
     /// When only the extras changed, every card of the same clothes wears them (the two never disagree), and keeps
     /// its score: a ♥ since then mustn't move its match, and a pick's reason is about the clothes, which are the same.
-    /// A pick with a new piece says it was swapped instead.
-    func replace(_ original: Outfit, with swapped: ScoredOutfit, in list: ShownList) {
-        guard isShown(original, in: list), keepsAnchor(swapped) else { return }
+    /// It keeps the reason it was swapped in anyway for too (`ScoredOutfit.forcedFor`): that's about the clothes as
+    /// well. A pick with a new piece says it was swapped instead. Whether the version went in.
+    @discardableResult
+    func replace(_ original: Outfit, with swapped: ScoredOutfit, in list: ShownList) -> Bool {
+        guard isShown(original, in: list), keepsAnchor(swapped) else { return false }
         let onlyExtrasChanged = swapped.id == original.id
         if onlyExtrasChanged || list.isSuggestions,
            let index = suggestions.firstIndex(where: { $0.id == original.id }) {
             suggestions[index] = onlyExtrasChanged ? suggestions[index].wearing(swapped.outfit) : swapped
         }
         if onlyExtrasChanged || !list.isSuggestions, case let .picked(picks) = stylist {
-            stylist = .picked(picks.map { pick in
+            // A pick of the clothes swapped in, hidden with ✕ (else the version would repeat it), goes: the version
+            // takes its place, and the two would be one outfit on two cards.
+            let kept = onlyExtrasChanged ? picks : picks.filter { $0.outfit.id != swapped.id }
+            stylist = .picked(kept.map { pick in
                 guard pick.outfit.id == original.id else { return pick }
                 guard !onlyExtrasChanged else {
                     return StylistPick(outfit: pick.outfit.wearing(swapped.outfit), reason: pick.reason)
                 }
+                swappedIntoPicks.insert(swapped.id)
                 // The stylist's reason was about the clothes it chose, and isn't asked for again.
                 return StylistPick(outfit: swapped, reason: "You swapped a piece of the stylist's pick.")
             })
         }
         toast = Toast(symbol: "arrow.triangle.2.circlepath", message: "Swapped")
+        return true
     }
 
     // MARK: Weather
@@ -403,6 +417,7 @@ final class TodayModel {
             // changed them), so the two cards for one outfit never disagree.
             pickedFor = context
             shownPicksRequest = request
+            swappedIntoPicks = []
             stylist = .picked(picks.map { pick in
                 guard let shown = suggestions.first(where: { $0.id == pick.outfit.id }) else { return pick }
                 return StylistPick(outfit: pick.outfit.wearing(shown.outfit), reason: pick.reason)

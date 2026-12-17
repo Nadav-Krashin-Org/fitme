@@ -5,6 +5,10 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **"Not for today" in a swap (clothes and shoes).** Under the options, the pieces left out, dimmed, each with why:
+  in the laundry, too dressy or too casual, not the dress code, too warm or too cold for the day's temperature, you
+  turned that outfit down, or what's wrong with the outfit it makes. Tap one to wear it anyway: the card and the outfit
+  say why it wasn't suggested. One that would repeat a card on screen can't be tapped.
 - **A swap shows every option that works, not just 8.** Best first, with the same Great/Good/Fair labels; the same
   for adding a bag, belt, watch or jewelry.
 - **A smoother Try again (FitMe β only).** The picture stays where it is, dimmed, with "Dressing you…" over it, and

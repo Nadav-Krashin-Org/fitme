@@ -1,0 +1,65 @@
+import FitEngine
+import Foundation
+
+extension SwapReason {
+    /// What a "Not for today" row says under its piece, and the line on a card swapped in anyway. `occasion` is the
+    /// one the outfit was judged for, when known.
+    func text(occasion: Occasion?, unit: TemperatureUnit) -> String {
+        let named = occasion?.title ?? "the occasion"
+        switch self {
+        case .inTheLaundry: return "In the laundry"
+        case .repeatsACard: return "Already one of today's outfits"
+        case .sameTopsOtherWayRound: return "Already shown with these tops the other way round"
+        case .secondTeeOverLongSleeve: return "Today's outfits already have a tee over a long sleeve"
+        case .turnedDown: return "You turned this outfit down"
+        case let .tooWarm(celsius): return "Too warm for \(unit.format(celsius))"
+        case let .tooCold(celsius): return "Too cold for \(unit.format(celsius))"
+        case .notForRain: return "Not for rain"
+        case let .outfit(problem): return problem.text(occasion: named, unit: unit)
+        case .tooDressy, .tooCasual, .notTheDressCode, .notTheOccasionsStyle:
+            return occasionText(occasion?.title)
+        }
+    }
+
+    /// The reasons about the occasion, which they name.
+    private func occasionText(_ named: String?) -> String {
+        switch self {
+        case .tooDressy: "Too dressy for \(named ?? "the occasion")"
+        case .tooCasual: "Too casual for \(named ?? "the occasion")"
+        case .notTheDressCode: named.map { "Not for \($0)'s dress code" } ?? "Not for the dress code"
+        default: "Not the style for \(named ?? "the occasion")"
+        }
+    }
+}
+
+extension OutfitProblem {
+    /// What's wrong with the outfit a swap would make, in a few words.
+    fileprivate func text(occasion: String, unit: TemperatureUnit) -> String {
+        switch self {
+        case .structure: "Doesn't make a whole outfit"
+        case .formalityClash: "Too far apart in how dressy they are"
+        case let .tooWarm(celsius): "Too warm for \(unit.format(celsius))"
+        case let .tooCold(celsius): "Too cold for \(unit.format(celsius))"
+        case .tooManyLayers: "Too many layers for the day"
+        case .unneededLayer: "A layer the day doesn't need"
+        case .splitSuit: "A suit jacket with other trousers"
+        case .bulkyUnderLayer: "Too bulky under its layer"
+        case .tooMuchDenim: "Too much denim"
+        case .warmTopWithShorts: "A warm top with shorts"
+        default: occasionText(occasion)
+        }
+    }
+
+    /// The problems about the occasion, which they name.
+    private func occasionText(_ occasion: String) -> String {
+        switch self {
+        case .tooCasualOverall: "Too casual together for \(occasion)"
+        case .tooDressyOverall: "Too dressy together for \(occasion)"
+        case .shoesTooCasualForFormal: "Shoes too casual for Formal"
+        case .layeredTopsNotForOccasion: "These two tops aren't worn together for \(occasion)"
+        case .needsTailoredJacket: "Formal needs a tailored jacket"
+        case .backNotForDressCode: "Its back isn't for \(occasion)'s dress code"
+        default: "Not the style for \(occasion)"
+        }
+    }
+}

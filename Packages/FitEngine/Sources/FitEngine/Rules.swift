@@ -28,40 +28,10 @@ public enum Violation: Equatable, Sendable {
 
 /// Hard constraints. Anything that passes here is ranked by `OutfitScorer`.
 public enum Rules {
-    /// Cheap per-item pre-filter applied before combinations are built.
+    /// Cheap per-item pre-filter applied before combinations are built: an available piece of clothing with nothing
+    /// against it for the day (`ineligibility`).
     public static func isEligible(_ item: Item, for context: OutfitContext) -> Bool {
-        guard isWearable(item, for: context) else { return false }
-
-        let weather = context.dressingWeather
-        let legs = weather.legsC
-        switch item.category {
-        case .midLayer:
-            // Menswear formal wears its tailored jacket in any weather. Where the dress code doesn't ask for one, a
-            // blazer on a hot day would only take a candidate's place and be rejected as a layer too many.
-            return requiresJacket(context) || (weather.allowsLayers && weather.coolestC < 22)
-        case .outerwear:
-            if weather.coolestC >= 22 {
-                return weather.isRainy && item.waterResistant && item.warmth <= 2
-            }
-            return !(item.warmth >= 4 && weather.coolestC >= 16)
-        case .bottom:
-            // Shorts from the low twenties (guides put them at 23° and up, with long sleeves a little lower); runners
-            // wear them on much cooler days.
-            let shortsFrom = context.occasion == .sport ? 14.0 : 20
-            return !(item.warmth <= 1 && legs < shortsFrom) && !(item.warmth >= 4 && legs >= 24)
-        case .shoes:
-            // Sandals on warm dry days; boots for cool or wet ones.
-            return !(item.warmth <= 1 && (legs < 20 || weather.isRainy))
-                && !(item.warmth >= 4 && legs >= 24 && !weather.isRainy)
-        case .top:
-            // The base stays on all day, so it must suit the warmest part of it.
-            return !(item.warmth >= 3 && weather.warmestC >= 24)
-        case .onePiece:
-            // A light dress leaves the legs bare, like shorts.
-            return !(item.warmth >= 3 && weather.warmestC >= 27) && !(item.warmth <= 1 && legs < 15)
-        case .bag, .hat, .scarf, .belt, .watch, .jewelry, .accessory:
-            return false
-        }
+        item.isAvailable && item.category.isCore && ineligibility(of: item, for: context) == nil
     }
 
     /// The occasion's part of `isEligible`: an available piece of clothing within the occasion's formality and dress
@@ -92,14 +62,25 @@ public enum Rules {
         partial: Bool = false,
         builtAround asked: Item? = nil
     ) -> [Violation] {
-        var result = garmentViolations(of: outfit)
+        problems(of: outfit, context: context, partial: partial, builtAround: asked).map(\.violation)
+    }
+
+    /// The same checks as `violations`, in the same order, each saying what it found: what a swap's "Not for today"
+    /// row names. One problem for each violation.
+    public static func problems(
+        of outfit: Outfit,
+        context: OutfitContext,
+        partial: Bool = false,
+        builtAround asked: Item? = nil
+    ) -> [OutfitProblem] {
+        var result = garmentProblems(of: outfit)
         if outfit.items(in: .midLayer).count == 1, outfit.items(in: .outerwear).count == 1,
            !context.dressingWeather.allowsStackedLayers,
            !needsJacketOverLayerAskedFor(outfit, asked: asked, weather: context.dressingWeather) {
             result.append(.tooManyLayers)
         }
-        result += layeringViolations(of: outfit)
-        if !partial, let shoes = shoesViolation(of: outfit) {
+        result += layeringProblems(of: outfit)
+        if !partial, let shoes = shoesProblem(of: outfit) {
             result.append(shoes)
         }
         if hasFormalityClash(outfit) {
@@ -113,9 +94,15 @@ public enum Rules {
             let underdressedShoes = context.occasion == .formal && (outfit.shoes?.formality ?? 5) < 4
             // Two tops are for the occasions their way of layering belongs at.
             let layersWhereATeeShows = outfit.layering.map { !$0.occasions.contains(context.occasion) } ?? false
-            if mean < range.lowerBound - 0.5 || mean > range.upperBound + 0.5 || underdressedShoes
-                || layersWhereATeeShows {
-                result.append(.occasionMismatch)
+            // One problem, the first of these that applies.
+            if mean < range.lowerBound - 0.5 {
+                result.append(.tooCasualOverall)
+            } else if mean > range.upperBound + 0.5 {
+                result.append(.tooDressyOverall)
+            } else if underdressedShoes {
+                result.append(.shoesTooCasualForFormal)
+            } else if layersWhereATeeShows {
+                result.append(.layeredTopsNotForOccasion)
             }
         }
 
@@ -127,9 +114,9 @@ public enum Rules {
             }
         }
 
-        result += dressCodeViolations(of: outfit, context: context, partial: partial)
+        result += dressCodeProblems(of: outfit, context: context, partial: partial)
         if !partial {
-            result += weatherViolations(of: outfit, context: context, asked: asked)
+            result += weatherProblems(of: outfit, context: context, asked: asked)
         }
         return result
     }
@@ -146,9 +133,9 @@ public enum Rules {
     /// pair of shoes, at most one of each layer and of each kind of extra), and pieces that go together. What the
     /// stylist chat checks, since its outfits may be for another day or place than today.
     public static func compositionViolations(of outfit: Outfit) -> [Violation] {
-        var result = garmentViolations(of: outfit) + layeringViolations(of: outfit)
-        if let shoes = shoesViolation(of: outfit) {
-            result.append(shoes)
+        var result = (garmentProblems(of: outfit) + layeringProblems(of: outfit)).map(\.violation)
+        if let shoes = shoesProblem(of: outfit) {
+            result.append(shoes.violation)
         }
         if Dictionary(grouping: outfit.extras, by: \.category).values.contains(where: { $0.count > 1 }) {
             result.append(.structure("one extra of each kind"))
@@ -165,9 +152,9 @@ public enum Rules {
     /// The clothes' shape: a top and a bottom or a one-piece, and at most one of each layer. Two tops only as a pair
     /// that layers (`Layering.kind`), in the order worn, and with no mid layer over them: a hoodie over an open
     /// shirt over a tee is three pieces piled up under any coat.
-    private static func garmentViolations(of outfit: Outfit) -> [Violation] {
+    private static func garmentProblems(of outfit: Outfit) -> [OutfitProblem] {
         let count = { (c: ItemCategory) in outfit.items(in: c).count }
-        var result: [Violation] = []
+        var result: [OutfitProblem] = []
         var tops = count(.top) == 1
         if count(.top) == 2 {
             tops = outfit.layering != nil
@@ -187,7 +174,11 @@ public enum Rules {
     }
 
     static func layeringViolations(of outfit: Outfit) -> [Violation] {
-        var result: [Violation] = []
+        layeringProblems(of: outfit).map(\.violation)
+    }
+
+    static func layeringProblems(of outfit: Outfit) -> [OutfitProblem] {
+        var result: [OutfitProblem] = []
         if hasBulkyUnderLayer(outfit) {
             result.append(.bulkyUnderLayer)
         }
@@ -202,7 +193,7 @@ public enum Rules {
         return result
     }
 
-    private static func shoesViolation(of outfit: Outfit) -> Violation? {
+    private static func shoesProblem(of outfit: Outfit) -> OutfitProblem? {
         outfit.items(in: .shoes).count == 1 ? nil : .structure("needs one pair of shoes")
     }
 
@@ -212,18 +203,20 @@ public enum Rules {
         return hi - lo >= 3
     }
 
-    private static func weatherViolations(of outfit: Outfit, context: OutfitContext, asked: Item?) -> [Violation] {
+    private static func weatherProblems(of outfit: Outfit, context: OutfitContext, asked: Item?) -> [OutfitProblem] {
         let weather = context.dressingWeather
         let cool = Weather.warmthTarget(at: weather.coolestC)
         let warm = Weather.warmthTarget(at: weather.warmestC)
-        var result: [Violation] = []
+        var result: [OutfitProblem] = []
         if isTooCold(outfit, weather: weather) {
-            result.append(.tooCold)
+            result.append(.tooCold(weather.coolestC))
         }
-        let tooWarmWhenCool = weather.swing != nil && dressedWarmth(of: outfit, context: context) > cool.upperBound + 1
+        // One problem, at the part of the day the first check that applies judges.
         if dressedWarmth(of: base(of: outfit, weather: weather), context: context) > warm.upperBound + 1
-            || tooWarmWhenCool || Layering.isTooWarm(outfit, weather: weather) {
-            result.append(.tooWarm)
+            || Layering.isTooWarm(outfit, weather: weather) {
+            result.append(.tooWarm(weather.warmestC))
+        } else if weather.swing != nil, dressedWarmth(of: outfit, context: context) > cool.upperBound + 1 {
+            result.append(.tooWarm(weather.coolestC))
         }
         let jacket = dressCodeJacket(in: outfit, context: context)
         if hasUnneededLayer(Outfit(items: outfit.items.filter { $0 != jacket }), weather: weather, asked: asked)
