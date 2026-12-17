@@ -14,20 +14,20 @@ import Testing
 /// were chosen from those eligible for the day it is judged for (a stand-in's as the occasion it stands in as). Only
 /// a version swapped in anyway keeps a piece the day rules out, and that one already carries its reason.
 struct SwapOptionsMatchStepOneTests {
-    private static let weathers: [Weather] = [
+    static let weathers: [Weather] = [
         Weather(feelsLikeC: -8, precipitationChance: 0.2),
         Weather(feelsLikeC: 3, precipitationChance: 0.8),
         Weather(feelsLikeC: 18, precipitationChance: 0.1, dayRange: 15 ... 22),
         Weather(feelsLikeC: 33),
     ]
 
-    private struct TestCloset {
+    struct TestCloset {
         let name: String
         let items: [Item]
         let profile: StyleProfile
     }
 
-    private static let closets: [TestCloset] = {
+    static let closets: [TestCloset] = {
         let womens = StyleProfile(preferences: StylePreferences(wardrobe: .womenswear))
         let bases = [
             TestCloset(name: "demo", items: ScoresWithoutBackLooksTests.demoCloset, profile: StyleProfile()),

@@ -26,7 +26,7 @@ extension OutfitPlanner {
                 )
             },
             additions: { kind, outfit in
-                model.additions(
+                model.additionOptions(
                     of: kind,
                     to: outfit,
                     closet: closet(),
@@ -35,17 +35,28 @@ extension OutfitPlanner {
                     listedIn: list
                 )
             },
-            // A swap of a piece is judged again as things are now; an extra added only needs its list on screen.
-            apply: { from, swapped, piece in
-                guard let piece else { return model.replace(from, with: swapped, in: list) ? swapped : nil }
-                let now = model.swapOptions(
-                    replacing: piece,
-                    in: from,
-                    closet: closet(),
-                    profile: profile(),
-                    scoredFor: scoredFor,
-                    listedIn: list
-                )
+            // A swap, or an extra added, is judged again as things are now.
+            apply: { from, swapped, change in
+                let now = switch change {
+                case let .replacing(piece):
+                    model.swapOptions(
+                        replacing: piece,
+                        in: from,
+                        closet: closet(),
+                        profile: profile(),
+                        scoredFor: scoredFor,
+                        listedIn: list
+                    )
+                case let .adding(kind):
+                    model.additionOptions(
+                        of: kind,
+                        to: from,
+                        closet: closet(),
+                        profile: profile(),
+                        scoredFor: scoredFor,
+                        listedIn: list
+                    )
+                }
                 return model.applySwap(swapped, judgedNow: now, for: from, in: list)
             },
             isCurrent: { model.isShown($0, in: list) },

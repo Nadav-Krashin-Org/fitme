@@ -5,6 +5,7 @@ entries (supersede them instead).
 
 ## Index
 
+- 2026-12-17: ["Not for today" for extras](#2026-12-17-not-for-today-for-extras)
 - 2026-12-17: [A failed Try again keeps the old picture](#2026-12-17-a-failed-try-again-keeps-the-old-picture)
 - 2026-12-17: ["Not for today": what a swap leaves out, and why](#2026-12-17-not-for-today-what-a-swap-leaves-out-and-why)
 - 2026-12-17: [A swap offers every option that passes](#2026-12-17-a-swap-offers-every-option-that-passes)
@@ -148,6 +149,28 @@ entries (supersede them instead).
 - 2026-11-05: [Personal tool, native iOS, local-first](#2026-11-05-personal-tool-native-ios-local-first)
 
 ---
+
+## 2026-12-17: "Not for today" for extras
+
+Step 3 of 3 of Nadav's "A and B". Built on step 2's design (one judgment per version, offered or left out with a
+reason, a tap re-judged against live state).
+
+- Extras' reasons, in order: on screen (kept, though only the same clothes on another card can cause it); in the
+  laundry; the extra's own place (formality, dress code, the occasion's style, `notForTheOccasion`, rain, the
+  temperature); then the extra against these clothes (`ExtraMismatch`: no belt loops, a second bold pattern or
+  statement piece, the shoes' leather, too dressy or casual for them, style, colors).
+- Turned down is not a reason for extras: it belongs to the clothes, which every extra version shares. Nor are the
+  clothes' own problems (`Rules.problems`): an extra changes none of them, and a too-cold card would otherwise leave
+  out every bag.
+- A card keeps two kinds of reason: `forcedFor` for its clothes and `forcedExtras` for each extra worn anyway. A forced
+  extra spreads to every card of the same clothes, as any extras-only swap does (`wearingExtras`), and so does a new
+  stylist pick of clothes already shown. An offered extra clears its reason on all of them.
+- Judged against the pieces as the closet has them now (same slot only). A worn extra sent to the laundry since is
+  dropped from every version, unless it was worn anyway from the laundry. Not done: dropping an extra deleted or
+  refiled since, in the moment before the open detail takes in the change.
+- `Finishing` refactored to one judgment (`fit` and `mismatch`); a differential against the old extras code and a
+  fingerprint of `Finishing` across closets, occasions and weathers found no change to what's offered.
+- Demo only: `-FitMeScreenshots -FitMeSwapReasons` also sends an extra to the laundry.
 
 ## 2026-12-17: A failed Try again keeps the old picture
 

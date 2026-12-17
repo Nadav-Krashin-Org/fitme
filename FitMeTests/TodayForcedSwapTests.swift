@@ -56,7 +56,7 @@ struct TodayForcedSwapTests {
         let row = try #require(swapping.options(white, pick.outfit).leftOut.first { $0.version.id == hidden.id })
         #expect(row.reason == .turnedDown)
 
-        let committed = swapping.apply(pick.outfit, row.version, white)
+        let committed = swapping.apply(pick.outfit, row.version, .replacing(white))
 
         #expect(committed?.id == hidden.id)
         #expect(model.stylistPicks.map(\.outfit.id) == [hidden.id])
@@ -78,7 +78,7 @@ struct TodayForcedSwapTests {
         let swapping = swapping(for: model, in: model.shownPicks)
         let row = try #require(swapping.options(white, first.outfit).leftOut.first { $0.version.id == second.id })
 
-        #expect(swapping.apply(first.outfit, row.version, white)?.id == second.id)
+        #expect(swapping.apply(first.outfit, row.version, .replacing(white))?.id == second.id)
 
         #expect(model.stylistPicks.map(\.outfit.id) == [second.id])
         #expect(model.stylistPicks.first?.outfit.forcedFor == .turnedDown)
@@ -93,7 +93,7 @@ struct TodayForcedSwapTests {
         let swapping = swapping(for: model, in: model.shownSuggestions)
         let row = try #require(swapping.options(white, kept.outfit).leftOut.first { $0.version.id == hidden.id })
 
-        #expect(swapping.apply(kept.outfit, row.version, white)?.id == hidden.id)
+        #expect(swapping.apply(kept.outfit, row.version, .replacing(white))?.id == hidden.id)
         #expect(model.suggestions.map(\.id) == [hidden.id])
     }
 
@@ -114,7 +114,7 @@ struct TodayForcedSwapTests {
             model: model, scoredFor: nil, list: model.shownSuggestions, closet: { now }, profile: { StyleProfile() }
         )
 
-        let committed = try #require(swapping.apply(card.outfit, listed, white))
+        let committed = try #require(swapping.apply(card.outfit, listed, .replacing(white)))
 
         #expect(committed.outfit.top?.name == "Grey crew tee")
         #expect(model.suggestions.first?.outfit.top?.name == "Grey crew tee")

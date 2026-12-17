@@ -98,7 +98,9 @@ extension TodayModel {
     /// (`OutfitGenerator.cannotBeShown`), or one of them again, is left out and can't be swapped in. A pick's swaps
     /// go into the picks, so a suggestion doesn't hold them back.
     ///
-    /// A stand-in's versions are found as the occasion it was (`ScoredOutfit.standIn`), and are stand-ins too.
+    /// A stand-in's versions are found as the occasion it was (`ScoredOutfit.standIn`), and are stand-ins too. An extra
+    /// it wears that went to the laundry since leaves its versions, unless the card swapped it in anyway
+    /// (`ScoredOutfit.forcedExtras`).
     func swapOptions(
         replacing piece: Item,
         in outfit: Outfit,
@@ -117,29 +119,32 @@ extension TodayModel {
             builtAround: anchor,
             coldCause: shown?.coldCause,
             standIn: shown?.standIn,
-            beside: listed(list).filter { $0.id != outfit.id }
+            beside: listed(list).filter { $0.id != outfit.id },
+            forcedIn: shown.map { Set($0.forcedExtras.keys) } ?? []
         )
     }
 
-    /// Swaps `chosen`, a version of `original` with one piece changed, into the list the detail was opened on, after
-    /// judging it again as things are now: `now` is that piece's `swapOptions` found just before, with the closet,
-    /// what was turned down and the list on screen as they are. Only if it is still offered, or still left out for
-    /// the same reason and can be swapped in. The version that went in, as judged now (its pieces as the closet has
-    /// them); nil when none did.
+    /// Swaps `chosen`, a version of `original` with one piece changed or an extra added, into the list the detail was
+    /// opened on, after judging it again as things are now: `now` is that piece's `swapOptions`, or that kind's
+    /// `additionOptions`, found just before, with the closet, what was turned down and the list on screen as they
+    /// are. Only if it is still offered, or still left out for the same reasons and can be swapped in. The version
+    /// that went in, as judged now (its pieces as the closet has them); nil when none did.
     @discardableResult
     func applySwap(_ chosen: ScoredOutfit, judgedNow now: SwapOptions, for original: Outfit, in list: ShownList)
         -> ScoredOutfit? {
         let same = { (version: ScoredOutfit) in version.outfit.compositionID == chosen.outfit.compositionID }
         let fresh = now.offered.first(where: same)
             ?? now.leftOut.first { same($0.version) && $0.isTappable }?.version
-        guard let fresh, fresh.forcedFor == chosen.forcedFor, replace(original, with: fresh, in: list) else {
+        guard let fresh, fresh.forcedFor == chosen.forcedFor, fresh.forcedExtras == chosen.forcedExtras,
+              replace(original, with: fresh, in: list)
+        else {
             return nil
         }
         return fresh
     }
 
-    /// Versions of an outfit with an extra of a kind it goes without, for today's occasion and weather. On "Outfits
-    /// with this", only those that wear the piece (`keepsAnchor`).
+    /// Versions of an outfit with an extra of a kind it goes without, for today's occasion and weather: what
+    /// `additionOptions` offers.
     func additions(
         of kind: ItemCategory,
         to outfit: Outfit,
@@ -148,16 +153,38 @@ extension TodayModel {
         scoredFor: OutfitContext? = nil,
         listedIn list: ShownList? = nil
     ) -> [ScoredOutfit] {
+        additionOptions(
+            of: kind, to: outfit, closet: closet, profile: profile, scoredFor: scoredFor, listedIn: list
+        ).offered
+    }
+
+    /// Every version of an outfit with an extra of a kind it goes without, for today's occasion and weather: offered,
+    /// or left out with its reason ("Not for today"). On "Outfits with this", only those that wear the piece
+    /// (`keepsAnchor`). Judged as `swapOptions` judges an extra's.
+    func additionOptions(
+        of kind: ItemCategory,
+        to outfit: Outfit,
+        closet: [Item],
+        profile: StyleProfile,
+        scoredFor: OutfitContext? = nil,
+        listedIn list: ShownList? = nil
+    ) -> SwapOptions {
         let shown = shown(outfit, in: list)
-        return generator.additions(
+        let options = generator.additionOptions(
             of: kind,
             to: outfit,
             from: closet,
             context: dressed(scoredFor ?? context(profile: profile), as: shown?.standIn),
+            builtAround: anchor,
             coldCause: shown?.coldCause,
-            standIn: shown?.standIn
+            standIn: shown?.standIn,
+            beside: listed(list).filter { $0.id != outfit.id },
+            forcedIn: shown.map { Set($0.forcedExtras.keys) } ?? []
         )
-        .filter(keepsAnchor)
+        return SwapOptions(
+            offered: options.offered.filter(keepsAnchor),
+            leftOut: options.leftOut.filter { keepsAnchor($0.version) }
+        )
     }
 
     /// The day a suggestion was scored for: the day its search was made for, as the occasion it was found as when

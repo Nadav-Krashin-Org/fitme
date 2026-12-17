@@ -84,8 +84,8 @@ month per phone, 40 a day on staging. Decisions: DECISIONS.md, the 2026-12-16 an
    - Smooth Try again: pushed as 0f6d523 (DECISIONS, same day). Open question to Nadav: should a failed Try
      again keep the old picture with the failure under it, so nothing moves? Today the shorter card replaces it.
    - Swaps step 1 (no cap): pushed as a763614, build 224. Step 2, "Not for today" for clothes and shoes: pushed with
-     this HANDOFF. A failed Try again keeps the old picture: pushed with this HANDOFF. Next: "See it on me" placement, waiting on Nadav's pick of 3 options; then step 3,
-     extras. The swaps, approved ("Just the swap plan", 2026-12-17): no cap of 8, every option that passes best first;
+     this HANDOFF. A failed Try again keeps the old picture: pushed with this HANDOFF. Swaps step 3, extras: pushed with this HANDOFF. Next: "See it on me" placement, waiting on
+     Nadav's pick of 3 options. The swaps, approved ("Just the swap plan", 2026-12-17): no cap of 8, every option that passes best first;
      a "Not for today" list of the left-out pieces with one reason each, tappable (a forced pick stays until Today
      rebuilds its list); a repeat of a card on screen shown but not tappable; extras' reasons in a later step.
      Not the small fixes batch. The brief is in the session's scratchpad (swaps-brief.md).

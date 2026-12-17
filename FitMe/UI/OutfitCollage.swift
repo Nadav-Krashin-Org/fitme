@@ -95,8 +95,9 @@ struct OutfitCard: View {
     var tasteNote: String?
     /// A mid layer cut looser than the jacket over it (`StyleSummary.layerNote`).
     var layerNote: String?
-    /// Why the outfit wasn't offered, when it was swapped in anyway (`ScoredOutfit.forcedFor`).
-    var forcedNote: String?
+    /// Why the outfit wasn't offered, when it was swapped in anyway (`ScoredOutfit.forcedReasons`): its clothes',
+    /// then its extras'.
+    var forcedNotes: [String] = []
     var isSaved = false
     /// Today's wear of this outfit, when it's what the user is wearing: a photo of them in it can be kept with it.
     var wornToday: WearEntry?
@@ -153,9 +154,7 @@ struct OutfitCard: View {
             if let layerNote {
                 LayerNoteLine(text: layerNote)
             }
-            if let forcedNote {
-                ForcedNoteLine(text: forcedNote)
-            }
+            ForEach(forcedNotes, id: \.self) { ForcedNoteLine(text: $0) }
 
             if let reason {
                 // A reason in Hebrew reads from the right, with the sparkle on its right. The full-width frame is

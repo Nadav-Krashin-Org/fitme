@@ -6,7 +6,7 @@ import Testing
 
 /// Tests run in the Debug configuration, which includes the staging-only demo stage. The `-FitMeSwapReasons` stage:
 /// Today's first Formal card, on the stage's weather, has a swap left out for every kind of
-/// reason, so each can be looked at in the Simulator.
+/// reason, and an extra's swap with one in the laundry, so each can be looked at in the Simulator.
 @MainActor
 struct ScreenshotSwapReasonsTests {
     /// The stage's weather (`ScreenshotStage`'s steady day).
@@ -36,6 +36,15 @@ struct ScreenshotSwapReasonsTests {
         #expect(Set(rows.map(\.reason.group)) == [0, 1, 2, 3, 4])
         #expect(rows.contains { $0.reason == .inTheLaundry })
         #expect(rows.contains { $0.reason == .turnedDown })
+
+        let extra = try #require(plan.laundryExtra)
+        #expect(ScreenshotSwapReasons.extraKinds.contains(extra.category))
+        #expect(closet.first { $0.id == extra.id }?.isAvailable == false)
+        #expect(!card.outfit.extras.contains { $0.id == extra.id })
+        let extraRows = ScreenshotSwapReasons.extrasLeftOut(of: card, in: model, closet: closet, profile: profile)
+        #expect(extraRows.contains { row in
+            row.reason == .inTheLaundry && row.isTappable && row.version.outfit.extras.contains { $0.id == extra.id }
+        })
     }
 
     @Test func onlyTheArgumentStartsIt() {

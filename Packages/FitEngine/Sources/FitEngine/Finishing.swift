@@ -124,7 +124,35 @@ public enum Finishing {
 
     /// How well an extra finishes an outfit, 0...1; nil when it shouldn't be worn with it.
     static func fit(of extra: Item, with outfit: Outfit, context: OutfitContext) -> Double? {
-        guard isWearable(extra, with: outfit, context: context), keepsBudgets(extra, with: outfit) else { return nil }
+        if case let .fits(fit) = judgment(of: extra, with: outfit, context: context) {
+            return fit
+        }
+        return nil
+    }
+
+    /// Why an extra shouldn't be worn with the outfit: the first of the rules `fit` checks that it fails, a group at a
+    /// time as a swap's "Not for today" lists them (`SwapReason.group`): the laundry, its place at the occasion and
+    /// in the weather, then the clothes. Nil exactly when it fits.
+    static func mismatch(of extra: Item, with outfit: Outfit, context: OutfitContext) -> SwapReason? {
+        if case let .fails(reason) = judgment(of: extra, with: outfit, context: context) {
+            return reason
+        }
+        return nil
+    }
+
+    /// One look at an extra with an outfit: how well it fits, or the first rule it fails.
+    private enum Judgment {
+        case fits(Double)
+        case fails(SwapReason)
+    }
+
+    private static func judgment(of extra: Item, with outfit: Outfit, context: OutfitContext) -> Judgment {
+        if let unwearable = unwearability(of: extra, with: outfit, context: context) {
+            return .fails(unwearable)
+        }
+        if let overBudget = budgetMismatch(extra, with: outfit) {
+            return .fails(.extra(overBudget))
+        }
         let formality = OutfitScorer.formalityMatch(extra, with: outfit.items)
         let style = styleFit(extra, with: outfit.items)
         let color: Double
@@ -132,63 +160,108 @@ public enum Finishing {
         case true?:
             color = 1
         case false?:
-            guard (outfit.items.meanFormality ?? 0) < smartFromFormality else { return nil }
+            guard (outfit.items.meanFormality ?? 0) < smartFromFormality else {
+                return .fails(.extra(.leatherUnlikeShoes))
+            }
             color = mismatchedLeatherFit
         case nil:
             // Metal goes with any clothes, as a neutral does; what a photo measured on it is a reflection.
             let own = extra.isJudgedByMetal ? neutralFit : colorFit(extra, with: outfit, palette: context.palette)
             color = own * metalAgreement(extra, with: outfit)
         }
-        guard formality >= minimumFormalityMatch, style >= minimumStyleFit, color >= minimumColorFit else { return nil }
-        return colorWeight * min(color, 1) + formalityWeight * formality + styleWeight * style
+        if formality < minimumFormalityMatch {
+            let isDressier = outfit.items.meanFormality.map { Double(extra.formality) > $0 } ?? true
+            return .fails(.extra(isDressier ? .dressierThanTheClothes : .moreCasualThanTheClothes))
+        }
+        if style < minimumStyleFit {
+            return .fails(.extra(.styleClash))
+        }
+        if color < minimumColorFit {
+            return .fails(.extra(.colorClash))
+        }
+        return .fits(colorWeight * min(color, 1) + formalityWeight * formality + styleWeight * style)
     }
 
     // MARK: Hard rules
 
-    /// Whether the occasion and the weather call for this extra at all.
-    static func isWearable(_ extra: Item, with outfit: Outfit, context: OutfitContext) -> Bool {
+    /// Why the occasion or the weather doesn't call for this extra at all, the first that applies: the laundry, the
+    /// occasion's formality and dress code, gear on a dressed-up occasion, then its kind's own rules. A belt with
+    /// bottoms that take none is about the clothes, and comes last. Nil when they do.
+    private static func unwearability(of extra: Item, with outfit: Outfit, context: OutfitContext) -> SwapReason? {
         let occasion = context.occasion
         let isGear = !extra.styleTags.isDisjoint(with: [.sporty, .outdoor])
-        guard extra.isAvailable, Rules.suitsOccasion(extra, context: context),
-              !(isGear && dressedUpOccasions.contains(occasion))
-        else { return false }
-        let weather = context.dressingWeather
-        let isWarm = extra.warmth >= 3
+        guard extra.isAvailable else {
+            return .inTheLaundry
+        }
+        if let unsuited = Rules.occasionIneligibility(of: extra, for: context) {
+            return unsuited
+        }
+        if isGear, dressedUpOccasions.contains(occasion) {
+            return .notTheOccasionsStyle
+        }
+        return kindUnwearability(of: extra, with: outfit, occasion: occasion, weather: context.dressingWeather)
+    }
+
+    /// The rules of an extra's kind.
+    private static func kindUnwearability(
+        of extra: Item,
+        with outfit: Outfit,
+        occasion: Occasion,
+        weather: Weather
+    ) -> SwapReason? {
         switch extra.category {
         case .bag:
             // A gym bag for a workout, a rucksack for a hike; suede stains in the rain.
-            return (occasion.requiredStyles.isEmpty || !extra.styleTags.isDisjoint(with: occasion.requiredStyles))
-                && (!extra.styleTags.contains(.sporty) || sportyBagOccasions.contains(occasion))
-                && !(weather.isRainy && extra.fabric == .suede)
-        case .hat:
-            return isHatWeather(extra, occasion: occasion, weather: weather)
-        case .scarf:
-            guard occasion != .sport, occasion != .beach else { return false }
-            if isWarm {
-                return weather.lowestC < warmScarfBelowC
+            let styles = occasion.requiredStyles
+            if !(styles.isEmpty || !extra.styleTags.isDisjoint(with: styles))
+                || (extra.styleTags.contains(.sporty) && !sportyBagOccasions.contains(occasion)) {
+                return .notTheOccasionsStyle
             }
-            return occasion != .hike && (warmScarfBelowC ..< lightScarfBelowC).contains(weather.lowestC)
+            return weather.isRainy && extra.fabric == .suede ? .notForRain : nil
+        case .hat:
+            return hatWeatherMismatch(extra, occasion: occasion, weather: weather)
+        case .scarf:
+            return scarfWeatherMismatch(extra, occasion: occasion, weather: weather)
         case .belt:
-            return occasion != .sport && occasion != .beach && outfit.bottom?.takesABelt == true
+            guard occasion != .sport, occasion != .beach else { return .notForTheOccasion }
+            return outfit.bottom?.takesABelt == true ? nil : .extra(.noBeltLoops)
         case .watch:
-            return isMadeFor(occasion, extra)
+            return isMadeFor(occasion, extra) ? nil : .notTheOccasionsStyle
         case .jewelry:
-            return !activeOccasions.contains(occasion)
+            return activeOccasions.contains(occasion) ? .notForTheOccasion : nil
         default:
-            return false
+            // Clothes and other accessories aren't extras an outfit is finished with.
+            return .notForTheOccasion
         }
     }
 
-    /// A warm hat for the cold; a cap or sun hat for a hot dry day outdoors, or a wet one if it keeps the rain off. A
-    /// run wears only a sports one.
-    private static func isHatWeather(_ hat: Item, occasion: Occasion, weather: Weather) -> Bool {
-        guard occasion != .sport || hat.styleTags.contains(.sporty) else { return false }
-        if hat.warmth >= 3 {
-            return weather.lowestC < warmHatBelowC
+    /// A warm scarf below 10°, a light one from there up to 18°; neither on a run or the beach, and only a warm one
+    /// on a hike.
+    private static func scarfWeatherMismatch(_ scarf: Item, occasion: Occasion, weather: Weather) -> SwapReason? {
+        guard occasion != .sport, occasion != .beach else { return .notForTheOccasion }
+        if scarf.warmth >= 3 {
+            return weather.lowestC < warmScarfBelowC ? nil : .tooWarm(weather.lowestC)
         }
-        guard sunHatOccasions.contains(occasion) else { return false }
+        guard occasion != .hike else { return .notForTheOccasion }
+        if weather.lowestC < warmScarfBelowC {
+            return .tooCold(weather.lowestC)
+        }
+        return weather.lowestC < lightScarfBelowC ? nil : .tooWarm(weather.lowestC)
+    }
+
+    /// A warm hat for the cold; a cap or sun hat for a hot dry day outdoors, or a wet one if it keeps the rain off. A
+    /// run wears only a sports one. Nil when the day calls for it; else why not, at the temperature that failed.
+    private static func hatWeatherMismatch(_ hat: Item, occasion: Occasion, weather: Weather) -> SwapReason? {
+        guard occasion != .sport || hat.styleTags.contains(.sporty) else { return .notTheOccasionsStyle }
+        if hat.warmth >= 3 {
+            return weather.lowestC < warmHatBelowC ? nil : .tooWarm(weather.lowestC)
+        }
+        guard sunHatOccasions.contains(occasion) else { return .notForTheOccasion }
+        if weather.isRainy {
+            return hat.waterResistant ? nil : .notForRain
+        }
         let sunFrom = occasion == .hike ? hikeSunHatFromC : sunHatFromC
-        return weather.isRainy ? hat.waterResistant : weather.highestC >= sunFrom
+        return weather.highestC >= sunFrom ? nil : .tooCold(weather.highestC)
     }
 
     /// A sports watch for a run, a sports or field watch for the trail and the beach (worn dry: whether it can go in
@@ -204,12 +277,20 @@ public enum Finishing {
     /// clothes that show in it: a scarf is left off for a print on the back of the tee that's seen, and not for
     /// one on a tee under a shirt, which no picture shows.
     static func keepsBudgets(_ extra: Item, with outfit: Outfit) -> Bool {
-        guard extra.pattern.isBold || extra.isStatement else { return true }
-        return BackView.pictures(of: outfit).allSatisfy { clothes in
-            let seen = clothes + outfit.extras
-            return !(extra.pattern.isBold && seen.contains { $0.pattern.isBold })
-                && !(extra.isStatement && seen.contains(where: \.isStatement))
+        budgetMismatch(extra, with: outfit) == nil
+    }
+
+    /// Which budget an extra breaks, the pattern's first; nil when it keeps both.
+    private static func budgetMismatch(_ extra: Item, with outfit: Outfit) -> ExtraMismatch? {
+        guard extra.pattern.isBold || extra.isStatement else { return nil }
+        let pictures = BackView.pictures(of: outfit).map { $0 + outfit.extras }
+        if extra.pattern.isBold, pictures.contains(where: { $0.contains { $0.pattern.isBold } }) {
+            return .secondBoldPattern
         }
+        if extra.isStatement, pictures.contains(where: { $0.contains(where: \.isStatement) }) {
+            return .secondStatement
+        }
+        return nil
     }
 
     // MARK: Fit

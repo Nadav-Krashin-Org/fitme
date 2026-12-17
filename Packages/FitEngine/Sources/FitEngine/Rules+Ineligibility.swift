@@ -6,6 +6,20 @@ extension Rules {
     /// is judged at. Nil when nothing does. Whether it's available is asked apart (`Item.isAvailable`), and so is
     /// whether it's clothing: an extra is judged by `Finishing`.
     static func ineligibility(of item: Item, for context: OutfitContext) -> SwapReason? {
+        if let unsuited = occasionIneligibility(of: item, for: context) {
+            return unsuited
+        }
+        let styles = context.occasion.requiredStyles
+        if !styles.isEmpty, item.styleTags.isDisjoint(with: styles),
+           !(item.category == .outerwear && item.styleTags.contains(.outdoor)) {
+            return .notTheOccasionsStyle
+        }
+        return weatherIneligibility(of: item, for: context)
+    }
+
+    /// Why a piece, clothing or an extra, doesn't suit the occasion (`suitsOccasion`): its formality more than a step
+    /// from the occasion's, then the dress code. Nil when it suits.
+    static func occasionIneligibility(of item: Item, for context: OutfitContext) -> SwapReason? {
         let range = context.occasion.formalityRange
         let formality = Double(item.formality)
         if formality < range.lowerBound - 1 {
@@ -14,15 +28,7 @@ extension Rules {
         if formality > range.upperBound + 1 {
             return .tooDressy
         }
-        if !suitsDressCode(item, context: context) {
-            return .notTheDressCode
-        }
-        let styles = context.occasion.requiredStyles
-        if !styles.isEmpty, item.styleTags.isDisjoint(with: styles),
-           !(item.category == .outerwear && item.styleTags.contains(.outdoor)) {
-            return .notTheOccasionsStyle
-        }
-        return weatherIneligibility(of: item, for: context)
+        return suitsDressCode(item, context: context) ? nil : .notTheDressCode
     }
 
     private static func weatherIneligibility(of item: Item, for context: OutfitContext) -> SwapReason? {

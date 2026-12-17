@@ -291,15 +291,16 @@ final class TodayModel {
     /// on screen. A new piece changes only that card: a pick and a suggestion of the same clothes are two choices.
     /// When only the extras changed, every card of the same clothes wears them (the two never disagree), and keeps
     /// its score: a ♥ since then mustn't move its match, and a pick's reason is about the clothes, which are the same.
-    /// It keeps the reason it was swapped in anyway for too (`ScoredOutfit.forcedFor`): that's about the clothes as
-    /// well. A pick with a new piece says it was swapped instead. Whether the version went in.
+    /// It keeps the reason its clothes were swapped in anyway for too (`ScoredOutfit.forcedFor`), and takes each new
+    /// extra's (`forcedExtras`): an extra swapped in anyway says so on every one of those cards, and one offered
+    /// clears it on all of them. A pick with a new piece says it was swapped instead. Whether the version went in.
     @discardableResult
     func replace(_ original: Outfit, with swapped: ScoredOutfit, in list: ShownList) -> Bool {
         guard isShown(original, in: list), keepsAnchor(swapped) else { return false }
         let onlyExtrasChanged = swapped.id == original.id
         if onlyExtrasChanged || list.isSuggestions,
            let index = suggestions.firstIndex(where: { $0.id == original.id }) {
-            suggestions[index] = onlyExtrasChanged ? suggestions[index].wearing(swapped.outfit) : swapped
+            suggestions[index] = onlyExtrasChanged ? suggestions[index].wearingExtras(of: swapped) : swapped
         }
         if onlyExtrasChanged || !list.isSuggestions, case let .picked(picks) = stylist {
             // A pick of the clothes swapped in, hidden with ✕ (else the version would repeat it), goes: the version
@@ -308,7 +309,7 @@ final class TodayModel {
             stylist = .picked(kept.map { pick in
                 guard pick.outfit.id == original.id else { return pick }
                 guard !onlyExtrasChanged else {
-                    return StylistPick(outfit: pick.outfit.wearing(swapped.outfit), reason: pick.reason)
+                    return StylistPick(outfit: pick.outfit.wearingExtras(of: swapped), reason: pick.reason)
                 }
                 swappedIntoPicks.insert(swapped.id)
                 // The stylist's reason was about the clothes it chose, and isn't asked for again.
@@ -414,13 +415,14 @@ final class TodayModel {
             let picks = try await outfitStylist.pick(from: candidates, context: context, unit: units.unit)
             guard request == latestStylistRequest else { return }
             // A pick of clothes already suggested wears the extras that suggestion has now (the user may have
-            // changed them), so the two cards for one outfit never disagree.
+            // changed them), and the reasons any were swapped in anyway for, so the two cards for one outfit never
+            // disagree.
             pickedFor = context
             shownPicksRequest = request
             swappedIntoPicks = []
             stylist = .picked(picks.map { pick in
                 guard let shown = suggestions.first(where: { $0.id == pick.outfit.id }) else { return pick }
-                return StylistPick(outfit: pick.outfit.wearing(shown.outfit), reason: pick.reason)
+                return StylistPick(outfit: pick.outfit.wearingExtras(of: shown), reason: pick.reason)
             })
         } catch {
             guard request == latestStylistRequest else { return }

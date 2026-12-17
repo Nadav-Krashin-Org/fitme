@@ -15,10 +15,18 @@ extension SwapReason {
         case let .tooWarm(celsius): return "Too warm for \(unit.format(celsius))"
         case let .tooCold(celsius): return "Too cold for \(unit.format(celsius))"
         case .notForRain: return "Not for rain"
+        case .notForTheOccasion: return "Not worn for \(named)"
         case let .outfit(problem): return problem.text(occasion: named, unit: unit)
+        case let .extra(mismatch): return mismatch.text
         case .tooDressy, .tooCasual, .notTheDressCode, .notTheOccasionsStyle:
             return occasionText(occasion?.title)
         }
+    }
+
+    /// A card's lines for why it was swapped in anyway: its clothes', then its extras', each once
+    /// (`ScoredOutfit.forcedReasons`).
+    static func lines(for outfit: ScoredOutfit, occasion: Occasion?, unit: TemperatureUnit) -> [String] {
+        outfit.forcedReasons.map { $0.text(occasion: occasion, unit: unit) }
     }
 
     /// The reasons about the occasion, which they name.
@@ -28,6 +36,22 @@ extension SwapReason {
         case .tooCasual: "Too casual for \(named ?? "the occasion")"
         case .notTheDressCode: named.map { "Not for \($0)'s dress code" } ?? "Not for the dress code"
         default: "Not the style for \(named ?? "the occasion")"
+        }
+    }
+}
+
+private extension ExtraMismatch {
+    /// What keeps an extra from these clothes, in a few words.
+    var text: String {
+        switch self {
+        case .noBeltLoops: "These bottoms take no belt"
+        case .secondBoldPattern: "A second bold pattern"
+        case .secondStatement: "A second statement piece"
+        case .leatherUnlikeShoes: "Not the shoes' leather"
+        case .dressierThanTheClothes: "Too dressy for these clothes"
+        case .moreCasualThanTheClothes: "Too casual for these clothes"
+        case .styleClash: "Not the style of these clothes"
+        case .colorClash: "Its colors don't go with these"
         }
     }
 }

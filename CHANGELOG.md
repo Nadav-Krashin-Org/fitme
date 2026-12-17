@@ -5,6 +5,10 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **"Not for today" for extras too.** Swapping or adding a bag, belt, watch or jewelry lists the ones left out, with
+  why: in the laundry, too dressy or too casual, not the dress code or the occasion, not for rain, too warm or too cold,
+  or what's off with these clothes (bottoms that take no belt, a second bold pattern or statement piece, the shoes'
+  leather, the style, the colors). Wear one anyway and every card of those clothes says why.
 - **A failed Try again keeps the old picture (FitMe β only).** If a Try again over a picture fails, the picture you
   had comes back, with the reason in a line under it and Try again in its corner when another try is allowed. When none
   are left this month the line says when they come back. Not when the failure is about your photo or permission, or the

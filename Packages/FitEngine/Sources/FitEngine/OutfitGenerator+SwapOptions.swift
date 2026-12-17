@@ -12,7 +12,7 @@ public extension OutfitGenerator {
     /// outfits turned down with ✕, as they are now. `shown` are the other outfits on the screen the version would
     /// take its place on. `standIn` as for `swaps`.
     ///
-    /// An extra's versions are all offered for now (`swaps`).
+    /// An extra's versions are judged by `extraOptions`.
     func swapOptions(
         replacing piece: Item,
         in outfit: Outfit,
@@ -22,10 +22,11 @@ public extension OutfitGenerator {
         builtAround asked: Item? = nil,
         coldCause: ColdCause? = nil,
         standIn: Occasion? = nil,
-        beside shown: [Outfit] = []
+        beside shown: [Outfit] = [],
+        forcedIn forced: Set<String> = []
     ) -> SwapOptions {
         guard !piece.category.isExtra else {
-            return SwapOptions(offered: swaps(
+            return extraOptions(
                 replacing: piece,
                 in: outfit,
                 from: closet,
@@ -33,8 +34,9 @@ public extension OutfitGenerator {
                 builtAround: asked,
                 coldCause: coldCause,
                 standIn: standIn,
-                beside: shown
-            ))
+                beside: shown,
+                forcedIn: forced
+            )
         }
         let byID = Dictionary(closet.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         // A piece filed under another category since keeps its place as it was, as the outfit's detail keeps it.
@@ -110,6 +112,11 @@ struct SwapJudgment {
     /// whole screen: the same outfit, then the same two tops the other way round, then a second tee over a long
     /// sleeve.
     private func onScreen(_ outfit: Outfit) -> SwapReason? {
+        Self.onScreen(outfit, beside: shown)
+    }
+
+    /// `onScreen` beside `shown`: for an extra's versions too, which can only be on screen as their card's clothes.
+    static func onScreen(_ outfit: Outfit, beside shown: [Outfit]) -> SwapReason? {
         if shown.contains(where: { $0.id == outfit.id }) {
             return .repeatsACard
         }

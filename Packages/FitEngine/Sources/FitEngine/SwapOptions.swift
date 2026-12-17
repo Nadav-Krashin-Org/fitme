@@ -26,8 +26,13 @@ public enum SwapReason: Hashable, Sendable {
     /// Its kind is too cold for the day at this temperature.
     case tooCold(Double)
     case notForRain
+    /// An extra of a kind not worn at the occasion: jewelry on a run, a belt or a scarf on the beach, a sun hat at
+    /// work.
+    case notForTheOccasion
     /// The piece is fine; the outfit it makes isn't.
     case outfit(OutfitProblem)
+    /// The extra is fine for the day; not with these clothes.
+    case extra(ExtraMismatch)
 
     /// The group a reason belongs to, in the order the groups are looked at and listed.
     public var group: Int {
@@ -35,8 +40,9 @@ public enum SwapReason: Hashable, Sendable {
         case .inTheLaundry: 0
         case .repeatsACard, .sameTopsOtherWayRound, .secondTeeOverLongSleeve: 1
         case .turnedDown: 2
-        case .tooDressy, .tooCasual, .notTheDressCode, .notTheOccasionsStyle, .tooWarm, .tooCold, .notForRain: 3
-        case .outfit: 4
+        case .tooDressy, .tooCasual, .notTheDressCode, .notTheOccasionsStyle, .tooWarm, .tooCold, .notForRain,
+             .notForTheOccasion: 3
+        case .outfit, .extra: 4
         }
     }
 
@@ -47,10 +53,30 @@ public enum SwapReason: Hashable, Sendable {
     }
 }
 
+/// What keeps an extra that suits the day from these clothes (`Finishing`'s rules), in the order they're checked.
+public enum ExtraMismatch: Hashable, Sendable {
+    /// A belt with bottoms that take none (joggers, leggings, a skirt).
+    case noBeltLoops
+    /// A second bold pattern in a picture of the outfit.
+    case secondBoldPattern
+    /// A second statement piece in a picture of the outfit.
+    case secondStatement
+    /// A belt in the other leather than the shoes, from smart casual up.
+    case leatherUnlikeShoes
+    /// More than a step dressier than the clothes.
+    case dressierThanTheClothes
+    /// More than a step more casual than the clothes.
+    case moreCasualThanTheClothes
+    /// Its style doesn't mix with the clothes'.
+    case styleClash
+    /// Its colors don't go with the colors worn, or the palette.
+    case colorClash
+}
+
 /// A version of an outfit that isn't offered, with why.
 public struct LeftOut: Hashable, Sendable {
-    /// The version as it would be worn (its extras refitted), carrying its reason (`ScoredOutfit.forcedFor`): swapped
-    /// in anyway, it says why on its card.
+    /// The version as it would be worn (its extras refitted), carrying its reason (`ScoredOutfit.forcedFor`, or for
+    /// an extra `forcedExtras`): swapped in anyway, it says why on its card.
     public let version: ScoredOutfit
     public let reason: SwapReason
 
@@ -61,6 +87,13 @@ public struct LeftOut: Hashable, Sendable {
 
     public init(version: ScoredOutfit, reason: SwapReason) {
         self.version = version.forced(for: reason)
+        self.reason = reason
+    }
+
+    /// A version with another extra, or none, in place of one: swapped in anyway, it carries the reason for that
+    /// extra (`ScoredOutfit.forcedExtras`). Its clothes are the card's, and so are their reason and cold cause.
+    init(version: ScoredOutfit, bringingIn extra: Item?, reason: SwapReason) {
+        self.version = extra.map { version.forcing($0, for: reason) } ?? version
         self.reason = reason
     }
 }

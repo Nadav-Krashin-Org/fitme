@@ -5,29 +5,6 @@ import SwiftUI
 /// Every piece of an outfit, in the order you'd put them on, each opening its item. When `swapping` is given (on
 /// Today), each piece can be swapped for another from the closet, and an extra can also be left off.
 struct OutfitDetailView: View {
-    /// Where swap options come from and where a swap goes.
-    struct Swapping {
-        /// Versions of the outfit with this piece changed: those offered, best first, and those left out with why.
-        let options: (_ piece: Item, _ outfit: Outfit) -> SwapOptions
-        /// Versions of the outfit with an extra of a kind it doesn't wear, best first.
-        let additions: (_ kind: ItemCategory, _ outfit: Outfit) -> [ScoredOutfit]
-        /// Replaces `from` with the swapped version wherever the outfit came from: `replacing` changed, or an extra
-        /// added. The version that went in, as judged again now (its pieces as the closet has them); nil when the
-        /// one tapped no longer can.
-        let apply: (_ from: Outfit, _ to: ScoredOutfit, _ replacing: Item?) -> ScoredOutfit?
-        /// Whether the outfit is still where it came from. It can leave while its detail is open (a piece of it
-        /// edited from here and sent to the laundry), and then a swap would have nowhere to go.
-        var isCurrent: (_ outfit: Outfit) -> Bool = { _ in true }
-        /// Whether a piece's row has a Swap button. The piece "Outfits with this" was asked for has none.
-        var offersSwaps: (_ piece: Item) -> Bool = { _ in true }
-
-        /// What a piece's row decides its Swap button by: the outfit is still where it came from, and the piece may
-        /// be swapped.
-        func offersSwap(of piece: Item, in outfit: Outfit) -> Bool {
-            isCurrent(outfit) && offersSwaps(piece)
-        }
-    }
-
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dependencies) private var dependencies
     /// Missing only in a preview, which has no try-on either.
@@ -46,6 +23,8 @@ struct OutfitDetailView: View {
     var swapping: Swapping?
     /// Why the outfit wasn't offered, when it was swapped in anyway from "Not for today" (`ScoredOutfit.forcedFor`).
     @State private var forcedFor: SwapReason?
+    /// Why each extra swapped in anyway wasn't offered (`ScoredOutfit.forcedExtras`).
+    @State private var forcedExtras: [String: SwapReason]
     /// The swaps on offer: none once the outfit is no longer where it came from.
     private var offered: Swapping? {
         swapping.flatMap { $0.isCurrent(outfit) ? $0 : nil }
@@ -70,10 +49,12 @@ struct OutfitDetailView: View {
         explainsWeather: Bool = true,
         shortfall: String? = nil,
         swapping: Swapping? = nil,
-        forcedFor: SwapReason? = nil
+        forcedFor: SwapReason? = nil,
+        forcedExtras: [String: SwapReason] = [:]
     ) {
         _outfit = State(initialValue: outfit)
         _forcedFor = State(initialValue: forcedFor)
+        _forcedExtras = State(initialValue: forcedExtras)
         self.occasion = occasion
         self.context = context
         self.explainsWeather = explainsWeather
@@ -123,12 +104,7 @@ struct OutfitDetailView: View {
                                 .foregroundStyle(Theme.ink)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        if let forcedFor {
-                            ForcedNoteLine(text: forcedFor.text(
-                                occasion: context?.occasion,
-                                unit: temperatureUnit.unit
-                            ))
-                        }
+                        ForEach(forcedLines, id: \.self) { ForcedNoteLine(text: $0) }
                     }
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(outfit.wearingOrder) { item in
@@ -144,7 +120,7 @@ struct OutfitDetailView: View {
                                     recordsByID: recordsByID,
                                     occasion: context?.occasion,
                                     unit: temperatureUnit.unit
-                                ) { pick($0, replacing: item, swapping: swapping) }
+                                ) { pick($0, .replacing(item), swapping: swapping) }
                             }
                         }
                         if swappedNothing {
@@ -265,14 +241,20 @@ struct OutfitDetailView: View {
         }
     }
 
-    /// "Add a bag": for each kind of extra the outfit goes without and the closet has one that suits, so an extra
-    /// taken off with "Without it" can come back.
+    /// Why the outfit was swapped in anyway, its clothes' reason then its extras', each once.
+    private var forcedLines: [String] {
+        ScoredOutfit.forcedReasons(of: outfit, clothes: forcedFor, extras: forcedExtras)
+            .map { $0.text(occasion: context?.occasion, unit: temperatureUnit.unit) }
+    }
+
+    /// "Add a bag": for each kind of extra the outfit goes without and the closet has one of, offered or under "Not
+    /// for today", so an extra taken off with "Without it" can come back.
     @ViewBuilder
     private func additions(swapping: Swapping, recordsByID: [String: ItemRecord]) -> some View {
         let missing = Finishing.order.filter { kind in !outfit.extras.contains { $0.category == kind } }
         ForEach(missing, id: \.self) { kind in
             let choices = swapping.additions(kind, outfit)
-            if !choices.isEmpty {
+            if !choices.offered.isEmpty || !choices.leftOut.isEmpty {
                 let isOpen = addingKind == kind
                 HStack {
                     Text(Self.role(of: kind).uppercased())
@@ -287,27 +269,38 @@ struct OutfitDetailView: View {
                 .padding(.vertical, 6)
                 if isOpen {
                     SwapChoices(
-                        offered: choices,
+                        offered: choices.offered,
+                        leftOut: choices.leftOut,
                         category: kind,
                         outfit: outfit,
                         recordsByID: recordsByID,
+                        occasion: context?.occasion,
                         unit: temperatureUnit.unit
-                    ) { pick($0, replacing: nil, swapping: swapping) }
+                    ) { pick($0, .adding(kind), swapping: swapping) }
                 }
             }
         }
     }
 
     /// Swaps a version in, if it still can be (`Swapping.apply`). A new piece of clothing brings the version's own
-    /// reason for being left out, or none; another extra keeps the outfit's, which is about its clothes.
-    private func pick(_ option: ScoredOutfit, replacing swapped: Item?, swapping: Swapping) {
-        let committed = swapping.apply(outfit, option, swapped)
+    /// reasons for being left out, or none; another extra keeps the clothes' reason and the other extras', and brings
+    /// its own (`ScoredOutfit.wearingExtras`).
+    private func pick(_ option: ScoredOutfit, _ change: SwapChange, swapping: Swapping) {
+        let committed = swapping.apply(outfit, option, change)
         swappedNothing = committed == nil
         if let committed {
-            outfit = committed.outfit
-            if swapped?.category.isCore == true {
-                forcedFor = committed.forcedFor
+            let wasClothes = if case let .replacing(piece) = change {
+                piece.category.isCore
+            } else {
+                false
             }
+            if wasClothes {
+                forcedFor = committed.forcedFor
+                forcedExtras = committed.forcedExtras
+            } else {
+                forcedExtras = ScoredOutfit.forcedExtras(keeping: forcedExtras, wearing: committed)
+            }
+            outfit = committed.outfit
         }
         swappingPiece = nil
         addingKind = nil
@@ -333,7 +326,8 @@ extension OutfitDetailView {
     /// - The clothes all stay, since they are what the outfit is: one deleted from the closet, or filed under
     ///   another category since, keeps its place as it was.
     /// - An extra that went to the laundry, was deleted or was filed under another category leaves, so a swap
-    ///   doesn't put it back and it never becomes a second hat or one of the clothes.
+    ///   doesn't put it back and it never becomes a second hat or one of the clothes. One already in the laundry
+    ///   when it was put on stays: it was swapped in anyway from "Not for today", and its card still wears it.
     /// A saved, worn or suggested outfit with each piece's tags of today (Nadav, 2026-12-17: a piece made oversized
     /// still read "Regular fit" here until the outfit was opened again). The same pieces in the same order: one
     /// deleted, filed under another category since or in the laundry stays as it was.
@@ -345,7 +339,8 @@ extension OutfitDetailView {
     static func current(_ outfit: Outfit, in closet: [String: Item]) -> Outfit {
         let asFiled = { (was: Item) in closet[was.id].flatMap { $0.category == was.category ? $0 : nil } }
         let clothes = outfit.items.map { asFiled($0) ?? $0 }
-        let extras = outfit.extras.compactMap(asFiled).filter(\.isAvailable)
+        let extras = outfit.extras
+            .compactMap { was in asFiled(was).flatMap { $0.isAvailable || !was.isAvailable ? $0 : nil } }
         return Outfit(items: clothes + extras)
     }
 
@@ -420,8 +415,9 @@ struct OutfitSelection: Identifiable {
     /// What keeps a stand-in from the occasion asked for (`OutfitDetailView.shortfall`).
     var shortfall: String?
     var swapping: OutfitDetailView.Swapping?
-    /// Why it was swapped in though left out (`OutfitDetailView.forcedFor`).
+    /// Why it was swapped in though left out (`OutfitDetailView.forcedFor`, `forcedExtras`).
     var forcedFor: SwapReason?
+    var forcedExtras: [String: SwapReason] = [:]
 
     var id: String {
         outfit.id
