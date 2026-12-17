@@ -27,8 +27,8 @@ _Last updated: 2026-12-17._
   - Staging: https://fitme-claude-proxy-staging.krashin23.workers.dev, version `96839d12` (batch 3b's proxy: logs each piece's fit), **try-on ON**.
     Deploy it with `npx wrangler deploy --env staging --var TRYON_ENABLED:true` to keep try-on on: a plain
     `npm run deploy:staging` turns it off. Check with `curl -X POST …/v1/tryon`: 400 means on, 404 off.
-  - Production: https://fitme-claude-proxy.krashin23.workers.dev, version `b67a8fbe`, try-on off, and without the
-    try-on refund and brief 6. A production deploy needs Nadav's yes each time.
+  - Production: https://fitme-claude-proxy.krashin23.workers.dev, version `8af525e4` (main at 3f6546c, fit;
+    deployed 2026-12-17 on Nadav's "Deploy"), try-on off. A production deploy needs Nadav's yes each time.
   - `make usage ENV=staging|production` prints totals. Live logs: `npx wrangler tail --env staging --format json`
     (no worker name: with `--env` the name gets "-staging" twice). Stop the tail when done.
 
@@ -89,8 +89,9 @@ month per phone, 40 a day on staging. Decisions: DECISIONS.md, the 2026-12-16 an
      a "Not for today" list of the left-out pieces with one reason each, tappable (a forced pick stays until Today
      rebuilds its list); a repeat of a card on screen shown but not tappable; extras' reasons in a later step.
      Not the small fixes batch. The brief is in the session's scratchpad (swaps-brief.md).
-2. **AI quotas in Settings: planned, not built** (Codex-reviewed). Needs a signed read on the proxy (`/v1/usage`),
-   a production deploy (his yes) and his answer on whether the screen may reach the proxy with AI not allowed.
+2. **AI quotas in Settings: being built** (2026-12-17). Nadav: the screen never reaches the proxy with AI not
+   allowed ("Yes"), and yes to its production deploy ("Deploy"), with the month-boundary refund fix. Oversized
+   wording: no change, the quarter zip came out right on 221+ ("It came out fine for now").
 3. **CI speed, the warm run:** run 50073039934 (23bedd0) reused the build folder ("App tests build in
    …/DerivedData-27B52-2.49.1-g1", no warning), but "Engine and app tests" took 5.6 minutes against 5.2 cold: that
    push changed many app files. Checks 7.9 minutes, push to upload 13.2. Judge it again on a push that changes little.
