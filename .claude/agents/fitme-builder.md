@@ -58,11 +58,8 @@ A single test needs its `()`; without them the filter matches nothing and still 
 
 ## Things this codebase will trip you on
 
-- **Never edit `FitMe.xcodeproj`.** Change `project.yml`, then `make project`.
-- **Engine vs. app:** styling logic goes in `Packages/FitEngine` (pure, deterministic, tested). The app maps
-  SwiftData records to engine values and stays thin. The engine never imports SwiftData or SwiftUI.
-- **`STAGING`** is read only in `AppEnvironment`, `DemoData/` and the one demo-settings call site. Demo data must
-  never reach Release.
+- **The project file, engine vs. app, and where `STAGING` may be read:** the rules are in
+  docs/ENGINEERING_STANDARDS.md, and only there. Read them before the first edit.
 - **`Item ==` is identity** (the id). To notice an edit use `hasSameTags(as:)`; with wear, `hasSameDetails(as:)`.
   A value holding `Item`s can compare equal after a rename, and `@Observable` doesn't announce setting an Equatable
   property to an equal value.

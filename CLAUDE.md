@@ -80,13 +80,8 @@ make verify-release # Release build must contain no demo data
   - Commit to `main` and push right away; the owner pre-authorized pushing to `origin`.
   - No long-lived branches. Production releases are tags via `make release VERSION=x.y.z` (see
     [docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md)). Only cut a release when the owner asks.
-- **Project file:** never edit `FitMe.xcodeproj`. Change `project.yml`, then run `make project`.
-- **Engine vs. app:**
-  - Styling logic goes in `Packages/FitEngine` (pure, deterministic, tested).
-  - The app maps SwiftData `ItemRecord` ⇄ engine `Item` and stays thin.
-- **Environments:**
-  - `STAGING` is read only in `AppEnvironment`, `DemoData/`, and the one demo-settings call site.
-  - Demo data must never reach Release.
+- **The project file, engine vs. app, and where `STAGING` may be read:** the rules are in
+  [docs/ENGINEERING_STANDARDS.md](docs/ENGINEERING_STANDARDS.md), and only there.
 - **Tests:** use Swift Testing. Bug fixes start with a failing test. Don't loosen assertions just to get green.
 - **Honesty:** report exactly what you ran. Anything unverified goes in HANDOFF.md under "Not verified yet".
 - **End of session:** update docs/HANDOFF.md, tick docs/ROADMAP.md, add user-visible changes to CHANGELOG.md
