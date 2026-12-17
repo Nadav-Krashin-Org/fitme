@@ -58,13 +58,12 @@ struct TryOnFailure: Equatable {
         }
     }
 
-    /// What a try-on that was sent, or stopped right before, ended with. `pieces` are the request's, in its own
-    /// order: a refusal names the piece it's about by them. `now` and `locale` say when this month's try-ons come
-    /// back.
-    init(_ error: TryOnError, pieces: [TryOnPieceName] = [], now: Date, locale: Locale) {
+    /// What a try-on that was sent, or stopped right before, ended with. `now` and `locale` say when this month's
+    /// try-ons come back.
+    init(_ error: TryOnError, now: Date, locale: Locale) {
         switch error {
         case let .rejected(findings, counted, remaining):
-            self = .refused(findings, pieces: pieces, counted: counted, remaining: remaining)
+            self = .refused(findings, counted: counted, remaining: remaining)
         case let .unchecked(remaining):
             self = .couldNotMake(TryOnModel.offersTryAgain(remaining: remaining) ? .tryAgain : nil)
             self.remaining = remaining
@@ -127,23 +126,11 @@ struct TryOnFailure: Equatable {
         self.remaining = remaining
     }
 
-    /// The check refused Google's picture. One reason is said, the one that helps most: someone else in the picture
-    /// before a piece drawn wrong (a better photo is what helps then), and a piece that can be named before one that
-    /// can't. `counted` false: the proxy gave the month's use back, and the card says so.
-    private static func refused(
-        _ findings: [TryOnFinding],
-        pieces: [TryOnPieceName],
-        counted: Bool?,
-        remaining: Int?
-    ) -> TryOnFailure {
-        /// The first piece a finding of `problem` names that the request really had.
-        func piece(_ problem: TryOnFinding.Problem) -> TryOnPieceName? {
-            findings.lazy
-                .filter { $0.problem == problem }
-                // The number is the proxy's. It's checked before 1 is taken from it: the least `Int` would trap.
-                .compactMap { finding in finding.piece.flatMap { $0 >= 1 ? pieces[safe: $0 - 1] : nil } }
-                .first
-        }
+    /// The check refused Google's picture: it showed someone else, or no try-on at all. A piece drawn wrong or left
+    /// out is never refused: the proxy shows that picture, with a note under it (`TryOnPictureNote`). One reason is
+    /// said, the one that helps most: someone else in the picture first, since a better photo is what helps then.
+    /// `counted` false: the proxy gave the month's use back, and the card says so.
+    private static func refused(_ findings: [TryOnFinding], counted: Bool?, remaining: Int?) -> TryOnFailure {
         // A refusal that counted can leave none of the month's try-ons: then there's no button, and the message
         // doesn't say to try again.
         let canTryAgain = TryOnModel.offersTryAgain(remaining: remaining)
@@ -156,19 +143,6 @@ struct TryOnFailure: Equatable {
             actions.append(.openSettings)
         } else if findings.contains(where: { $0.problem == .notATryOn }) {
             why = "Google didn't draw you this time.\(tryAgain)"
-        } else if let wrong = piece(.pieceWrong) {
-            // A studio photo shows the piece alone on white, which is easier to copy; no advice for a piece whose
-            // picture already is one.
-            let advice = switch (canTryAgain, wrong.showsStudio) {
-            case (true, true): " Try again."
-            case (true, false): " Try again, or make a studio photo of it first."
-            case (false, true): ""
-            case (false, false): " A studio photo of it can help next time."
-            }
-            why = "Google drew the \(wrong.name.lowercased()) wrong, so FitMe didn't show it. " +
-                "Prints and logos are the hardest to draw.\(advice)"
-        } else if let missing = piece(.pieceMissing) {
-            why = "Google left out the \(missing.name.lowercased()), so FitMe didn't show it.\(tryAgain)"
         } else {
             why = "Google's picture didn't come out right, so FitMe didn't show it.\(tryAgain)"
         }

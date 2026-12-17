@@ -4,19 +4,8 @@ import Testing
 
 /// What the screen says when a try-on gives no picture.
 struct TryOnFailureTests {
-    private let pieces = [
-        TryOnPieceName(name: "White Tee", showsStudio: false),
-        TryOnPieceName(name: "Band Hoodie", showsStudio: false),
-        TryOnPieceName(name: "Black Jeans", showsStudio: true),
-    ]
-
     private func says(_ error: TryOnError) -> TryOnFailure {
-        TryOnFailure(
-            error,
-            pieces: pieces,
-            now: Date(timeIntervalSince1970: 1_797_500_000),
-            locale: Locale(identifier: "en_GB")
-        )
+        TryOnFailure(error, now: Date(timeIntervalSince1970: 1_797_500_000), locale: Locale(identifier: "en_GB"))
     }
 
     private func refused(_ findings: [TryOnFinding], counted: Bool? = nil) -> TryOnFailure {
@@ -25,29 +14,20 @@ struct TryOnFailureTests {
 
     // MARK: A picture the check refused
 
-    @Test func aPieceDrawnWrongIsNamed() {
-        let failure = refused([TryOnFinding(problem: .pieceWrong, piece: 2)])
+    /// The proxy shows a picture with a piece drawn wrong or left out, with a note under it (`TryOnPictureNote`), and
+    /// never refuses one for that. A refusal that says so anyway (a proxy from before) has nothing more to say.
+    @Test(arguments: [
+        [TryOnFinding(problem: .pieceWrong, piece: 2)],
+        [TryOnFinding(problem: .pieceMissing, piece: 1)],
+        [TryOnFinding(problem: .pieceWrong, piece: 1), TryOnFinding(problem: .pieceMissing, piece: 2)],
+    ])
+    func aRefusalForAPieceSaysThePictureDidNotComeOutRight(findings: [TryOnFinding]) {
+        let failure = refused(findings)
 
         #expect(failure.title == "Not shown")
-        #expect(failure.message == "Google drew the band hoodie wrong, so FitMe didn't show it. " +
-            "Prints and logos are the hardest to draw. Try again, or make a studio photo of it first.")
+        #expect(failure.message == "Google's picture didn't come out right, so FitMe didn't show it. Try again.")
         #expect(failure.actions == [.tryAgain])
         #expect(failure.remaining == 12)
-    }
-
-    /// The piece's picture is already its studio photo: making one is no advice.
-    @Test func aPieceDrawnWrongFromItsStudioPhotoIsNotSentToMakeOne() {
-        let failure = refused([TryOnFinding(problem: .pieceWrong, piece: 3)])
-
-        #expect(failure.message == "Google drew the black jeans wrong, so FitMe didn't show it. " +
-            "Prints and logos are the hardest to draw. Try again.")
-    }
-
-    @Test func aPieceLeftOutIsNamed() {
-        let failure = refused([TryOnFinding(problem: .pieceMissing, piece: 1)])
-
-        #expect(failure.message == "Google left out the white tee, so FitMe didn't show it. Try again.")
-        #expect(failure.actions == [.tryAgain])
     }
 
     /// The photo is added and changed in one place, Settings: the card sends there, and doesn't open the photo
@@ -75,8 +55,7 @@ struct TryOnFailureTests {
         #expect(failure.actions == [.tryAgain])
     }
 
-    /// No finding (a proxy from before them), a piece problem that names no piece, or a piece the request didn't
-    /// have: nothing is named.
+    /// No finding (a proxy from before them), or a piece problem with or without a piece: nothing is named.
     @Test(arguments: [
         [TryOnFinding](),
         [TryOnFinding(problem: .pieceWrong)],
@@ -95,26 +74,17 @@ struct TryOnFailureTests {
         #expect(failure.actions == [.tryAgain])
     }
 
-    /// One reason is said. Someone else in the picture before a piece: a better photo is what helps then. A piece
-    /// that can be named before one that can't.
+    /// One reason is said. Someone else in the picture first: a better photo is what helps then.
     @Test func oneReasonIsSaidTheOneThatHelpsMost() {
-        let both = refused([TryOnFinding(problem: .pieceWrong, piece: 1), TryOnFinding(problem: .differentPerson)])
+        let both = refused([TryOnFinding(problem: .notATryOn), TryOnFinding(problem: .differentPerson)])
         #expect(both.message.hasPrefix("The picture didn't look like you"))
-
-        let pieces = refused([
-            TryOnFinding(problem: .pieceMissing, piece: 1),
-            TryOnFinding(problem: .pieceWrong),
-            TryOnFinding(problem: .pieceWrong, piece: 2),
-            TryOnFinding(problem: .pieceWrong, piece: 3),
-        ])
-        #expect(pieces.message.hasPrefix("Google drew the band hoodie wrong"))
     }
 
     @Test func aRefusalThatWasGivenBackSaysItDidNotCount() {
-        let finding = [TryOnFinding(problem: .pieceMissing, piece: 1)]
+        let finding = [TryOnFinding(problem: .notATryOn)]
 
         #expect(refused(finding, counted: false).message ==
-            "Google left out the white tee, so FitMe didn't show it. Try again. This one didn't count.")
+            "Google didn't draw you this time. Try again. This one didn't count.")
         #expect(refused([], counted: false).message ==
             "Google's picture didn't come out right, so FitMe didn't show it. Try again. This one didn't count.")
         // Counted, or a proxy that doesn't say: nothing is claimed.
@@ -264,14 +234,6 @@ struct TryOnFailureTests {
             let someLeft = says(.rejected(findings: finding, counted: true, remaining: 3)).message
             #expect(someLeft.contains("Try again"), "\(someLeft)")
         }
-        // The studio-photo advice stays, for another time.
-        let wrong = says(.rejected(
-            findings: [TryOnFinding(problem: .pieceWrong, piece: 2)],
-            counted: true,
-            remaining: 0
-        ))
-        #expect(wrong.message == "Google drew the band hoodie wrong, so FitMe didn't show it. " +
-            "Prints and logos are the hardest to draw. A studio photo of it can help next time.")
     }
 
     /// Every failure fills the card: a symbol, a title and an explanation.

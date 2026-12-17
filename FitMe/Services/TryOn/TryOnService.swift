@@ -9,6 +9,9 @@ struct TryOnPicture: Sendable, Equatable {
     let problems: [String]
     /// How many try-ons this phone has left this month, when the proxy said.
     let remaining: Int?
+    /// Which pieces the check found drawn wrong or left out, for the note under the picture. None from a proxy older
+    /// than them.
+    var findings: [TryOnFinding] = []
 
     /// The proxy's codes (`tryOnProblems` in `server/claude-proxy/src/judge.ts`). Anything else from the network is
     /// dropped before it's shown or logged.
@@ -18,10 +21,11 @@ struct TryOnPicture: Sendable, Equatable {
     ]
 }
 
-/// One thing the check found that kept a picture from being shown, as the proxy says it (`blockingTryOnFindings` in
-/// `server/claude-proxy/src/judge.ts`).
-struct TryOnFinding: Equatable, Sendable {
-    enum Problem: String, Sendable {
+/// One thing the check found, as the proxy says it: why a picture wasn't shown (`blockingTryOnFindings` in
+/// `server/claude-proxy/src/judge.ts`), or a piece drawn wrong or left out in one that was (`pieceTryOnFindings`).
+/// Codable to be kept with the picture (`TryOnKept`).
+struct TryOnFinding: Equatable, Sendable, Codable {
+    enum Problem: String, Sendable, Codable {
         case differentPerson = "different_person"
         case pieceMissing = "piece_missing"
         case pieceWrong = "piece_wrong"
@@ -35,7 +39,7 @@ struct TryOnFinding: Equatable, Sendable {
 
 /// How a try-on ended without a picture: one case for each thing the screen says.
 enum TryOnError: Error, Equatable {
-    /// The check said the picture is wrong (someone else, or not the outfit).
+    /// The check said the picture is wrong (someone else, or no try-on at all).
     /// - `findings`: why, when the proxy says (none from a proxy older than the findings).
     /// - `counted`: whether it took one of the month's try-ons. The proxy gives a refused picture's use back, up to
     ///   ten times a month. Nil when the proxy didn't say.
@@ -109,13 +113,9 @@ struct ProxyTryOn: TryOnRendering {
         let attempt: String
     }
 
-    private struct ReplyVerdict: Decodable {
-        let problems: [String]
-    }
-
     private struct Reply: Decodable {
         let image: String
-        let verdict: ReplyVerdict
+        let verdict: TryOnReplyVerdict
     }
 
     func render(
@@ -175,7 +175,11 @@ struct ProxyTryOn: TryOnRendering {
         return TryOnPicture(
             image: image,
             problems: decoded.verdict.problems.filter(TryOnPicture.problemCodes.contains),
-            remaining: answered.remaining
+            remaining: answered.remaining,
+            // Only what's about a piece: the note names pieces, and nothing else is said under a picture.
+            findings: decoded.verdict.findings.compactMap(\.finding).filter {
+                $0.problem == .pieceWrong || $0.problem == .pieceMissing
+            }
         )
     }
 
@@ -223,6 +227,25 @@ struct TryOnRefusal: Equatable, Sendable {
     var counted: Bool?
 }
 
+/// What the check said of a picture it let through: its codes, and what it found of the pieces. The findings are
+/// read on their own: a proxy from before them sends none, and findings this app can't read never cost the picture.
+private struct TryOnReplyVerdict: Decodable {
+    let problems: [String]
+    let findings: [TryOnFound]
+
+    private enum CodingKeys: String, CodingKey {
+        case problems, findings
+    }
+
+    init(from decoder: any Decoder) throws {
+        let verdict = try decoder.container(keyedBy: CodingKeys.self)
+        problems = try verdict.decode([String].self, forKey: .problems)
+        // Absent is the meaning: a proxy from before them sends none, and findings it can't read never cost the
+        // picture itself, only its note.
+        findings = (try? verdict.decode([TryOnFound].self, forKey: .findings)) ?? []
+    }
+}
+
 /// One finding of a refusal as sent.
 private struct TryOnFoundFields: Decodable {
     let problem: String
@@ -230,13 +253,17 @@ private struct TryOnFoundFields: Decodable {
 }
 
 /// One finding, or nothing when it can't be read: a finding of a shape this app doesn't know mustn't take the ones it
-/// does know, or the count, with it.
+/// does know, or the count or the picture, with it.
 private struct TryOnFound: Decodable {
-    let fields: TryOnFoundFields?
+    /// Nil when it can't be read, or its problem is one this app doesn't know.
+    let finding: TryOnFinding?
 
     init(from decoder: any Decoder) {
         // Absent is the meaning: an unreadable finding is one the screen says nothing of.
-        fields = try? TryOnFoundFields(from: decoder)
+        let fields = try? TryOnFoundFields(from: decoder)
+        finding = fields.flatMap { fields in
+            TryOnFinding.Problem(rawValue: fields.problem).map { TryOnFinding(problem: $0, piece: fields.piece) }
+        }
     }
 }
 
@@ -263,9 +290,7 @@ extension TryOnRefusal {
     init(body: Data) {
         // Absent is the meaning: an old proxy sends neither field, and the screen then says what it always did.
         guard let body = try? JSONDecoder().decode(TryOnRefusalBody.self, from: body) else { return }
-        findings = body.findings.compactMap(\.fields).compactMap { finding in
-            TryOnFinding.Problem(rawValue: finding.problem).map { TryOnFinding(problem: $0, piece: finding.piece) }
-        }
+        findings = body.findings.compactMap(\.finding)
         counted = body.counted
     }
 }

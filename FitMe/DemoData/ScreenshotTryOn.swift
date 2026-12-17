@@ -5,11 +5,16 @@ import UIKit
 /// `-FitMeScreenshots -FitMeTryOn <outcome>`, it answers every try-on with that outcome after two seconds.
 struct ScreenshotTryOn: TryOnRendering {
     enum Outcome: String, Sendable {
-        case picture, rejected, monthUsed, busyToday, noConnection
+        case picture, monthUsed, busyToday, noConnection
+        /// Refused because Google drew no try-on at all, and given back.
+        case rejected
         /// A picture, from a photo whose feet are cut off: the line above the button, and under the photo.
         case feetCutOff
         /// A picture, and the month's last try-on spent on it: no "Try again" on the picture.
         case lastOne
+        /// A picture whose first piece came out wrong, the note under it naming the piece. The demo closet has no
+        /// studio photos, so the note also says one can help.
+        case pieceWrong
         /// Refused because the picture shows someone else: the card that sends to Settings for the photo.
         case differentPerson
         /// Still being made, every time it's asked.
@@ -38,12 +43,15 @@ struct ScreenshotTryOn: TryOnRendering {
             return TryOnPicture(image: Self.figure(), problems: [], remaining: 27)
         case .lastOne:
             return TryOnPicture(image: Self.figure(), problems: [], remaining: 0)
-        case .rejected:
-            throw TryOnError.rejected(
-                findings: [TryOnFinding(problem: .pieceWrong, piece: 1)],
-                counted: false,
-                remaining: 28
+        case .pieceWrong:
+            return TryOnPicture(
+                image: Self.figure(),
+                problems: ["piece_wrong"],
+                remaining: 27,
+                findings: [TryOnFinding(problem: .pieceWrong, piece: 1)]
             )
+        case .rejected:
+            throw TryOnError.rejected(findings: [TryOnFinding(problem: .notATryOn)], counted: false, remaining: 28)
         case .differentPerson:
             throw TryOnError.rejected(findings: [TryOnFinding(problem: .differentPerson)], counted: true, remaining: 27)
         case .monthUsed: throw TryOnError.monthUsed

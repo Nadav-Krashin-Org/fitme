@@ -12,11 +12,11 @@
 //   POST /v1/studio            { judgeOnly: true, image, drawing, category? } (Staging only) -> { verdict, judge? }:
 //                              an earlier drawing judged again, nothing drawn
 //   POST /v1/tryon             { person, pieces: [{ image, role }], attempt, check: true }; headers prove the device
-//                              -> { image, mime_type, verdict: { problems } }: the person drawn in the pieces by
-//                              Google's model, once Claude has checked the picture. A picture the check blocks, or
-//                              couldn't check, is never sent: 422 tryon_rejected (with findings: [{ problem,
-//                              piece? }], why, and counted: whether the month's use stayed taken), or 502
-//                              tryon_unchecked. Held and
+//                              -> { image, mime_type, verdict: { problems, findings: [{ problem, piece? }] } }: the
+//                              person drawn in the pieces by Google's model, once Claude has checked the picture;
+//                              findings say which piece came out wrong or is missing. A picture the check blocks, or
+//                              couldn't check, is never sent: 422 tryon_rejected (with findings: [{ problem }], why,
+//                              and counted: whether the month's use stayed taken), or 502 tryon_unchecked. Held and
 //                              asked for again by its attempt as a studio photo is. Not found unless TRYON_ENABLED.
 //   POST /v1/tryon/received    { attempt }; headers prove the device -> 200: the phone has the attempt's picture
 //
@@ -42,6 +42,7 @@ import { dayOf, type Allowance } from "./ledger";
 import {
   blockingTryOnFindings,
   blockingTryOnProblems,
+  pieceTryOnFindings,
   judgeRequest,
   readTryOnFindings,
   readTryOnVerdict,
@@ -911,10 +912,10 @@ type TryOnOutcome =
   | Extract<StudioOutcome, { outcome: "google_failed" }>
   /** The upload took so long that Google had no time left before the check's share of the app's wait. */
   | { outcome: "google_failed"; google: "not_asked" }
-  /** The check's codes: `shown` with none that block. */
-  | { outcome: "shown"; problems: TryOnProblem[] }
+  /** The check's codes: `shown` with none that block. `findings`: what the app was told of its pieces, when any. */
+  | { outcome: "shown"; problems: TryOnProblem[]; findings?: TryOnFinding[] }
   /**
-   * One that blocks: the picture isn't sent. `findings`: what the app was told, the blocking ones with their piece.
+   * One that blocks: the picture isn't sent. `findings`: what the app was told, the blocking ones.
    * `counted`: whether the month's use stayed taken (false when given back); absent when the ledger write threw.
    */
   | { outcome: "blocked"; problems: TryOnProblem[]; findings: TryOnFinding[]; counted?: boolean }
@@ -958,10 +959,10 @@ function tryOnParts(deps: Dependencies): TryOnParts | null {
  * One try-on: the person drawn in an outfit's pieces by Google, then checked by Claude. Always with an attempt, so
  * it runs as a studio photo with one does (see `attempted`): the device's monthly try-on is taken with the attempt's
  * marker, then one of today's try-ons, and both are given back when Google draws nothing. Unlike a studio photo, the
- * picture is sent only when the check passes it: a picture of the wrong person or the wrong clothes is worse than
- * none. Google has drawn either way, so one of today's try-ons stays taken; the device's monthly use stays taken too,
- * but for a picture the check refused, which is given back up to ten times a month. Each request logs one
- * `TryOnRecord`.
+ * picture is sent only when the check passes it: a picture of someone else, or no try-on at all, is worse than none.
+ * One with a piece drawn wrong or left out is sent, with which piece, and counts like any picture. Google has drawn
+ * either way, so one of today's try-ons stays taken; the device's monthly use stays taken too, but for a picture the
+ * check refused, which is given back up to ten times a month. Each request logs one `TryOnRecord`.
  */
 async function tryOn(request: Request, deps: Dependencies): Promise<Response> {
   const parts = tryOnParts(deps);
@@ -1238,8 +1239,12 @@ async function drawTryOn(
     });
     return { response, record: note.record };
   }
-  const picture = JSON.stringify({ image: reply.image.data, mime_type: reply.image.mimeType, verdict: { problems } });
-  return { ...tryOnEnded(jsonResponse(picture, headers), { outcome: "shown", problems, ...measured }), picture };
+  const findings = pieceTryOnFindings(problems, answer.verdict.findings);
+  const verdict = { problems, findings };
+  const picture = JSON.stringify({ image: reply.image.data, mime_type: reply.image.mimeType, verdict });
+  const shown: TryOnOutcome =
+    findings.length > 0 ? { outcome: "shown", problems, findings } : { outcome: "shown", problems };
+  return { ...tryOnEnded(jsonResponse(picture, headers), { ...shown, ...measured }), picture };
 }
 
 /** A refusal carries its status and type apart from the response, for the log. */

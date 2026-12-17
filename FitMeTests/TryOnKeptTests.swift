@@ -1,3 +1,4 @@
+import CryptoKit
 import FitEngine
 import Foundation
 import Testing
@@ -106,7 +107,7 @@ struct TryOnKeptTests {
         let revision = try #require(stage.store.revision)
         #expect(try kept.save(drawn.image, outfit: "outfit", key: "key-1", personRevision: revision) == .kept)
 
-        #expect(kept.load(outfit: "outfit", key: "key-1") == drawn.image)
+        #expect(kept.load(outfit: "outfit", key: "key-1")?.image == drawn.image)
         #expect(kept.load(outfit: "outfit", key: "key-2") == nil)
         #expect(kept.load(outfit: "another", key: "key-1") == nil)
     }
@@ -119,7 +120,7 @@ struct TryOnKeptTests {
         try kept.save(drawn.image, outfit: "outfit", key: "key-1", personRevision: revision)
         try kept.save(second, outfit: "outfit", key: "key-2", personRevision: revision)
         #expect(stage.keptFiles == 1)
-        #expect(kept.load(outfit: "outfit", key: "key-2") == second)
+        #expect(kept.load(outfit: "outfit", key: "key-2")?.image == second)
         #expect(kept.load(outfit: "outfit", key: "key-1") == nil)
 
         try kept.save(drawn.image, outfit: "another", key: "key-1", personRevision: revision)
@@ -183,11 +184,103 @@ struct TryOnKeptTests {
         #expect(model.state == .offer)
     }
 
+    // MARK: What the check found, kept with the picture
+
+    private let findings = [TryOnFinding(problem: .pieceWrong, piece: 2), TryOnFinding(problem: .pieceMissing)]
+
+    /// Where an outfit's picture is kept, worked out here so a test can write it as an older FitMe did.
+    private var pictureFile: URL {
+        let name = SHA256.hash(data: Data("outfit".utf8)).map { String(format: "%02x", $0) }.joined()
+        return stage.store.keptFolder.appending(path: name + ".tryon")
+    }
+
+    @Test func aKeptPicturesFindingsComeBackWithIt() throws {
+        let kept = TryOnKept(photo: stage.store)
+        let revision = try #require(stage.store.revision)
+
+        try kept.save(drawn.image, findings: findings, outfit: "outfit", key: "key-1", personRevision: revision)
+
+        #expect(kept.load(outfit: "outfit", key: "key-1") == TryOnKept.Picture(image: drawn.image, findings: findings))
+        #expect(kept.load(outfit: "outfit", key: "key-2") == nil)
+    }
+
+    /// An older FitMe reads everything after the key as the picture, and removes a file that isn't one: the
+    /// picture's own file stays exactly as it was, and the findings go beside it.
+    @Test func thePicturesOwnFileIsAsItWasWhateverWasFound() throws {
+        let revision = try #require(stage.store.revision)
+
+        try TryOnKept(photo: stage.store)
+            .save(drawn.image, findings: findings, outfit: "outfit", key: "key-1", personRevision: revision)
+
+        #expect(try Data(contentsOf: pictureFile) == Data("key-1\n".utf8) + drawn.image)
+    }
+
+    /// Kept before findings were: there's no file of them, and no note.
+    @Test func aPictureKeptBeforeFindingsLoadsWithNone() throws {
+        try FileManager.default.createDirectory(at: stage.store.keptFolder, withIntermediateDirectories: true)
+        try (Data("key-1\n".utf8) + drawn.image).write(to: pictureFile)
+
+        #expect(TryOnKept(photo: stage.store).load(outfit: "outfit", key: "key-1") ==
+            TryOnKept.Picture(image: drawn.image, findings: []))
+    }
+
+    /// An older FitMe kept another picture of the outfit and left the findings of the one before: they name the
+    /// other picture's key, and aren't this one's.
+    @Test func findingsOfAnotherKeyAreNotThePictures() throws {
+        let kept = TryOnKept(photo: stage.store)
+        let revision = try #require(stage.store.revision)
+        try kept.save(drawn.image, findings: findings, outfit: "outfit", key: "key-1", personRevision: revision)
+        let second = TryOnFixtures.cameraJPEG(width: 40, height: 50)
+
+        try (Data("key-2\n".utf8) + second).write(to: pictureFile)
+
+        #expect(kept.load(outfit: "outfit", key: "key-2") == TryOnKept.Picture(image: second, findings: []))
+    }
+
+    /// The same outfit and key again ("Try again"): the new picture's findings, or none, never the last one's.
+    @Test func aNewPictureTakesTheFindingsPlace() throws {
+        let kept = TryOnKept(photo: stage.store)
+        let revision = try #require(stage.store.revision)
+        let second = TryOnFixtures.cameraJPEG(width: 40, height: 50)
+        try kept.save(drawn.image, findings: findings, outfit: "outfit", key: "key-1", personRevision: revision)
+        #expect(stage.keptFiles == 2)
+
+        try kept.save(second, outfit: "outfit", key: "key-1", personRevision: revision)
+        #expect(kept.load(outfit: "outfit", key: "key-1") == TryOnKept.Picture(image: second, findings: []))
+        #expect(stage.keptFiles == 1)
+
+        let other = [TryOnFinding(problem: .pieceMissing, piece: 1)]
+        try kept.save(drawn.image, findings: other, outfit: "outfit", key: "key-1", personRevision: revision)
+        #expect(kept.load(outfit: "outfit", key: "key-1")?.findings == other)
+    }
+
+    @Test func aPictureThatCannotBeReadGoesWithItsFindings() throws {
+        let kept = TryOnKept(photo: stage.store)
+        let revision = try #require(stage.store.revision)
+        let picture = Data("not a picture".utf8)
+        try kept.save(picture, findings: findings, outfit: "outfit", key: "key-1", personRevision: revision)
+        #expect(stage.keptFiles == 2)
+
+        #expect(kept.load(outfit: "outfit", key: "key-1") == nil)
+        #expect(stage.keptFiles == 0)
+    }
+
+    @Test func findingsGoWithThePhoto() throws {
+        let revision = try #require(stage.store.revision)
+        try TryOnKept(photo: stage.store)
+            .save(drawn.image, findings: findings, outfit: "outfit", key: "key-1", personRevision: revision)
+
+        try stage.store.delete()
+
+        #expect(stage.keptFiles == 0)
+    }
+
     // MARK: The stage
 
     @Test func theStagesOutcomeIsReadFromTheLaunchArguments() {
         #expect(ScreenshotTryOn.outcome(in: ["FitMe", "-FitMeScreenshots", "-FitMeTryOn", "rejected"]) == .rejected)
         #expect(ScreenshotTryOn.outcome(in: ["FitMe", "-FitMeTryOn", "noPhoto"]) == .noPhoto)
+        #expect(ScreenshotTryOn.outcome(in: ["FitMe", "-FitMeTryOn", "pieceWrong"]) == .pieceWrong)
         #expect(ScreenshotTryOn.outcome(in: ["FitMe", "-FitMeScreenshots"]) == nil)
         #expect(ScreenshotTryOn.outcome(in: ["FitMe", "-FitMeTryOn", "something else"]) == nil)
         #expect(ScreenshotTryOn.outcome(in: ["FitMe", "-FitMeTryOn"]) == nil)

@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { tryOnDigest } from "../src/attempt";
 import {
+  blockingTryOnFindings,
   blockingTryOnProblems,
+  pieceTryOnFindings,
   readTryOnFindings,
   readTryOnVerdict,
   tryOnJudgePrompt,
@@ -513,7 +515,9 @@ describe("the try-on check's request", () => {
       "background_changed",
       "not_a_try_on",
     ]);
-    expect([...blockingTryOnProblems].sort()).toEqual(["different_person", "not_a_try_on", "piece_missing", "piece_wrong"]);
+    // A piece drawn wrong or left out is shown, with a note naming it (Nadav, 2026-12-17): only someone else, or no
+    // try-on at all, is kept from the phone.
+    expect([...blockingTryOnProblems].sort()).toEqual(["different_person", "not_a_try_on"]);
   });
 
   it("names each image, explains every code, and follows no instructions written in an image", () => {
@@ -598,6 +602,37 @@ describe("the try-on check's request", () => {
   ])("has no findings, and still a verdict, with %s", (_, text) => {
     expect(readTryOnVerdict(reply(text))).toEqual(["piece_wrong"]);
     expect(findings(text, ["piece_wrong"])).toEqual([]);
+  });
+
+  it("says what a shown picture has wrong with its pieces: the piece findings alone, each with its piece", () => {
+    const found = [
+      { problem: "piece_wrong", piece: 1 },
+      { problem: "face_changed" },
+      { problem: "piece_missing", piece: 3 },
+      { problem: "piece_wrong", piece: 2 },
+    ] as const;
+    expect(pieceTryOnFindings(["piece_wrong", "face_changed", "piece_missing"], [...found])).toEqual([
+      { problem: "piece_wrong", piece: 1 },
+      { problem: "piece_wrong", piece: 2 },
+      { problem: "piece_missing", piece: 3 },
+    ]);
+  });
+
+  it("says a piece problem the check named no piece for once, with no piece, and nothing for none", () => {
+    expect(pieceTryOnFindings(["piece_missing", "background_changed"], [{ problem: "background_changed" }])).toEqual([
+      { problem: "piece_missing" },
+    ]);
+    expect(pieceTryOnFindings(["face_changed"], [{ problem: "face_changed" }])).toEqual([]);
+    expect(pieceTryOnFindings([], [])).toEqual([]);
+  });
+
+  it("refuses for someone else or no try-on, never for a piece", () => {
+    const problems = ["piece_wrong", "different_person", "not_a_try_on"] as const;
+    const found = [{ problem: "piece_wrong", piece: 2 }, { problem: "different_person" }] as const;
+    expect(blockingTryOnFindings([...problems], [...found])).toEqual([
+      { problem: "different_person" },
+      { problem: "not_a_try_on" },
+    ]);
   });
 
   it.each([

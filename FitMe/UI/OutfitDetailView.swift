@@ -178,7 +178,7 @@ struct OutfitDetailView: View {
                     photo: dependencies.bodyPhoto,
                     consent: consent,
                     activity: dependencies.appActivity,
-                    isFaceFree: dependencies.photoProcessor.isFaceFree(crop:),
+                    isFaceFree: dependencies.tryOnFaceCheck,
                     attempts: dependencies.tryOnAttempts
                 )
             }

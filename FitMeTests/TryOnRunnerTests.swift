@@ -355,4 +355,18 @@ struct TryOnRunnerTests {
         #expect(summary.contains("background_changed"))
         #expect(summary.hasSuffix("1 of 2 shown"))
     }
+
+    /// A picture shown with a piece drawn wrong: which piece, by its number in the set's outfit, in the results line
+    /// and in the summary.
+    @Test func aShownPicturesFindingsAreKeptWithTheirPieces() throws {
+        var result = TryOnResult(person: "A", outfit: "o01", status: "shown")
+        result.problems = ["piece_wrong", "piece_missing", "face_changed"]
+        result.findings = [("piece_wrong", 2), ("piece_wrong", 3), ("piece_missing", nil)].map(TryOnResult.Finding.init)
+
+        let line = try result.line()
+
+        #expect(line.contains(#""findings":[{"piece":2,"problem":"piece_wrong"},{"piece":3,"problem":"piece_wrong"}"#))
+        #expect(try JSONDecoder().decode(TryOnResult.self, from: Data(line.utf8)) == result)
+        #expect(TryOnResult.summary([result]).contains("piece_wrong 2, piece_wrong 3, piece_missing, face_changed"))
+    }
 }

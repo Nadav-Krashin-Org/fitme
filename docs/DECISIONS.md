@@ -5,6 +5,20 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-17: A try-on with a wrong piece is shown; a hidden one stays with the outfit
+
+- Nadav, on a hidden try-on: "Im not sure that i would rather not show anything then show what came out with a
+  small note about what came out not the best". He approved the split ("Yes, do that"): a piece drawn wrong
+  (`piece_wrong`) or left out (`piece_missing`) is shown with a note naming the piece, and counts like any picture;
+  someone else (`different_person`) or no try-on (`not_a_try_on`) stays hidden and given back, as below.
+- The note's findings are kept beside the outfit's picture in a separate file, so an older build never misreads
+  the picture file.
+- Nadav: "when i go out of the outfit and come back it disappears (like it was never generated before)". A refused
+  or unchecked try-on is kept with the outfit and shown again, with no count (it would be stale). Other failures
+  (no connection, busy, month used) aren't kept. A picture of the same pieces is never deleted for a refusal: the
+  refusal shows live, and reopening shows the picture. A refusal replaces only a picture of older pieces, and never
+  one kept by another request during the wait. Try again, or a new picture, clears it.
+
 ### 2026-12-17: A refused try-on is explained and given back
 
 Nadav's first real try-on was refused with "That one didn't come out right." and no reason. Decided with him:

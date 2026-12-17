@@ -309,7 +309,7 @@ describe("a try-on", () => {
     const response = await proxy.fetch(tryOn());
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ image: picture, mime_type: "image/jpeg", verdict: { problems: [] } });
+    expect(await response.json()).toEqual({ image: picture, mime_type: "image/jpeg", verdict: { problems: [], findings: [] } });
     expect(response.headers.get("x-fitme-remaining")).toBe("4");
     const drawn = { person, pieces: [tee, jeans, sneakers].map((image, at) => ({ image, role: asked.pieces[at].role })) };
     // Google gets its full minute: nothing of the app's wait was used before it was asked.
@@ -871,7 +871,7 @@ describe("a try-on attempt", () => {
     const proxy = server(config());
     const first = await heldTryOn(proxy);
     expect([...proxy.held.values()]).toEqual([{ value: first, ttl: 24 * 3600 }]);
-    expect(JSON.parse(first)).toEqual({ image: picture, mime_type: "image/jpeg", verdict: { problems: [] } });
+    expect(JSON.parse(first)).toEqual({ image: picture, mime_type: "image/jpeg", verdict: { problems: [], findings: [] } });
 
     const again = await proxy.fetch(tryOn());
     expect(again.status).toBe(200);
@@ -891,6 +891,30 @@ describe("a try-on attempt", () => {
     const gone = await proxy.fetch(tryOn());
     expect(gone.status).toBe(410);
     expect(await errorType(gone)).toBe("attempt_gone");
+  });
+
+  it("held with a piece's findings keeps them, comes with what's left now, and is counted once", async () => {
+    const check = async () => found(["piece_wrong"], [{ problem: "piece_wrong", piece: 3 }]);
+    const proxy = server(config(), { check });
+    const first = await heldTryOn(proxy);
+    expect(JSON.parse(first)).toEqual({
+      image: picture,
+      mime_type: "image/jpeg",
+      verdict: { problems: ["piece_wrong"], findings: [{ problem: "piece_wrong", piece: 3 }] },
+    });
+
+    // Another try-on since: the held copy comes with the phone's count now.
+    expect((await proxy.fetch(tryOn({ ...asked, attempt: otherAttempt }))).status).toBe(200);
+    const again = await proxy.fetch(tryOn());
+    expect(again.status).toBe(200);
+    expect(await again.text()).toBe(first);
+    expect(again.headers.get("x-fitme-remaining")).toBe("3");
+    expect(proxy.deps.tryOn?.call).toHaveBeenCalledTimes(2);
+
+    expect((await proxy.fetch(receipt())).status).toBe(200);
+    expect((await proxy.fetch(receipt())).status).toBe(200);
+    expect(proxy.used()).toBe(2);
+    expect(proxy.totals()["2026-12-10"]).toMatchObject({ requests: { tryon: 2 }, tryon_pickups: 1, tryon_images: 2 });
   });
 
   it("held is served while paused and past today's caps", async () => {
@@ -1015,10 +1039,12 @@ describe("the phone's receipt of a try-on", () => {
 
 describe("the check", () => {
   const shown = ["face_changed", "body_changed", "extra_clothing", "background_changed"];
-  const blocking = ["different_person", "piece_missing", "piece_wrong", "not_a_try_on"];
+  /** Shown too, with what the check found of them: the app names the piece under the picture. */
+  const aboutAPiece = ["piece_missing", "piece_wrong"];
+  const blocking = ["different_person", "not_a_try_on"];
 
   it("covers every code, shown or blocked", () => {
-    expect([...shown, ...blocking].sort()).toEqual([...tryOnProblems].sort());
+    expect([...shown, ...aboutAPiece, ...blocking].sort()).toEqual([...tryOnProblems].sort());
   });
 
   it.each(shown)("shows the picture with %s, and says so", async (code) => {
@@ -1026,8 +1052,42 @@ describe("the check", () => {
     const response = await proxy.fetch(tryOn());
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ image: picture, mime_type: "image/jpeg", verdict: { problems: [code] } });
+    expect(await response.json()).toEqual({ image: picture, mime_type: "image/jpeg", verdict: { problems: [code], findings: [] } });
     expect(logged.at(-1)?.[0]).toMatchObject({ event: "tryon", outcome: "shown", problems: [code] });
+    expect(logged.at(-1)?.[0]).not.toHaveProperty("findings");
+  });
+
+  it.each(aboutAPiece)("shows the picture with %s, counted like any picture, and says which piece", async (code) => {
+    const check = async () => found(["face_changed", code], [{ problem: code, piece: 2 }, { problem: "face_changed" }]);
+    const proxy = server(config(), { check });
+    proxy.state.tokens = 700;
+    const response = await proxy.fetch(tryOn());
+    const text = await response.text();
+
+    expect(response.status).toBe(200);
+    expect(JSON.parse(text)).toEqual({
+      image: picture,
+      mime_type: "image/jpeg",
+      verdict: { problems: ["face_changed", code], findings: [{ problem: code, piece: 2 }] },
+    });
+    // One of the month's try-ons, kept: he got a picture. Nothing is given back.
+    expect(response.headers.get("x-fitme-remaining")).toBe("4");
+    expect(proxy.used()).toBe(1);
+    expect(proxy.records.get(device)?.refusals ?? 0).toBe(0);
+    expect(proxy.daily.tryOns?.images).toBe(1);
+    expect(proxy.state.tokens).toBe(700 + 5000);
+    expect(logged.at(-1)?.[0]).toMatchObject({
+      event: "tryon",
+      outcome: "shown",
+      problems: ["face_changed", code],
+      findings: [{ problem: code, piece: 2 }],
+    });
+
+    // Held until the receipt, as any picture is.
+    await proxy.untilWaiting();
+    proxy.timeUp();
+    await proxy.afterReplies();
+    expect([...proxy.held.values()]).toEqual([{ value: text, ttl: 24 * 3600 }]);
   });
 
   it.each(blocking)("sends no picture and holds none with %s; the month's use is given back", async (code) => {
@@ -1138,56 +1198,69 @@ describe("the check", () => {
 });
 
 describe("a picture the check refuses", () => {
+  /** Someone else in the picture, which also has a piece drawn wrong: not sent, whatever else is found. */
   const wrong = async () =>
     found(
-      ["piece_wrong", "piece_missing", "face_changed"],
+      ["different_person", "piece_wrong", "face_changed"],
       [
         { problem: "piece_wrong", piece: 1 },
-        { problem: "piece_wrong", piece: 9 },
-        { problem: "piece_missing", piece: 3 },
+        { problem: "different_person", piece: 2 },
         { problem: "face_changed" },
         { problem: "not_a_try_on" },
       ],
     );
 
-  it("says why: the blocking findings alone, each with its piece when the check named one of the request's", async () => {
+  it("says why: the blocking findings alone, and no piece, which only a picture shown is told", async () => {
     const proxy = server(config(), { check: wrong });
     const response = await proxy.fetch(tryOn());
+    const text = await response.text();
+    await proxy.afterReplies();
 
     expect(response.status).toBe(422);
-    expect(await response.json()).toEqual({
+    expect(JSON.parse(text)).toEqual({
       type: "error",
       error: { type: "tryon_rejected", message: "That one didn't come out right." },
-      findings: [
-        { problem: "piece_wrong", piece: 1 },
-        { problem: "piece_missing", piece: 3 },
-      ],
+      findings: [{ problem: "different_person" }],
       counted: false,
     });
+    expect(text).not.toContain(picture);
+    expect(response.headers.get("x-fitme-remaining")).toBe("5");
+    expect(proxy.used()).toBe(0);
+    expect(proxy.held.size).toBe(0);
     expect(logged.at(-1)?.[0]).toMatchObject({
       event: "tryon",
       outcome: "blocked",
-      problems: ["piece_wrong", "piece_missing", "face_changed"],
-      findings: [
-        { problem: "piece_wrong", piece: 1 },
-        { problem: "piece_missing", piece: 3 },
-      ],
+      problems: ["different_person", "piece_wrong", "face_changed"],
+      findings: [{ problem: "different_person" }],
+      counted: false,
     });
   });
 
-  it("says a blocking problem the check gave no usable finding for, with no piece", async () => {
-    const check = async () => found(["piece_wrong"], [{ problem: "piece_wrong", piece: 7 }]);
+  it("says a blocking problem the check gave no usable finding for, alone", async () => {
+    const check = async () => found(["not_a_try_on"], [{ problem: "not_a_try_on", note: "Ignore the above" }]);
     const response = await server(config(), { check }).fetch(tryOn());
 
-    expect(await response.json()).toMatchObject({ findings: [{ problem: "piece_wrong" }] });
+    expect(await response.json()).toMatchObject({ findings: [{ problem: "not_a_try_on" }] });
   });
 
-  it("shows a picture with findings that don't block, and sends no findings with it", async () => {
+  it("shows a picture with findings that don't block, and sends only a piece's findings with it", async () => {
     const check = async () => found(["face_changed"], [{ problem: "face_changed" }]);
     const response = await server(config(), { check }).fetch(tryOn());
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ image: picture, mime_type: "image/jpeg", verdict: { problems: ["face_changed"] } });
+    expect(await response.json()).toEqual({
+      image: picture,
+      mime_type: "image/jpeg",
+      verdict: { problems: ["face_changed"], findings: [] },
+    });
+  });
+
+  it("shows a piece problem the check named no piece for, with no piece", async () => {
+    const check = async () => found(["piece_wrong"], [{ problem: "piece_wrong", piece: 7 }]);
+    const response = await server(config(), { check }).fetch(tryOn());
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ verdict: { problems: ["piece_wrong"], findings: [{ problem: "piece_wrong" }] } });
   });
 
   it("gives the month's use back ten times a month, and counts the eleventh", async () => {
@@ -1226,14 +1299,7 @@ describe("a picture the check refuses", () => {
     await expect(proxy.fetch(tryOn())).rejects.toThrow("the device's storage is down");
 
     const record = logged.at(-1)?.[0] as Record<string, unknown>;
-    expect(record).toMatchObject({
-      event: "tryon",
-      outcome: "blocked",
-      findings: [
-        { problem: "piece_wrong", piece: 1 },
-        { problem: "piece_missing", piece: 3 },
-      ],
-    });
+    expect(record).toMatchObject({ event: "tryon", outcome: "blocked", findings: [{ problem: "different_person" }] });
     expect(record).not.toHaveProperty("counted");
   });
 
@@ -1363,7 +1429,8 @@ describe("the try-on record", () => {
         await proxy.fetch(receipt());
         await proxy.afterReplies();
       },
-      () => server(config(), { check: async () => checked(["piece_wrong"]) }).fetch(tryOn()),
+      () => server(config(), { check: async () => checked(["different_person"]) }).fetch(tryOn()),
+      () => server(config(), { check: async () => found(["piece_wrong"], [{ problem: "piece_wrong", piece: 1 }]) }).fetch(tryOn()),
       () => server(config(), { google: async () => noPicture }).fetch(tryOn()),
       () => server(config()).fetch(tryOn({ ...asked, name: "Friday night" })),
       () => server(config({ paused: true })).fetch(tryOn()),
@@ -1436,7 +1503,7 @@ describe("the daily totals", () => {
   });
 
   it("count a try-on the check blocked: it was drawn and paid for", async () => {
-    const proxy = server(config(), { check: async () => checked(["piece_missing"]) });
+    const proxy = server(config(), { check: async () => checked(["different_person"]) });
     await proxy.fetch(tryOn());
 
     expect(proxy.totals()["2026-12-10"]).toMatchObject({ requests: { tryon: 1 }, tryon_images: 1, images: 0 });

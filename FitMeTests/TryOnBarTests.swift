@@ -101,40 +101,51 @@ struct TryOnBarTests {
         #expect(!model.guessesShoes)
     }
 
-    // MARK: Which piece a refusal names
+    // MARK: Which piece the note under a picture names
 
-    /// The check numbers the pieces in the request's order, and the screen names them by the same.
-    @Test func aRefusedPieceIsNamedByItsPlaceInTheRequest() async throws {
+    /// The check numbers the pieces in the request's order, and the note names them by the same.
+    @Test func aPieceInTheNoteIsNamedByItsPlaceInTheRequest() async throws {
         let stage = try TryOnModelFixture()
-        let refusal = TryOnError.rejected(
-            findings: [TryOnFinding(problem: .pieceMissing, piece: 2)],
-            counted: false,
-            remaining: 26
+        let picture = TryOnPicture(
+            image: TryOnModelFixture.drawn.image,
+            problems: ["piece_wrong"],
+            remaining: 26,
+            findings: [TryOnFinding(problem: .pieceWrong, piece: 2)]
         )
-        let service = stage.service([.failure(refusal)])
+        let service = stage.service([.picture(picture)])
         let model = await stage.model(service)
 
         await model.seeItOnMe()
 
         // The request's second piece is the jeans: what the check calls piece 2.
         #expect(try #require(await service.asked.first).request.pieces.map(\.role) == [.top, .bottom, .shoes])
-        #expect(model.failure?.message ==
-            "Google left out the blue jeans, so FitMe didn't show it. Try again. This one didn't count.")
-        #expect(model.failure?.remaining == 26)
+        #expect(model.state == .picture(
+            picture.image,
+            remaining: 26,
+            note: "The blue jeans didn't come out quite right. A studio photo of it can help."
+        ))
     }
 
     /// A piece shown by its studio photo isn't sent to have one made.
-    @Test func aRefusedPieceKnowsWhetherItShowsItsStudioPhoto() async throws {
+    @Test func aPieceInTheNoteKnowsWhetherItShowsItsStudioPhoto() async throws {
         let stage = try TryOnModelFixture()
-        let refusal = TryOnError.rejected(findings: [TryOnFinding(problem: .pieceWrong, piece: 1)], remaining: 26)
-        let model = await stage.model(stage.service([.failure(refusal)]))
+        let picture = TryOnPicture(
+            image: TryOnModelFixture.drawn.image,
+            problems: ["piece_wrong"],
+            remaining: 26,
+            findings: [TryOnFinding(problem: .pieceWrong, piece: 1)]
+        )
+        let model = await stage.model(stage.service([.picture(picture)]))
         let first = stage.outfit.wearingOrder[0]
         await model.show(TryOnInputs(outfit: stage.outfit, pictures: stage.pictures, studio: [first.id]))
 
         await model.seeItOnMe()
 
         #expect(first.id == "tee")
-        #expect(model.failure?.message == "Google drew the blue tee wrong, so FitMe didn't show it. " +
-            "Prints and logos are the hardest to draw. Try again.")
+        #expect(model.state == .picture(
+            picture.image,
+            remaining: 26,
+            note: "The blue tee didn't come out quite right."
+        ))
     }
 }

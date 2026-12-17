@@ -158,15 +158,12 @@ export const tryOnProblems = [
 export type TryOnProblem = (typeof tryOnProblems)[number];
 
 /**
- * With any of these the picture isn't sent: it shows someone else, not the outfit, or no try-on at all. The others
- * are logged and the picture is shown; the staging runs decide whether any of them should block too.
+ * With either of these the picture isn't sent: it shows someone else, or no try-on at all. The others are logged and
+ * the picture is shown. A piece drawn wrong or left out is shown too, with what the check found of it, so the app
+ * can say which piece under the picture: Nadav (2026-12-17) would rather see what came out, with a small note, than
+ * nothing.
  */
-export const blockingTryOnProblems: ReadonlySet<TryOnProblem> = new Set([
-  "different_person",
-  "piece_missing",
-  "piece_wrong",
-  "not_a_try_on",
-]);
+export const blockingTryOnProblems: ReadonlySet<TryOnProblem> = new Set(["different_person", "not_a_try_on"]);
 
 /** The problems that are about one piece: only these may name one. */
 const pieceTryOnProblems: ReadonlySet<TryOnProblem> = new Set(["piece_missing", "piece_wrong"]);
@@ -312,8 +309,25 @@ export function readTryOnFindings(message: unknown, problems: readonly TryOnProb
  * it, or the problem alone when no finding of it could be kept.
  */
 export function blockingTryOnFindings(problems: readonly TryOnProblem[], findings: readonly TryOnFinding[]): TryOnFinding[] {
+  return findingsOf(blockingTryOnProblems, problems, findings);
+}
+
+/**
+ * What a shown picture has wrong with its pieces, as the app is told: for each piece problem among `problems`, what the
+ * check found of it with its piece, or the problem alone when no finding of it named one of the request's pieces.
+ */
+export function pieceTryOnFindings(problems: readonly TryOnProblem[], findings: readonly TryOnFinding[]): TryOnFinding[] {
+  return findingsOf(pieceTryOnProblems, problems, findings);
+}
+
+/** For each of `problems` in `kinds`, its findings, or the problem alone when it has none. */
+function findingsOf(
+  kinds: ReadonlySet<TryOnProblem>,
+  problems: readonly TryOnProblem[],
+  findings: readonly TryOnFinding[],
+): TryOnFinding[] {
   return problems
-    .filter((problem) => blockingTryOnProblems.has(problem))
+    .filter((problem) => kinds.has(problem))
     .flatMap((problem) => {
       const found = findings.filter((finding) => finding.problem === problem);
       return found.length > 0 ? found : [{ problem }];

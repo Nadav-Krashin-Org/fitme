@@ -10,13 +10,17 @@ struct TryOnKeptRead: Sendable {
     }
 
     let asked: Asked
-    let picture: Data?
+    /// The picture kept for what was asked, with what the check found of its pieces.
+    let picture: TryOnKept.Picture?
+    /// The refusal kept for what was asked, when no picture is: the outfit's last try-on drew one FitMe didn't show.
+    var refusal: TryOnKeptRefusal?
     /// What the photo was warned of when it was kept: read with it, since it's the photo's.
     var warnings: [BodyPhotoWarning] = []
 
     /// Reads the photo's revision, works out the key (hashing each piece's picture) and loads the picture kept under
-    /// it. Nil when `last` was for the same outfit, pictures and photo: there's nothing new to show. No key without
-    /// a photo of the user that can be read: then nothing kept can be told to be its picture either.
+    /// it, or else the refusal. Nil when `last` was for the same outfit, pictures and photo: there's nothing new to
+    /// show. No key without a photo of the user that can be read: then nothing kept can be told to be its picture
+    /// either.
     @concurrent
     static func onDisk(_ inputs: TryOnInputs, in photo: BodyPhoto, since last: Asked?) async -> TryOnKeptRead? {
         // The revision and the warnings together, so they're the same photo's.
@@ -24,11 +28,12 @@ struct TryOnKeptRead: Sendable {
         let asked = Asked(inputs: inputs, revision: marks.revision)
         guard asked != last else { return nil }
         guard case let .kept(revision) = asked.revision else { return TryOnKeptRead(asked: asked, picture: nil) }
-        let picture = TryOnKept(photo: photo).load(
-            outfit: inputs.outfit.compositionID,
-            key: TryOnKept.key(personRevision: revision, outfit: inputs.outfit, pictures: inputs.pictures)
-        )
-        return TryOnKeptRead(asked: asked, picture: picture, warnings: marks.warnings)
+        let kept = TryOnKept(photo: photo)
+        let outfit = inputs.outfit.compositionID
+        let key = TryOnKept.key(personRevision: revision, outfit: inputs.outfit, pictures: inputs.pictures)
+        let picture = kept.load(outfit: outfit, key: key)
+        let refusal = picture == nil ? kept.refusal(outfit: outfit, key: key) : nil
+        return TryOnKeptRead(asked: asked, picture: picture, refusal: refusal, warnings: marks.warnings)
     }
 }
 

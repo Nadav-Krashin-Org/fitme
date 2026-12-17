@@ -236,7 +236,8 @@ struct BodyPhoto: Sendable {
         return names.compactMap(BodyPhotoWarning.init(rawValue:))
     }
 
-    private func removeIfThere(_ url: URL) throws {
+    /// Removes `url`, when there's anything there. Also for the files kept in this photo's folder (`TryOnKept`).
+    func removeIfThere(_ url: URL) throws {
         do {
             try FileManager.default.removeItem(at: url)
         } catch CocoaError.fileNoSuchFile {

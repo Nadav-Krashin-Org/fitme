@@ -161,6 +161,12 @@ Try-on as built".
   says `counted: true`. Proxy needs a production deploy (his yes) to give refusals
   back there. Small known edges (Codex P3): one piece reported both missing and wrong reads as wrong; the
   `feetCutOff` stage shows a full-body photo; the style flag test only covers the parser.
+- **Brief 6 (show a wrong piece, keep a hidden one):** reviewed by the session, Codex (plan and two rounds) and an
+  Opus reviewer; checked in the Simulator (`-FitMeTryOn pieceWrong|differentPerson|rejected`, then Done and reopen).
+  Accepted edges: a reopen racing a save, a partial write after a disk error, an older build leaving a stale
+  findings file, two screens on one outfit saving under different keys at once, a live refusal card after its inputs
+  changed, a refused try-on while the phone is locked isn't kept. CI speed audit done (read-only): proposals
+  waiting on Nadav's pick (scratchpad, not in the repo).
 - **Small known edges after brief 5:** a stale first doc line on
   `TryOnBar.showsButton(for:)`; nothing tests "at most two actions" on a failure any more. Open Settings opens the
   Settings tab, not Your photo itself.

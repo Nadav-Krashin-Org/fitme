@@ -11,6 +11,8 @@ struct TryOnResult: Codable, Equatable {
     var reason: String?
     /// The check's codes ("background_changed"), when a picture was shown.
     var problems: [String] = []
+    /// Which piece a piece problem was about, by its number in the outfit's pieces from 1, when a picture was shown.
+    var findings: [Finding] = []
     /// The picture's file in the output folder, when one was shown.
     var picture: String?
     var remaining: Int?
@@ -30,7 +32,22 @@ struct TryOnResult: Codable, Equatable {
     var pictureWidth: Int?
     var pictureHeight: Int?
 
+    /// One of the check's findings, as the proxy sent it (`TryOnFinding` in the app), in the results' own type: these
+    /// files are also built with the app's tests, which see none of the app's types.
+    struct Finding: Codable, Equatable {
+        var problem: String
+        var piece: Int?
+    }
+
     static let file = "results.jsonl"
+
+    /// The check's codes for the summary, each with the pieces its findings name: "piece_wrong 2, face_changed".
+    private var problemsByPiece: [String] {
+        problems.flatMap { code in
+            let pieces = findings.filter { $0.problem == code }.compactMap(\.piece)
+            return pieces.isEmpty ? [code] : pieces.map { "\(code) \($0)" }
+        }
+    }
 
     func line() throws -> String {
         let encoder = JSONEncoder()
@@ -66,7 +83,7 @@ struct TryOnResult: Codable, Equatable {
                 cell(seconds(result.drawMilliseconds), 7),
                 cell(seconds(result.judgeMilliseconds), 7),
                 cell(result.remaining.map(String.init) ?? "-", 5),
-                (result.problems + [result.reason].compactMap(\.self)).joined(separator: ", "),
+                (result.problemsByPiece + [result.reason].compactMap(\.self)).joined(separator: ", "),
             ].joined(separator: "  "))
         }
         let shown = results.count(where: { $0.status == "shown" })

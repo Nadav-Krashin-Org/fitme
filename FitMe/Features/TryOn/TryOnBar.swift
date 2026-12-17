@@ -20,7 +20,7 @@ struct TryOnBar: View {
         switch state {
         case .offer: true
         case .waiting: false
-        case let .picture(_, remaining): TryOnModel.offersTryAgain(remaining: remaining)
+        case let .picture(_, remaining, _): TryOnModel.offersTryAgain(remaining: remaining)
         case let .failed(failure): failure.canTryAgain
         }
     }

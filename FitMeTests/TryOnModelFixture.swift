@@ -102,11 +102,6 @@ struct TryOnModelFixture {
         TryOnInputs(outfit: outfit, pictures: pictures)
     }
 
-    /// The pieces as a try-on sends them, by name: none of them shown by a studio photo.
-    var pieceNames: [TryOnPieceName] {
-        outfit.wearingOrder.map { TryOnPieceName(name: $0.name, showsStudio: false) }
-    }
-
     func service(
         _ script: [ScriptedTryOn.Answer],
         beforeAnswer: @escaping @Sendable (Int) async -> Void = { _ in },

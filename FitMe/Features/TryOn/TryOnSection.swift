@@ -19,9 +19,12 @@ struct TryOnSection: View {
             TryOnWait()
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .card()
-        case let .picture(picture, remaining):
+        case let .picture(picture, remaining, note):
             VStack(spacing: 8) {
                 TryOnInPage(picture: picture, remaining: remaining, room: room, tryAgain: tryAgain)
+                if let note {
+                    TryOnPieceNote(text: note)
+                }
                 TryOnFeetNote(model: model)
             }
         case let .failed(failure):
@@ -33,6 +36,26 @@ struct TryOnSection: View {
 
     private func tryAgain() {
         model.run { await $0.seeItOnMe() }
+    }
+}
+
+/// Under a picture with a piece drawn wrong or left out, which piece (`TryOnPictureNote`): a quiet line like the one
+/// about feet, not a warning. The symbol is decoration: the words say it all.
+struct TryOnPieceNote: View {
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "exclamationmark.circle")
+                .accessibilityHidden(true)
+            Text(text)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.footnote)
+        .foregroundStyle(Theme.inkMuted)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
     }
 }
 

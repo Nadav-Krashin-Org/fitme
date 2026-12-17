@@ -165,6 +165,9 @@ enum TryOnRunner {
             do {
                 let picture = try await tryOn.render(attempt)
                 result.problems = picture.problems
+                result.findings = picture.findings.map {
+                    TryOnResult.Finding(problem: $0.problem.rawValue, piece: $0.piece)
+                }
                 result.remaining = picture.remaining
                 // PNG starts with 0x89; anything else Google draws is a JPEG.
                 let file = name + (picture.image.first == 0x89 ? ".png" : ".jpg")

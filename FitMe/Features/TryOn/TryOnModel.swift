@@ -3,21 +3,6 @@ import Foundation
 import Observation
 import os
 
-/// What a try-on is asked for: the outfit as shown now, and each piece's picture by its item's id: the cutout the
-/// closet shows, which is the studio photo once there is one. Never the photo the piece was cut from.
-struct TryOnInputs: Equatable, Sendable {
-    let outfit: Outfit
-    let pictures: [String: Data]
-    /// The pieces whose picture is the studio photo Google drew: it shows the piece alone.
-    var studio: Set<String> = []
-
-    /// By the pieces and their pictures: `Outfit ==` alone doesn't see a piece's new picture.
-    static func == (lhs: TryOnInputs, rhs: TryOnInputs) -> Bool {
-        lhs.outfit.compositionID == rhs.outfit.compositionID && lhs.pictures == rhs.pictures
-            && lhs.studio == rhs.studio
-    }
-}
-
 /// "See it on me" on an outfit: asks for the try-on, waits for it, keeps the picture and says plainly why there is
 /// none. One try-on at a time; nothing is asked once the screen is closed.
 @MainActor
@@ -31,8 +16,9 @@ final class TryOnModel {
         /// The button.
         case offer
         case waiting
-        /// The picture, with how many try-ons are left this month when the reply said. A kept one has no count.
-        case picture(Data, remaining: Int?)
+        /// The picture, with how many try-ons are left this month when the reply said (a kept one has no count), and
+        /// the line under it when the check found a piece drawn wrong or left out (`TryOnPictureNote`).
+        case picture(Data, remaining: Int?, note: String? = nil)
         case failed(TryOnFailure)
     }
 
@@ -76,6 +62,9 @@ final class TryOnModel {
     /// The kept picture as this screen last read it or kept it itself. One on the phone that isn't this one was
     /// kept by another screen of the same outfit.
     private var seenKept: Data?
+    /// The outfit's picture file when the try-on on its way was asked (`TryOnKept.mark`): a refusal takes the place
+    /// of that one only.
+    private var keptWhenAsked: String?
     private var isBusy = false
     private var task: Task<Void, Never>?
     /// The ask on its way, and whether it has gone out.
@@ -155,8 +144,8 @@ final class TryOnModel {
         }
     }
 
-    /// The outfit shown now, or the same again when the screen comes back into view. Shows the picture kept for it,
-    /// or the button. Unchanged input is skipped, and a try-on on its way keeps the screen until it ends.
+    /// The outfit shown now, or the same again when the screen comes back into view. Shows the picture kept for it, or
+    /// the refusal, or the button. Unchanged input is skipped, and a try-on on its way keeps the screen until it ends.
     func show(_ shown: TryOnInputs) async {
         inputs = shown
         showing += 1
@@ -168,7 +157,7 @@ final class TryOnModel {
         guard let read = await keptRead(shown, photo, last), mine == showing else { return }
         took(read)
         if !isBusy {
-            state = read.picture.map { .picture($0, remaining: nil) } ?? .offer
+            state = state(for: read, pieces: shown.pieceNames)
         }
     }
 
@@ -233,6 +222,8 @@ final class TryOnModel {
         // Nothing has been sent yet: a screen closed by now sends nothing.
         guard !isCalledOff else { return }
         attempts.dropAll(butOf: prepared.attempt.request.personRevision)
+        TryOnKept(photo: photo).forgetRefusal(outfit: prepared.outfit, key: prepared.key)
+        keptWhenAsked = await Self.mark(of: prepared.outfit, in: photo)
         await ask(attempts.attempt(outfit: prepared.outfit, key: prepared.key) ?? prepared, known: known)
     }
 
@@ -289,15 +280,21 @@ final class TryOnModel {
         return !isCalledOff
     }
 
-    /// Kept, then shown, then the proxy told. Kept first, under what it was drawn from, because until the receipt
-    /// the proxy holds its copy, so a picture that couldn't be kept can be had again. Shown before the receipt, so
-    /// the picture never waits on it. A closed screen changes none of that but the showing.
+    /// Kept, then shown, then the proxy told. Kept first, with what the check found, under what it was drawn from,
+    /// because until the receipt the proxy holds its copy, so a picture that couldn't be kept can be had again. Shown
+    /// before the receipt, so the picture never waits on it. A closed screen changes none of that but the showing.
     private func arrived(_ picture: TryOnPicture, for prepared: TryOnPrepared) async {
         let revision = prepared.attempt.request.personRevision
+        let note = TryOnPictureNote.text(picture.findings, pieces: prepared.pieces)
         let saved: TryOnKept.Saved?
         do {
-            saved = try TryOnKept(photo: photo)
-                .save(picture.image, outfit: prepared.outfit, key: prepared.key, personRevision: revision)
+            saved = try TryOnKept(photo: photo).save(
+                picture.image,
+                findings: picture.findings,
+                outfit: prepared.outfit,
+                key: prepared.key,
+                personRevision: revision
+            )
         } catch {
             Logger.tryOn.error("A try-on picture couldn't be kept: \(String(describing: error))")
             saved = nil
@@ -315,11 +312,11 @@ final class TryOnModel {
         case nil:
             // Not on disk, so no receipt: shown from memory, and the proxy keeps its copy. The attempt stays held,
             // so the outfit opened again asks for that copy, not for a new picture.
-            show(.picture(picture.image, remaining: picture.remaining), of: prepared.outfit)
+            show(.picture(picture.image, remaining: picture.remaining, note: note), of: prepared.outfit)
         case .kept:
             attempts.drop(prepared)
             seenKept = picture.image
-            show(.picture(picture.image, remaining: picture.remaining), of: prepared.outfit)
+            show(.picture(picture.image, remaining: picture.remaining, note: note), of: prepared.outfit)
             await renderer.received(attempt: prepared.attempt.id)
             // Deleted or replaced while the receipt went: a picture of a photo taken back doesn't stay up.
             if photo.revisionState.isOther(than: revision), !isCalledOff {
@@ -332,17 +329,18 @@ final class TryOnModel {
     /// screen of the same outfit kept it meanwhile. It's shown, the attempt let go, and nothing is sent. The picture
     /// the screen already knew is no reason to stop: "Try again" on it asks for a new one.
     private func showsKept(for prepared: TryOnPrepared, otherThan known: Data?) async -> Bool {
-        guard let kept = await Self.kept(for: prepared, in: photo), kept != known else { return false }
+        guard let kept = await Self.kept(for: prepared, in: photo), kept.image != known else { return false }
         attempts.drop(prepared)
-        seenKept = kept
-        show(.picture(kept, remaining: nil), of: prepared.outfit)
+        seenKept = kept.image
+        // Kept under the attempt's key: its pieces are the ones the findings number.
+        show(Self.picture(kept, pieces: prepared.pieces), of: prepared.outfit)
         return true
     }
 
     /// What a read of the kept picture found, whether or not the screen changes for it.
     private func took(_ read: TryOnKeptRead) {
         lastRead = read.asked
-        seenKept = read.picture
+        seenKept = read.picture?.image
         photoWarnings = read.warnings
         // An attempt holds the photo it was built from: those of a photo since replaced or deleted can never be
         // asked again, and aren't kept for the app's life. A photo that can't be read now (the phone is locked)
@@ -375,6 +373,10 @@ final class TryOnModel {
         if !TryOnFailure.keepsAttempt(error) {
             attempts.drop(prepared)
         }
+        // Kept like a picture, whether or not the screen is still there: opening the outfit again says it.
+        if let refusal = TryOnKeptRefusal(error) {
+            keep(refusal, for: prepared)
+        }
         guard !isCalledOff else { return }
         if error == .consentNeeded, consent.isAllowed {
             // Try-on was turned off before anything was sent: the question, and Allow goes on with this attempt.
@@ -382,51 +384,45 @@ final class TryOnModel {
             isAskingPermission = true
             return
         }
-        show(.failed(TryOnFailure(error, pieces: prepared.pieces, now: now(), locale: locale)))
+        show(.failed(TryOnFailure(error, now: now(), locale: locale)))
     }
 
-    /// The picture kept for the outfit on screen, or the button.
+    private func keep(_ refusal: TryOnKeptRefusal, for prepared: TryOnPrepared) {
+        let (kept, revision) = (TryOnKept(photo: photo), prepared.attempt.request.personRevision)
+        do {
+            try kept.keep(
+                refusal,
+                outfit: prepared.outfit,
+                key: prepared.key,
+                personRevision: revision,
+                over: keptWhenAsked
+            )
+        } catch {
+            Logger.tryOn.error("A refused try-on couldn't be kept: \(String(describing: error))")
+        }
+    }
+
+    /// The picture kept for the outfit on screen, or the refusal, or the button.
     private func showKept() async {
         guard let inputs else { return }
         showing += 1
         let mine = showing
         guard let read = await keptRead(inputs, photo, nil), mine == showing else { return }
         took(read)
-        state = read.picture.map { .picture($0, remaining: nil) } ?? .offer
+        state = state(for: read, pieces: inputs.pieceNames)
     }
 
-    // MARK: Off the main actor
-
-    @concurrent
-    private static func kept(for prepared: TryOnPrepared, in photo: BodyPhoto) async -> Data? {
-        TryOnKept(photo: photo).load(outfit: prepared.outfit, key: prepared.key)
-    }
-
-    /// Looks at each piece's picture for faces and re-encodes up to ten of them.
-    @concurrent
-    private static func prepared(
-        _ inputs: TryOnInputs,
-        photo: BodyPhoto,
-        isFaceFree: @Sendable (Data) async -> Bool
-    ) async throws -> TryOnPrepared {
-        guard let person = photo.load() else { throw TryOnFailure.NoPhotoOfUser() }
-        // FitMe never sends a picture with a face in it but the user's own photo. A studio photo is the piece alone,
-        // drawn by Google; any other cutout can hold part of whoever wore the piece.
-        for item in inputs.outfit.wearingOrder where !inputs.studio.contains(item.id) {
-            guard let picture = inputs.pictures[item.id], await isFaceFree(picture) else {
-                throw TryOnFailure.UnusablePiece(name: item.name)
-            }
+    /// The refusal's card is built again with no count: by now it would be stale.
+    private func state(for read: TryOnKeptRead, pieces: [TryOnPieceName]) -> State {
+        if let picture = read.picture {
+            return Self.picture(picture, pieces: pieces)
         }
-        let pieces = try TryOnRequest.pieces(of: inputs.outfit) { inputs.pictures[$0.id] }
-        let request = try TryOnRequest(person: person.jpeg, personRevision: person.revision, pieces: pieces)
-        return TryOnPrepared(
-            attempt: TryOnAttempt(for: request),
-            outfit: inputs.outfit.compositionID,
-            key: TryOnKept.key(personRevision: person.revision, outfit: inputs.outfit, pictures: inputs.pictures),
-            // In the order the request's pieces are in (`TryOnRequest.pieces`): the check numbers them by it.
-            pieces: inputs.outfit.wearingOrder.map {
-                TryOnPieceName(name: $0.name, showsStudio: inputs.studio.contains($0.id))
-            }
-        )
+        return read.refusal.map { .failed(TryOnFailure($0.error, now: now(), locale: locale)) } ?? .offer
+    }
+
+    /// A kept picture as shown, with no count. `pieces` are those of a request with the key it was kept under, in the
+    /// same wearing order: the findings number them.
+    private static func picture(_ kept: TryOnKept.Picture, pieces: [TryOnPieceName]) -> State {
+        .picture(kept.image, remaining: nil, note: TryOnPictureNote.text(kept.findings, pieces: pieces))
     }
 }

@@ -22,6 +22,9 @@ struct AppDependencies: Sendable {
     var studio: (any StudioRendering)?
     /// Draws the user in an outfit; nil where try-on doesn't show (`showsTryOn`), and in previews and tests.
     var tryOn: (any TryOnRendering)?
+    /// Whether a piece's picture may go to a try-on: no face in it (`PhotoProcessing.isFaceFree`). Its own slot so
+    /// the screenshot stage, whose canned try-on sends nothing, can pass every demo piece whatever Vision answers.
+    var tryOnFaceCheck: @Sendable (Data) async -> Bool
     /// Try-on attempts that haven't ended clearly, shared by every outfit screen (`TryOnAttempts`).
     let tryOnAttempts = TryOnAttempts()
     /// The photo of the user that try-ons are drawn from: the app's own folder, a temporary one in previews, tests
@@ -89,6 +92,7 @@ struct AppDependencies: Sendable {
             storeCheckTagger: tagger,
             studio: studio,
             tryOn: tryOn,
+            tryOnFaceCheck: photoProcessor.isFaceFree(crop:),
             bodyPhoto: bodyPhoto,
             appActivity: activity,
             weather: OpenMeteoWeatherService(locator: CoreLocationLocator(), transport: URLSession.shared),
@@ -198,17 +202,19 @@ struct AppDependencies: Sendable {
 
     #if DEBUG
     static func preview() -> AppDependencies {
-        AppDependencies(
+        let photoProcessor = ImagePipeline()
+        return AppDependencies(
             secrets: InMemorySecretStore(),
             claudeAccess: .ownKey,
             aiConsent: PreviewConsent(),
             temperatureUnits: PreviewTemperatureUnit(),
             outfitGenerator: OutfitGenerator(),
-            photoProcessor: ImagePipeline(),
+            photoProcessor: photoProcessor,
             tagger: PreviewTaggingService(),
             storeCheckTagger: PreviewTaggingService(),
             studio: nil,
             tryOn: nil,
+            tryOnFaceCheck: photoProcessor.isFaceFree(crop:),
             bodyPhoto: BodyPhoto(root: .temporaryDirectory.appending(path: "Preview")),
             appActivity: UIKitAppActivity(),
             weather: PreviewWeatherService(),

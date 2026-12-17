@@ -131,6 +131,22 @@ struct TryOnModelTests {
         #expect(await service.receipts.count == 1, "the proxy is told to drop its copy")
     }
 
+    /// The proxy shows a picture with a piece drawn wrong, with a note under it. A refusal that names a piece anyway
+    /// (a proxy from before) says what any refusal says, and names nothing.
+    @Test func aRefusalNamingAPieceSaysWhatAnyRefusalSays() async {
+        let refused = TryOnError.rejected(
+            findings: [TryOnFinding(problem: .pieceWrong, piece: 1)],
+            counted: false,
+            remaining: 28
+        )
+        let model = await stage.model(stage.service([.failure(refused)]))
+
+        await model.seeItOnMe()
+
+        #expect(model.failure?.message ==
+            "Google's picture didn't come out right, so FitMe didn't show it. Try again. This one didn't count.")
+    }
+
     // MARK: Asking again
 
     @Test func stillBeingMadeAsksAgainWithTheSameAttemptAndStopsAfterEight() async throws {
