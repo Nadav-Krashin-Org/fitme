@@ -12,10 +12,11 @@ struct TryOnRunnerOptions: Equatable {
     static let usage = """
     usage: TryOnRunner --set <set.json> --out <folder> [--live --max <n>]
 
-      --set   a JSON file naming the photos of people, the outfits (each piece's picture and role) and which
+      --set   a JSON file naming the photos of people, the outfits (each piece's picture, role and,
+              for clothes, an optional fit: slim, regular, relaxed or oversized) and which
               person tries which outfit:
                 { "people": [{ "id": "A", "photo": "/abs/path.jpg" }],
-                  "outfits": [{ "id": "o01", "pieces": [{ "image": "/abs/path.png", "role": "top" }] }],
+                  "outfits": [{ "id": "o01", "pieces": [{ "image": "/abs/path.png", "role": "top", "fit": "oversized" }] }],
                   "runs": [["A", "o01"]] }
       --out   where the pictures, results.jsonl and the summary go
       --live  sends each run to the staging proxy (a drawing and a check per run). Without it nothing is

@@ -43,6 +43,24 @@ export const tryOnRoles = Object.keys(roleWords) as TryOnRole[];
 /** Checked against this, not with `in` on the object above: `in` also finds "constructor" and "toString". */
 const roleNames: ReadonlySet<string> = new Set(tryOnRoles);
 
+/** The roles a fit can be given with: the clothes. Shoes and the extras have none. */
+const fittedRoles: ReadonlySet<TryOnRole> = new Set<TryOnRole>(["underTop", "top", "onePiece", "layer", "outerLayer", "bottom"]);
+
+/**
+ * How a piece of clothing is cut, in the words its line gets. Without a fit the drawing copies the shape in the
+ * piece's photo, so an oversized piece photographed flat would be drawn as any other. A bottom's oversized says
+ * nothing of shoulders or legs: it may be trousers, shorts or a skirt.
+ */
+const fitWords = {
+  slim: "a slim fit, cut close to the body",
+  regular: "a regular fit, neither tight nor loose",
+  relaxed: "a relaxed fit, cut a little loose and easy",
+  oversized: "an oversized fit: cut loose and roomy, with dropped shoulders, wider and longer than a regular fit",
+} as const;
+const oversizedBottom = "an oversized fit: cut loose and roomy, wider than a regular fit";
+export type TryOnFit = keyof typeof fitWords;
+const fitNames: ReadonlySet<string> = new Set(Object.keys(fitWords));
+
 /**
  * The shapes the picture is asked for in: Google's portrait ratios. 2:3 is left out: nothing in the repo confirms the
  * Interactions API takes it.
@@ -54,6 +72,8 @@ export interface TryOnPiece {
   /** Base64 JPEG. */
   image: string;
   role: TryOnRole;
+  /** Only on clothes, and only when the app sent one. */
+  fit?: TryOnFit;
 }
 
 export interface TryOnRequest {
@@ -86,9 +106,7 @@ export function validateTryOn(body: unknown): TryOnValidation {
   if (!Array.isArray(pieces) || pieces.length < 1 || pieces.length > maxPieces) return fail(`1 to ${maxPieces} pieces`);
   const worn: TryOnPiece[] = [];
   for (const piece of pieces as unknown[]) {
-    if (!isObject(piece) || Object.keys(piece).length !== 2 || !("image" in piece) || !("role" in piece)) {
-      return fail("a piece is an image and a role");
-    }
+    if (!isObject(piece) || !hasPieceFields(Object.keys(piece))) return fail("a piece is an image, a role and maybe a fit");
     const { image, role } = piece;
     if (typeof image !== "string" || !jpegBase64.test(image)) return fail("a piece's image must be a base64 JPEG");
     const pieceSize = jpegSize(image);
@@ -97,11 +115,24 @@ export function validateTryOn(body: unknown): TryOnValidation {
       return fail(`a piece must be at most ${pieceSide} pixels a side`);
     }
     if (typeof role !== "string" || !roleNames.has(role)) return fail("unknown role");
-    worn.push({ image, role: role as TryOnRole });
+    if (!("fit" in piece)) {
+      worn.push({ image, role: role as TryOnRole });
+      continue;
+    }
+    const { fit } = piece;
+    if (typeof fit !== "string" || !fitNames.has(fit)) return fail("unknown fit");
+    if (!fittedRoles.has(role as TryOnRole)) return fail("a fit is only for clothes");
+    worn.push({ image, role: role as TryOnRole, fit: fit as TryOnFit });
   }
   if (!isAttempt(attempt)) return fail("attempt must be a UUID");
   if (check !== true) return fail("check must be true");
   return { ok: true, attempt, request: { person, pieces: worn, ratio: nearestRatio(size) } };
+}
+
+/** Exactly image and role, or image, role and fit: by name, so another field in a fit's place is refused. */
+function hasPieceFields(keys: string[]): boolean {
+  const sorted = [...keys].sort().join(",");
+  return sorted === "image,role" || sorted === "fit,image,role";
 }
 
 function fail(reason: string): TryOnValidation {
@@ -166,21 +197,23 @@ function nearestRatio(size: { width: number; height: number }): TryOnRatio {
  * image (the try-on prompt has the person before the pieces; the check's has the person and the picture). A top says
  * it goes over the other only when there is an under top, whichever was listed first.
  */
-export function pieceLines(roles: TryOnRole[], first: number): string[] {
+export function pieceLines(roles: TryOnRole[], first: number, fits: (TryOnFit | undefined)[] = []): string[] {
   const hasUnderTop = roles.includes("underTop");
   return roles.map((role, index) => {
     const words = role === "top" && hasUnderTop ? "the top, worn over the other top" : roleWords[role];
-    return `Image ${first + index} is ${words}.`;
+    const fit = fits[index];
+    const cut = fit === undefined ? "" : `, in ${fit === "oversized" && role === "bottom" ? oversizedBottom : fitWords[fit]}`;
+    return `Image ${first + index} is ${words}${cut}.`;
   });
 }
 
 /**
- * The one prompt every try-on is drawn from, made of the pieces' roles alone. It is the prompt of the test Nano
+ * The one prompt every try-on is drawn from, made of the pieces' roles and fits alone. It is the prompt of the test Nano
  * Banana 3 was chosen by, but for the background: that one asked to widen the view when the feet were cut off, and
  * the model then redrew the whole background. This one asks to keep the framing, and doesn't ask for "head to shoes",
  * which pulls the same way on a photo that cuts off the feet.
  */
-export function tryOnPrompt(roles: TryOnRole[]): string {
+export function tryOnPrompt(roles: TryOnRole[], fits: (TryOnFit | undefined)[] = []): string {
   const hasWatch = roles.includes("watch");
   const hasJewelry = roles.includes("jewelry");
   const theirOwn =
@@ -196,13 +229,17 @@ export function tryOnPrompt(roles: TryOnRole[]): string {
     : "Remove any bag or strap they carry or wear in image 1.";
   return [
     "Image 1 is a photo of a person.",
-    ...pieceLines(roles, 2),
+    ...pieceLines(roles, 2, fits),
     "Make a photo of the person in image 1 wearing these pieces, and change nothing else about the photo.",
     "Keep their face exactly as in image 1: the same expression, a closed-mouth smile with no teeth showing if " +
       "that is how they smile there, the same eyes, hair, beard, skin tone, body shape and proportions. Keep their pose.",
     theirOwn,
     bag,
-    "Keep every piece exactly as in its image: color, pattern, print, logo and shape.",
+    // A piece with a fit is drawn to that fit, not to the shape it has lying flat in its photo.
+    fits.some((fit) => fit !== undefined)
+      ? "Keep every piece's color, pattern, print, logo and details exactly as in its image. A piece with a fit is " +
+        "cut to that fit; every other piece keeps the shape in its image."
+      : "Keep every piece exactly as in its image: color, pattern, print, logo and shape.",
     "Add no clothing that isn't listed.",
     "Keep the background, the light and the framing exactly as in image 1. Don't widen, crop, move or redraw any " +
       "part of the background. If the feet are outside image 1, draw the shoes only as far as the picture goes.",
@@ -218,7 +255,13 @@ export function tryOnGoogleRequest(request: TryOnRequest, model: string): Record
   return {
     model,
     input: [
-      { type: "text", text: tryOnPrompt(request.pieces.map((piece) => piece.role)) },
+      {
+        type: "text",
+        text: tryOnPrompt(
+          request.pieces.map((piece) => piece.role),
+          request.pieces.map((piece) => piece.fit),
+        ),
+      },
       ...images.map((data) => ({ type: "image", mime_type: "image/jpeg", data })),
     ],
     response_format: { type: "image", mime_type: "image/jpeg", aspect_ratio: request.ratio, image_size: "1K" },

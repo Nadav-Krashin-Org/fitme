@@ -4,8 +4,20 @@ import os
 /// A piece of a try-on as the screen names it. The request itself carries no names: a name is text the owner typed.
 struct TryOnPieceName: Sendable, Equatable {
     let name: String
-    /// Its picture is already the studio photo, so "make a studio photo of it" is no advice.
-    let showsStudio: Bool
+    /// What its picture is: the advice under a picture drawn wrong depends on it (`TryOnPictureNote`).
+    let picture: TryOnPictureKind
+}
+
+/// What a piece's picture is when it goes to a try-on.
+enum TryOnPictureKind: Sendable, Equatable {
+    /// The studio photo Google drew: the piece alone on white.
+    case studio
+    /// The piece has a studio photo, and the owner's own photo is shown instead: the closet's toggle can show it.
+    case studioNotShown
+    /// A photo from the piece's product page, with no studio photo: already the piece alone, as a shop shows it.
+    case shopPhoto
+    /// The owner's own photo of the piece.
+    case own
 }
 
 /// An attempt, and where its picture is kept: the outfit and the key of what it was drawn from.

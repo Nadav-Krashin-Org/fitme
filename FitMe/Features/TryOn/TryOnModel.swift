@@ -39,6 +39,8 @@ final class TryOnModel {
     /// The outfit's picture file when the try-on on its way was asked (`TryOnKept.mark`): a refusal takes the place
     /// of that one only.
     private var keptWhenAsked: String?
+    /// How the pieces were worn when the try-on on its way was asked: its picture isn't shown once one is otherwise.
+    private var drawnAs: [TryOnInputs.Worn] = []
     private var isBusy = false
     private var task: Task<Void, Never>?
     /// The try-on's first ask while it's on its way, and whether it has gone out: what closing the screen can still
@@ -130,6 +132,7 @@ final class TryOnModel {
     /// try-on of the outfit is on its way. Unchanged input is skipped, and this screen's own try-on keeps the screen
     /// until it ends.
     func show(_ shown: TryOnInputs) async {
+        let isStale = isBusy && (state.isPicture || state == .offer) && shown.isWornOtherwise(than: inputs?.worn ?? [])
         inputs = shown
         showing += 1
         let mine = showing
@@ -140,13 +143,14 @@ final class TryOnModel {
         // A spinner with no try-on of this screen's behind it is replaced even when this outfit was read before: it
         // waited for another screen's try-on, which has just ended, or its picture was for an outfit no longer
         // shown. Either way the read it had came before the picture. This screen's own picture or failure isn't
-        // re-read, so the count and the live card stay.
-        let last = state == .waiting && !isBusy ? nil : lastRead
+        // re-read, so the count and the live card stay, unless a piece's fit changes, either way, under it or the offer
+        // that replaced it (the proxy still being told it was kept, say): what's kept for it now is shown at once.
+        let last = (state == .waiting && !isBusy) || isStale ? nil : lastRead
         // The photo's revision, the key and the picture are all read off the main actor: none waits on the lock here.
         guard let read = await keptRead(shown, photo, last), mine == showing else { return }
         took(read)
-        if !isBusy {
-            state = isOnItsWay(shown) ? .waiting : state(for: read, pieces: shown.pieceNames)
+        if !isBusy || isStale {
+            state = isOnItsWay(shown) && !isStale ? .waiting : state(for: read, pieces: shown.pieceNames)
         }
     }
 
@@ -176,6 +180,7 @@ final class TryOnModel {
         defer { inFlight.release(outfit) }
         isBusy = true
         startedAt = closings
+        drawnAs = inputs?.worn ?? []
         // Held until the picture is kept and the proxy told, so leaving the app during the wait doesn't cut the
         // request off and end in "No connection".
         let hold = BackgroundHold(activity, name: "Try-on")
@@ -187,11 +192,12 @@ final class TryOnModel {
             if state == .waiting {
                 state = .offer
             }
-        } else if let shown = inputs, outfit != shown.outfit.compositionID {
-            // Another outfit is on screen than the one this was for: show what there is for that one, or the wait
-            // when another screen's try-on of it is on its way (its end makes the screen read again). The same
-            // outfit with a new picture of a piece keeps what just arrived.
-            if isOnItsWay(shown) {
+        } else if let shown = inputs, outfit != shown.outfit.compositionID || shown.worn != drawnAs {
+            // Another outfit is on screen than the one this was for, or a piece of it is worn another way now (in
+            // another fit, say): show what there is for it, or the wait when another screen's try-on of another
+            // outfit is on its way (its end makes the screen read again). The same outfit with a new picture of a
+            // piece keeps what just arrived.
+            if outfit != shown.outfit.compositionID, isOnItsWay(shown) {
                 // A read started before is of the time before the other's picture: it's discarded when it ends.
                 showing += 1
                 state = .waiting
@@ -363,12 +369,11 @@ final class TryOnModel {
         }
     }
 
-    /// Changes the screen unless it was closed, and for a picture only while its outfit is the one shown.
+    /// Changes the screen unless it was closed, and for a picture only while its outfit is the one shown, each piece
+    /// worn as it was drawn.
     private func show(_ new: State, of outfit: String? = nil) {
-        guard !isCalledOff else { return }
-        if let outfit, outfit != inputs?.outfit.compositionID {
-            return
-        }
+        let isOther = outfit.map { $0 != inputs?.outfit.compositionID || inputs?.worn != drawnAs } ?? false
+        guard !isCalledOff, !isOther else { return }
         // A reading of the kept picture that started before this is about the past: it's discarded when it ends.
         showing += 1
         state = new

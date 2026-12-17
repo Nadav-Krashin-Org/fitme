@@ -5,6 +5,7 @@ entries (supersede them instead).
 
 ## Index
 
+- 2026-12-17: [A try-on draws each piece's fit; the advice knows which photo a piece shows](#2026-12-17-a-try-on-draws-each-pieces-fit-the-advice-knows-which-photo-a-piece-shows)
 - 2026-12-17: ["See it on me" as a small button under the collage, one try-on per outfit, zoom and Save to Photos](#2026-12-17-see-it-on-me-as-a-small-button-under-the-collage-one-try-on-per-outfit-zoom-and-save-to-photos)
 - 2026-12-17: [CI speed-ups: tests side by side, a kept Debug build, no coverage, a lighter deploy install](#2026-12-17-ci-speed-ups-tests-side-by-side-a-kept-debug-build-no-coverage-a-lighter-deploy-install)
 - 2026-12-17: [A try-on with a wrong piece is shown; a hidden one stays with the outfit](#2026-12-17-a-try-on-with-a-wrong-piece-is-shown-a-hidden-one-stays-with-the-outfit)
@@ -143,7 +144,35 @@ entries (supersede them instead).
 
 ---
 
-### 2026-12-17: "See it on me" as a small button under the collage, one try-on per outfit, zoom and Save to Photos
+### 2026-12-17: A try-on draws each piece's fit; the advice knows which photo a piece shows
+
+**Asked (Nadav):** "Does a fit of an item change how the image looks? I tried changing from normal fit to oversize and
+it didnt change the fit image with me at all." Also: "I got a message that the picture didnt look quite right
+because of the navy quarter zip, and it told me i should make it a studio photo (but is already is)", and that
+"the item in the outfit screen takes the time to update".
+
+**Decided:**
+- Each clothing piece is sent with its fit (slim, regular, relaxed, oversized); shoes and extras never carry one. The
+  try-on prompt puts the fit on the piece's line, and asks a piece with a fit to be cut to it, every other piece
+  keeping its shape. The check (Claude) gets the same fit words, so a correctly roomier piece isn't called wrong.
+  Tested on staging first with Nadav's yes (six try-ons): oversized came out visibly looser.
+- Backward compatible both ways that matter: a request with no fit hashes and reads exactly as before (an older app
+  works with the new proxy); a regular or absent fit keeps the kept picture's key, so pictures kept before still show.
+  The new app does need the new proxy: staging was deployed before this build.
+- A picture is shown only for the pieces as they are worn now. A fit edit, even while the try-on is finishing,
+  replaces the picture with what's kept for the new fit (normally "See it on me"); undoing it brings the picture back.
+  A piece's new studio photo landing during the wait still shows the picture that was paid for (unchanged).
+- An outfit opened from Saved, Worn or the chat follows its pieces' edits (same pieces, same order; a deleted or
+  re-filed piece stays as it was). Swaps and trip days are unchanged.
+- The note's advice goes by what each piece shows: its own photo gets "a studio photo can help"; a studio photo it has
+  but isn't showing gets "showing its studio photo can help"; a piece already showing a studio or shop photo gets
+  "Trying again may draw it better."
+
+**Rejected:** dropping the fit for a regular piece to save bytes (every clothing piece says how it's cut, so the
+drawing never falls back to the flat photo's shape); changing the key for a regular fit (would hide every kept
+picture).
+
+## 2026-12-17: "See it on me" as a small button under the collage, one try-on per outfit, zoom and Save to Photos
 
 - **Decision:** from Nadav's three points on try-on (2026-12-17): "I dont like the see it on me button at the
   footer, it should be near the collage"; "When i press see it on me, and then exist the outfit and come back, it

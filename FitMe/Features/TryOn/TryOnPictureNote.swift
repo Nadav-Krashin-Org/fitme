@@ -3,7 +3,7 @@ import Foundation
 /// The line under a try-on's picture when the check found a piece drawn wrong or left out. The proxy shows such a
 /// picture rather than none: Nadav (2026-12-17) would rather see what came out "with a small note about what came out
 /// not the best". At most two short sentences: what didn't come out right, then what Google left out, or, when it left
-/// out nothing, the advice to make a studio photo.
+/// out nothing, advice that fits each piece's picture.
 enum TryOnPictureNote {
     /// What to say of `findings`, or nil when none is about a piece. `pieces` are those of the request the picture was
     /// drawn from, in its own order: the check numbers them from 1, and a number they don't have names no piece.
@@ -17,22 +17,43 @@ enum TryOnPictureNote {
         // Said as who left it out: "is missing" read wrong for a plural name ("The black jeans is missing").
         if let pieces = missing.pieces {
             sentences.append("Google left out \(pieces).")
-        } else if let advice = studioAdvice(for: wrong.named) {
-            sentences.append(advice)
+        } else if wrong.pieces != nil {
+            sentences.append(advice(for: wrong.named))
         }
         return sentences.isEmpty ? nil : sentences.joined(separator: " ")
     }
 
-    /// A studio photo shows a piece alone on white, which is easier to copy; no advice for a piece whose picture
-    /// already is one. Said once, of every piece it's for.
-    private static func studioAdvice(for wrong: [TryOnPieceName]) -> String? {
-        let without = wrong.filter { !$0.showsStudio }
-        guard !without.isEmpty else { return nil }
-        if without.count == wrong.count {
-            return "A studio photo of \(without.count == 1 ? "it" : "them") can help."
+    /// A studio photo shows a piece alone on white, which is easier to copy: make one of a piece shown by the owner's
+    /// own photo, show the one a piece has (Nadav, 2026-12-17: told to make one "but is already is"). A piece shown by
+    /// its studio photo or a shop's has nothing better to give, nor does a finding with no piece: trying again does.
+    /// Said once, naming the pieces when it isn't for all of them.
+    private static func advice(for wrong: [TryOnPieceName]) -> String {
+        let own = wrong.filter { $0.picture == .own }
+        let notShown = wrong.filter { $0.picture == .studioNotShown }
+        switch (own.isEmpty, notShown.isEmpty) {
+        case (true, true):
+            return "Trying again may draw it better."
+        case (false, true):
+            let them = own.count == wrong.count ? (own.count == 1 ? "it" : "them") : "the \(list(own))"
+            return "\(studioPhotosOf(own)) \(them) can help."
+        case (true, false):
+            if notShown.count == wrong.count {
+                return "Showing \(notShown.count == 1 ? "its studio photo" : "their studio photos") can help."
+            }
+            return "Showing \(studioPhotos(of: notShown)) can help."
+        case (false, false):
+            return "\(studioPhotosOf(own)) the \(list(own)) can help, and so can showing \(studioPhotos(of: notShown))."
         }
-        // Some of them have one: "it" would point at all of them.
-        return "A studio photo of the \(list(without)) can help."
+    }
+
+    /// "A studio photo of" one piece, "Studio photos of" several: one photo doesn't show two pieces.
+    private static func studioPhotosOf(_ pieces: [TryOnPieceName]) -> String {
+        pieces.count == 1 ? "A studio photo of" : "Studio photos of"
+    }
+
+    /// "the studio photo of the navy quarter zip", "the studio photos of the navy quarter zip and grey joggers".
+    private static func studioPhotos(of pieces: [TryOnPieceName]) -> String {
+        "the studio photo\(pieces.count == 1 ? "" : "s") of the \(list(pieces))"
     }
 
     /// "white tee", "white tee and band hoodie", "white tee, band hoodie and black jeans".

@@ -52,18 +52,18 @@ struct TryOnPictureNoteShownTests {
     }
 
     /// Names are the pieces' as shown now: the piece's picture since made its studio photo's no longer gets the
-    /// advice to make one.
+    /// advice to make one, only to try again.
     @Test func theNoteSaysWhatIsTrueOfThePiecesWhenShown() async throws {
         let model = await stage.model(stage.service([.picture(wrongFirst)]))
         await model.seeItOnMe()
         let id = try #require(stage.outfit.wearingOrder.first?.id)
 
-        await model.show(TryOnInputs(outfit: stage.outfit, pictures: stage.pictures, studio: [id]))
+        await model.show(TryOnInputs(outfit: stage.outfit, pictures: stage.pictures, kinds: [id: .studio]))
 
         #expect(model.state == .picture(
             wrongFirst.image,
             remaining: nil,
-            note: "The \(first) didn't come out quite right."
+            note: "The \(first) didn't come out quite right. Trying again may draw it better."
         ))
     }
 

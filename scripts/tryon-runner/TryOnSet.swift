@@ -13,6 +13,14 @@ struct TryOnSet: Decodable, Equatable {
         let image: String
         /// One of the proxy's roles ("top", "underTop", ...), as the app sends them.
         let role: String
+        /// How a piece of clothing is cut ("slim", "regular", "relaxed", "oversized"), as the app sends it. None:
+        /// sent with no fit, as the app before fits did.
+        var fit: String?
+
+        /// The app's `Fit` cases and the roles that take one (`TryOnRole.takesFit`): this file can't see the app's
+        /// types, and a test keeps these the same.
+        static let fits: Set<String> = ["slim", "regular", "relaxed", "oversized"]
+        static let clothes: Set<String> = ["underTop", "top", "onePiece", "layer", "outerLayer", "bottom"]
     }
 
     struct Outfit: Decodable, Equatable {
@@ -77,6 +85,17 @@ struct TryOnPlan: Equatable {
         }
         if let empty = set.outfits.first(where: \.pieces.isEmpty) {
             throw TryOnRunnerError.invalidSet("outfit \(empty.id) has no pieces")
+        }
+        // The proxy refuses either, and a run refused there is a drawing asked for nothing.
+        for outfit in set.outfits {
+            for piece in outfit.pieces {
+                guard let fit = piece.fit else { continue }
+                guard TryOnSet.Piece.fits.contains(fit)
+                else { throw TryOnRunnerError.invalidSet("\(outfit.id): no fit \"\(fit)\"") }
+                guard TryOnSet.Piece.clothes.contains(piece.role) else {
+                    throw TryOnRunnerError.invalidSet("\(outfit.id): a fit is only for clothes, not the \(piece.role)")
+                }
+            }
         }
         // A photo of a person is as private as the set file that names it.
         for photo in set.people.map(\.photo) {

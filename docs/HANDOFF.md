@@ -24,7 +24,7 @@ _Last updated: 2026-12-17._
   runs (reset: bump `CACHE_GENERATION`), coverage is off in CI, and the deploy jobs install only xcodegen (and
   xcbeautify if missing). Details: RELEASE_PROCESS.md, "The Mac mini runner".
 - **The proxy** (`server/claude-proxy`, a Cloudflare Worker) is deployed by hand, never by CI.
-  - Staging: https://fitme-claude-proxy-staging.krashin23.workers.dev, version `fe49b7ce` (main's proxy, redeployed after the fit test), **try-on ON**.
+  - Staging: https://fitme-claude-proxy-staging.krashin23.workers.dev, version `57788de4 (batch 3, fit-aware; try-on on)` (main's proxy, redeployed after the fit test), **try-on ON**.
     Deploy it with `npx wrangler deploy --env staging --var TRYON_ENABLED:true` to keep try-on on: a plain
     `npm run deploy:staging` turns it off. Check with `curl -X POST …/v1/tryon`: 400 means on, 404 off.
   - Production: https://fitme-claude-proxy.krashin23.workers.dev, version `b67a8fbe`, try-on off, and without the
@@ -57,6 +57,9 @@ month per phone, 40 a day on staging. Decisions: DECISIONS.md, the 2026-12-16 an
 
 ## Not verified yet
 
+- Batch 3 on a real try-on: how Nano Banana 3 draws the new fit lines and how the check judges them (only the
+  six-picture fit test before the build was real). The studio advice for a piece already showing its studio photo
+  was checked by tests only: the demo stage has no studio photo to show.
 - Save to Photos on a real iPhone. Known and older than this batch: on reopening an outfit with a kept picture,
   "See it on me" can show for a moment before the picture is read (Codex, 2026-12-17, low).
 - Brief 6 on Nadav's phone (the note line, a hidden try-on surviving a
@@ -73,10 +76,9 @@ month per phone, 40 a day on staging. Decisions: DECISIONS.md, the 2026-12-16 an
 
 ## Next steps
 
-1. **Batch 3 (Nadav, 2026-12-17), brief ready, next for the builder:** send each piece's fit with a try-on (the
-   staging test drew oversized visibly looser; see DECISIONS when built), the outfit screen opened from Saved, Worn
-   or chat refreshing a piece's tags after an edit, and the studio note not telling a piece with a studio photo to
-   "make" one. Then deploy staging. Production's proxy must be deployed before any build sends fit to it.
+1. **Batch 3 is built and on staging (2026-12-17):** fit sent with each try-on, the outfit screen following edits,
+   the studio advice by what each piece shows (DECISIONS, same day). Production's proxy must be deployed (his yes)
+   before any production build sends fit to it; today try-on is staging only.
 2. **AI quotas in Settings: planned, not built** (Codex-reviewed). Needs a signed read on the proxy (`/v1/usage`),
    a production deploy (his yes) and his answer on whether the screen may reach the proxy with AI not allowed.
 3. **CI speed, the warm run:** run 50073039934 (23bedd0) reused the build folder ("App tests build in

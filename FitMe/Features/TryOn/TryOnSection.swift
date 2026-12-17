@@ -318,7 +318,10 @@ extension TryOnInputs {
                 worn.compactMap { record in record.cutout.map { (record.itemID, $0) } },
                 uniquingKeysWith: { first, _ in first }
             ),
-            studio: Set(worn.filter(\.isShowingStudio).map(\.itemID))
+            kinds: Dictionary(
+                worn.map { ($0.itemID, TryOnPictureKind(of: $0)) },
+                uniquingKeysWith: { first, _ in first }
+            )
         )
     }
 }

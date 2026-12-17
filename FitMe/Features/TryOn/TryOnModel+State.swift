@@ -14,6 +14,14 @@ extension TryOnModel {
         /// the line under it when the check found a piece drawn wrong or left out (`TryOnPictureNote`).
         case picture(Data, remaining: Int?, note: String? = nil)
         case failed(TryOnFailure)
+
+        var isPicture: Bool {
+            if case .picture = self {
+                true
+            } else {
+                false
+            }
+        }
     }
 
     /// How many try-ons a phone has a month (`TRYON_MONTHLY` on the proxy), as the screen says it.

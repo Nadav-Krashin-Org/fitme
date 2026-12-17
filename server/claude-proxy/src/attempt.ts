@@ -119,9 +119,15 @@ export async function studioDigest(request: StudioRequest, check: boolean): Prom
   return sha256(JSON.stringify([image, background, category ?? null, name ?? null, neckline ?? null, check]));
 }
 
-/** As `studioDigest`, for a try-on: the person, and each piece with its role, in the order sent. */
+/**
+ * As `studioDigest`, for a try-on: the person, and each piece with its role and its fit, in the order sent. A piece
+ * sent with no fit hashes as it did before fits, so an older app's held attempt is picked up as before.
+ */
 export async function tryOnDigest(request: TryOnRequest): Promise<string> {
-  return sha256(JSON.stringify([request.person, request.pieces.map((piece) => [piece.image, piece.role])]));
+  const pieces = request.pieces.map((piece) =>
+    piece.fit === undefined ? [piece.image, piece.role] : [piece.image, piece.role, piece.fit],
+  );
+  return sha256(JSON.stringify([request.person, pieces]));
 }
 
 /**

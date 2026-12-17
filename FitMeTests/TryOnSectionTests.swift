@@ -126,7 +126,7 @@ struct TryOnSectionTests {
         ))
     }
 
-    /// A piece shown by its studio photo isn't sent to have one made.
+    /// A piece shown by its studio photo isn't sent to have one made: trying again is the advice.
     @Test func aPieceInTheNoteKnowsWhetherItShowsItsStudioPhoto() async throws {
         let stage = try TryOnModelFixture()
         let picture = TryOnPicture(
@@ -137,7 +137,7 @@ struct TryOnSectionTests {
         )
         let model = await stage.model(stage.service([.picture(picture)]))
         let first = stage.outfit.wearingOrder[0]
-        await model.show(TryOnInputs(outfit: stage.outfit, pictures: stage.pictures, studio: [first.id]))
+        await model.show(TryOnInputs(outfit: stage.outfit, pictures: stage.pictures, kinds: [first.id: .studio]))
 
         await model.seeItOnMe()
 
@@ -145,7 +145,7 @@ struct TryOnSectionTests {
         #expect(model.state == .picture(
             picture.image,
             remaining: 26,
-            note: "The blue tee didn't come out quite right."
+            note: "The blue tee didn't come out quite right. Trying again may draw it better."
         ))
     }
 }

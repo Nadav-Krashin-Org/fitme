@@ -1,4 +1,5 @@
 import CoreGraphics
+import FitEngine
 import Foundation
 
 /// Tries outfits on photos of people through the staging proxy, with the app's own code: the photo re-encoded and
@@ -126,13 +127,18 @@ enum TryOnRunner {
                 do {
                     return try TryOnPiece.prepared(
                         from: Data(contentsOf: URL(fileURLWithPath: piece.image)),
-                        role: role
+                        role: role,
+                        // Checked when the set was read (`TryOnPlan`).
+                        fit: piece.fit.flatMap(Fit.init(rawValue:))
                     )
                 } catch {
                     throw TryOnRunnerError.invalidSet("\(outfit.id): the \(piece.role)'s picture can't be read")
                 }
             }
-            let listed = pieces.map { "\($0.role.rawValue) \($0.jpeg.count / 1024) KB" }.joined(separator: ", ")
+            let listed = pieces.map { piece in
+                let fit = piece.fit.map { " (\($0.rawValue))" } ?? ""
+                return "\(piece.role.rawValue)\(fit) \(piece.jpeg.count / 1024) KB"
+            }.joined(separator: ", ")
             say("  \(outfit.id): \(listed)")
             return .success(pieces)
         } catch let error as TryOnRunnerError {

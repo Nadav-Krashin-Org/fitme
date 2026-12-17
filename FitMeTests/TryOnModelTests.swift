@@ -69,7 +69,7 @@ struct TryOnModelTests {
     @Test func aPictureForTheSameOutfitIsShownThoughAPiecesPictureChangedMeanwhile() async {
         var pictures = stage.pictures
         pictures["tee"] = TryOnFixtures.cutout(width: 230, height: 150)
-        let changed = TryOnInputs(outfit: stage.outfit, pictures: pictures, studio: ["tee"])
+        let changed = TryOnInputs(outfit: stage.outfit, pictures: pictures, kinds: ["tee": .studio])
         let box = TryOnModelBox()
         let service = stage.service([.picture(drawn)]) { _ in await box.model?.show(changed) }
         let model = await stage.model(service)

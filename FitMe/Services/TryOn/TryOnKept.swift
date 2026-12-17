@@ -31,13 +31,17 @@ struct TryOnKept: Sendable {
     }
 
     /// What a kept picture was drawn from: the photo of the user by its revision and, for each piece in wearing
-    /// order, how it's worn and the picture it's prepared from. A new photo of the user, a piece's new studio photo
-    /// or a swap gives another key, so the button shows again instead of a picture of something else.
+    /// order, how it's worn, its fit and the picture it's prepared from. A new photo of the user, a piece's new studio
+    /// photo, another fit or a swap gives another key, so the button shows again instead of a picture of something
+    /// else.
     static func key(personRevision: String, outfit: Outfit, pictures: [String: Data]) -> String {
         var hash = SHA256()
         hash.update(data: Data(personRevision.utf8))
         for item in outfit.wearingOrder {
-            hash.update(data: Data("|\(TryOnRole(of: item, in: outfit).rawValue):".utf8))
+            // A fit other than regular follows the role, after a "/" neither a role nor a fit has: a regular fit, or
+            // none, hashes as it did before fits, so a picture kept then is still found.
+            let fit = TryOnPiece.fit(of: item).flatMap { $0 == .regular ? nil : "/\($0.rawValue)" } ?? ""
+            hash.update(data: Data("|\(TryOnRole(of: item, in: outfit).rawValue)\(fit):".utf8))
             hash.update(data: Data(SHA256.hash(data: pictures[item.id] ?? Data())))
         }
         return hex(hash.finalize())

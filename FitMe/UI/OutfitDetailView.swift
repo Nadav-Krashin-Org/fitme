@@ -152,9 +152,9 @@ struct OutfitDetailView: View {
             .editorialCanvas()
             .navigationTitle("The outfit")
             .navigationBarTitleDisplayMode(.inline)
-            // Only an outfit made of the closet as it is. One that can be swapped keeps its clothes; a trip day's
-            // (a day, and no swaps here) is rebuilt as its card is, and closes when the card has nothing left to
-            // show. A saved or worn outfit shows what it was.
+            // The pieces follow edits made with the outfit open. One that can be swapped keeps its clothes; a trip
+            // day's (a day, and no swaps here) is rebuilt as its card is, and closes when the card has nothing left
+            // to show. A saved or worn outfit, or the stylist's, keeps every piece it was.
             .onChange(of: records.map { EditableItem($0.item) }) {
                 let closet = Dictionary(records.map { ($0.itemID, $0.item) }) { first, _ in first }
                 if swapping != nil {
@@ -164,6 +164,8 @@ struct OutfitDetailView: View {
                     if outfit.items.isEmpty {
                         dismiss()
                     }
+                } else {
+                    outfit = Self.asSaved(outfit, in: closet)
                 }
             }
             .toolbar {
@@ -350,6 +352,14 @@ extension OutfitDetailView {
     ///   another category since, keeps its place as it was.
     /// - An extra that went to the laundry, was deleted or was filed under another category leaves, so a swap
     ///   doesn't put it back and it never becomes a second hat or one of the clothes.
+    /// A saved, worn or suggested outfit with each piece's tags of today (Nadav, 2026-12-17: a piece made oversized
+    /// still read "Regular fit" here until the outfit was opened again). The same pieces in the same order: one
+    /// deleted, filed under another category since or in the laundry stays as it was.
+    static func asSaved(_ outfit: Outfit, in closet: [String: Item]) -> Outfit {
+        let asFiled = { (was: Item) in closet[was.id].flatMap { $0.category == was.category ? $0 : nil } ?? was }
+        return Outfit(items: (outfit.items + outfit.extras).map(asFiled))
+    }
+
     static func current(_ outfit: Outfit, in closet: [String: Item]) -> Outfit {
         let asFiled = { (was: Item) in closet[was.id].flatMap { $0.category == was.category ? $0 : nil } }
         let clothes = outfit.items.map { asFiled($0) ?? $0 }

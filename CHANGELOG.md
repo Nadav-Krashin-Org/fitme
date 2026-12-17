@@ -5,6 +5,13 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **Try-on draws each piece's fit (FitMe β only).** A piece set to slim, relaxed or oversized is drawn that way, not as
+  it lies flat in its photo; a regular fit is drawn as before. Change a piece's fit and the outfit's old picture gives
+  way to "See it on me" again; set it back and the old picture returns.
+- **An outfit shows a piece's edit at once.** An outfit opened from Saved, Worn or the stylist chat now shows a
+  piece's new fit or tags while it's open, not only after it's opened again.
+- **Try-on advice fits the photo (FitMe β only).** When a piece already shows its studio photo, the note no longer
+  asks for one: it suggests trying again, or showing the studio photo the piece has but isn't showing.
 - **Try-on is easier to find, zoom and keep (FitMe β only).** "See it on me" is now a small button right under the
   outfit's collage, where the picture then appears. Leave the outfit while you're being dressed and come back: it shows the
   wait, not the button, and the picture arrives by itself. Tap the picture to pinch or double-tap in, and "Save to

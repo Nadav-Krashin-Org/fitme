@@ -6,9 +6,12 @@ import Testing
 /// "what came out with a small note about what came out not the best").
 struct TryOnPictureNoteTests {
     private let pieces = [
-        TryOnPieceName(name: "White Tee", showsStudio: false),
-        TryOnPieceName(name: "Band Hoodie", showsStudio: false),
-        TryOnPieceName(name: "Black Jeans", showsStudio: true),
+        TryOnPieceName(name: "White Tee", picture: .own),
+        TryOnPieceName(name: "Band Hoodie", picture: .own),
+        TryOnPieceName(name: "Black Jeans", picture: .studio),
+        TryOnPieceName(name: "Navy Quarter Zip", picture: .studioNotShown),
+        TryOnPieceName(name: "Linen Shirt", picture: .shopPhoto),
+        TryOnPieceName(name: "Grey Joggers", picture: .studioNotShown),
     ]
 
     private func note(_ findings: [TryOnFinding]) -> String? {
@@ -27,9 +30,54 @@ struct TryOnPictureNoteTests {
         #expect(note([wrong(2)]) == "The band hoodie didn't come out quite right. A studio photo of it can help.")
     }
 
-    /// Its picture already is its studio photo: making one is no advice.
-    @Test func aPieceDrawnWrongFromItsStudioPhotoIsNamedAlone() {
-        #expect(note([wrong(3)]) == "The black jeans didn't come out quite right.")
+    /// Its picture already is its studio photo: making one is no advice, and trying again is all there is.
+    @Test func aPieceDrawnWrongFromItsStudioPhotoIsToldToTryAgain() {
+        #expect(note([wrong(3)]) == "The black jeans didn't come out quite right. Trying again may draw it better.")
+    }
+
+    /// Nadav (2026-12-17): "it told me i should make it a studio photo (but is already is)". It has one, and the
+    /// closet shows his own photo instead: the advice is to show it.
+    @Test func aPieceWithAStudioPhotoNotShownIsToldToShowIt() {
+        #expect(note([wrong(4)]) ==
+            "The navy quarter zip didn't come out quite right. Showing its studio photo can help.")
+        #expect(note([wrong(6), wrong(4)]) == "The navy quarter zip and grey joggers didn't come out quite right. " +
+            "Showing their studio photos can help.")
+    }
+
+    /// Only some of the pieces have a studio photo to show: the advice names them.
+    @Test func theAdviceToShowAStudioPhotoNamesThePiecesItsFor() {
+        #expect(note([wrong(3), wrong(4)]) == "The black jeans and navy quarter zip didn't come out quite right. " +
+            "Showing the studio photo of the navy quarter zip can help.")
+        #expect(note([wrong(4), wrong(5), wrong(6)]) == "The navy quarter zip, linen shirt and grey joggers didn't " +
+            "come out quite right. Showing the studio photos of the navy quarter zip and grey joggers can help.")
+    }
+
+    /// A piece without a studio photo and one with a studio photo not shown: one sentence for both.
+    @Test func makingOneAndShowingOneAreSaidTogether() {
+        #expect(note([wrong(1), wrong(4)]) == "The white tee and navy quarter zip didn't come out quite right. " +
+            "A studio photo of the white tee can help, and so can showing the studio photo of the navy quarter zip.")
+        #expect(note([wrong(6), wrong(1)]) == "The white tee and grey joggers didn't come out quite right. " +
+            "A studio photo of the white tee can help, and so can showing the studio photo of the grey joggers.")
+        #expect(note([wrong(1), wrong(2), wrong(3), wrong(4), wrong(6)]) == "The white tee, band hoodie, black " +
+            "jeans, navy quarter zip and grey joggers didn't come out quite right. Studio photos of the white tee " +
+            "and band hoodie can help, and so can showing the studio photos of the navy quarter zip and grey joggers.")
+    }
+
+    /// A shop's photo is clean enough already: no studio photo is offered for it.
+    @Test func aPieceFromAShopPhotoIsToldToTryAgain() {
+        #expect(note([wrong(5)]) == "The linen shirt didn't come out quite right. Trying again may draw it better.")
+        #expect(note([wrong(5), wrong(3)]) ==
+            "The black jeans and linen shirt didn't come out quite right. Trying again may draw it better.")
+        #expect(note([wrong(5), wrong(1)]) ==
+            "The white tee and linen shirt didn't come out quite right. A studio photo of the white tee can help.")
+    }
+
+    /// What was left out comes first, whatever the pictures of the pieces drawn wrong.
+    @Test func aPieceLeftOutTakesTheAdvicesPlaceWhateverThePicture() {
+        #expect(note([missing(1), wrong(4)]) ==
+            "The navy quarter zip didn't come out quite right. Google left out the white tee.")
+        #expect(note([missing(1), wrong(3)]) ==
+            "The black jeans didn't come out quite right. Google left out the white tee.")
     }
 
     /// Said as who left it out, so a plural name reads right too ("The black jeans is missing" didn't).
@@ -40,9 +88,9 @@ struct TryOnPictureNoteTests {
 
     @Test func severalPiecesDrawnWrongAreNamedTogetherInTheRequestsOrderWithTheAdviceOnce() {
         #expect(note([wrong(2), wrong(1)]) ==
-            "The white tee and band hoodie didn't come out quite right. A studio photo of them can help.")
+            "The white tee and band hoodie didn't come out quite right. Studio photos of them can help.")
         #expect(note([wrong(3), wrong(1), wrong(2)]) == "The white tee, band hoodie and black jeans didn't come out " +
-            "quite right. A studio photo of the white tee and band hoodie can help.")
+            "quite right. Studio photos of the white tee and band hoodie can help.")
     }
 
     @Test func severalPiecesLeftOutAreNamedTogether() {
@@ -72,9 +120,10 @@ struct TryOnPictureNoteTests {
     }
 
     /// No piece named, or a number the request's pieces don't have: the outfit is said, never a wrong name.
-    @Test(arguments: [nil, 0, -1, 4, Int.min, Int.max] as [Int?])
+    @Test(arguments: [nil, 0, -1, 7, Int.min, Int.max] as [Int?])
     func aFindingWithNoPieceItCanNameSpeaksOfTheOutfit(piece: Int?) {
-        #expect(note([wrong(piece)]) == "Part of the outfit didn't come out quite right.")
+        #expect(note([wrong(piece)]) ==
+            "Part of the outfit didn't come out quite right. Trying again may draw it better.")
         #expect(note([missing(piece)]) == "Google left out part of the outfit.")
     }
 
@@ -82,6 +131,8 @@ struct TryOnPictureNoteTests {
     @Test func aNamedPieceIsSaidOnceAndInPlaceOfThePartOfTheOutfit() {
         #expect(note([wrong(nil), wrong(2), wrong(2), wrong(7)]) ==
             "The band hoodie didn't come out quite right. A studio photo of it can help.")
+        #expect(note([wrong(nil), wrong(3)]) ==
+            "The black jeans didn't come out quite right. Trying again may draw it better.")
     }
 
     @Test func nothingAboutAPieceHasNoNote() {

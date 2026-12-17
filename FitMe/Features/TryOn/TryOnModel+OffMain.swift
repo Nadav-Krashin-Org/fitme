@@ -23,7 +23,7 @@ extension TryOnModel {
         guard let person = photo.load() else { throw TryOnFailure.NoPhotoOfUser() }
         // FitMe never sends a picture with a face in it but the user's own photo. A studio photo is the piece alone,
         // drawn by Google; any other cutout can hold part of whoever wore the piece.
-        for item in inputs.outfit.wearingOrder where !inputs.studio.contains(item.id) {
+        for item in inputs.outfit.wearingOrder where inputs.kind(of: item) != .studio {
             guard let picture = inputs.pictures[item.id], await isFaceFree(picture) else {
                 throw TryOnFailure.UnusablePiece(name: item.name)
             }

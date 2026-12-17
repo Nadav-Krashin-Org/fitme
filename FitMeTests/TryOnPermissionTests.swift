@@ -146,7 +146,7 @@ struct TryOnPermissionTests {
     @Test func everyPictureButAStudioPhotoIsCheckedForFaces() async {
         let service = stage.service([.picture(drawn)])
         let model = await stage.model(service)
-        await model.show(TryOnInputs(outfit: stage.outfit, pictures: stage.pictures, studio: ["jeans"]))
+        await model.show(TryOnInputs(outfit: stage.outfit, pictures: stage.pictures, kinds: ["jeans": .studio]))
 
         await model.seeItOnMe()
 
@@ -171,7 +171,7 @@ struct TryOnPermissionTests {
         )
 
         #expect(inputs.pictures == [cutOut.itemID: cutout, drawn.itemID: studio])
-        #expect(inputs.studio == [drawn.itemID])
+        #expect(inputs.kinds == [onlyPhoto.itemID: .own, cutOut.itemID: .own, drawn.itemID: .studio])
     }
 
     /// Too many pieces (no outfit has that many) or too much to send: asking again would fail again.

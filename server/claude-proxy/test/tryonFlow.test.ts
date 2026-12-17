@@ -917,6 +917,31 @@ describe("a try-on attempt", () => {
     expect(proxy.totals()["2026-12-10"]).toMatchObject({ requests: { tryon: 2 }, tryon_pickups: 1, tryon_images: 2 });
   });
 
+  it("held with a fit is picked up with that fit, and refused with another", async () => {
+    const withFit = (fit: string) => ({
+      ...asked,
+      pieces: [{ ...asked.pieces[0], fit }, asked.pieces[1], asked.pieces[2]],
+    });
+    const proxy = server(config());
+    const first = await proxy.fetch(tryOn(withFit("oversized")));
+    expect(first.status).toBe(200);
+    const text = await first.text();
+    await proxy.untilWaiting();
+    proxy.timeUp();
+    await proxy.afterReplies();
+
+    const same = await proxy.fetch(tryOn(withFit("oversized")));
+    expect(same.status).toBe(200);
+    expect(await same.text()).toBe(text);
+    const other = await proxy.fetch(tryOn(withFit("slim")));
+    expect(other.status).toBe(409);
+    expect(await errorType(other)).toBe("attempt_mismatch");
+    const none = await proxy.fetch(tryOn());
+    expect(none.status).toBe(409);
+    expect(await errorType(none)).toBe("attempt_mismatch");
+    expect(proxy.deps.tryOn?.call).toHaveBeenCalledTimes(1);
+  });
+
   it("held is served while paused and past today's caps", async () => {
     const proxy = server(config());
     const first = await heldTryOn(proxy);
@@ -958,6 +983,7 @@ describe("a try-on attempt", () => {
     ["piece", { pieces: [{ image: jpeg(700, 768), role: "top" }, asked.pieces[1], asked.pieces[2]] }],
     ["role", { pieces: [{ image: tee, role: "underTop" }, asked.pieces[1], asked.pieces[2]] }],
     ["outfit", { pieces: [asked.pieces[0]] }],
+    ["fit", { pieces: [{ ...asked.pieces[0], fit: "oversized" }, asked.pieces[1], asked.pieces[2]] }],
   ])("is refused for another %s, taking no use", async (_, changed) => {
     const proxy = server(config());
     await heldTryOn(proxy);

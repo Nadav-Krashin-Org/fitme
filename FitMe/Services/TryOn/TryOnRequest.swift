@@ -19,9 +19,18 @@ enum TryOnRole: String, Sendable, CaseIterable {
         default: self = TryOnRole(rawValue: item.category.rawValue) ?? .accessory
         }
     }
+
+    /// The clothes: the roles the proxy takes a fit with (`fittedRoles` in `server/claude-proxy/src/tryon.ts`).
+    var takesFit: Bool {
+        switch self {
+        case .underTop, .top, .onePiece, .layer, .outerLayer, .bottom: true
+        case .shoes, .bag, .hat, .scarf, .belt, .watch, .jewelry, .accessory: false
+        }
+    }
 }
 
-/// One piece as it's sent: its picture on white, and how it's worn. No name: a name is text the owner typed.
+/// One piece as it's sent: its picture on white, how it's worn and, for clothes, how it's cut. No name: a name is
+/// text the owner typed.
 struct TryOnPiece: Sendable, Equatable {
     /// The long side of a piece's picture, in pixels. The proxy takes up to 1,024.
     static let side = 768
@@ -33,15 +42,27 @@ struct TryOnPiece: Sendable, Equatable {
 
     let jpeg: Data
     let role: TryOnRole
+    /// Only for clothes (`ItemCategory.hasFit`): the drawing copies the shape in the piece's picture otherwise, and
+    /// an oversized piece photographed flat came out as any other.
+    var fit: Fit?
+
+    /// What `item` is sent with: its fit when it's clothing, none for shoes and the extras.
+    static func fit(of item: Item) -> Fit? {
+        item.category.hasFit ? item.fit : nil
+    }
 
     /// The same piece encoded again at a lower quality: smaller, a little less detail.
     func reencoded(quality: Double) throws -> TryOnPiece {
-        try TryOnPiece(jpeg: ImagePipeline.encode(ImagePipeline.decode(jpeg), as: .jpeg, quality: quality), role: role)
+        try TryOnPiece(
+            jpeg: ImagePipeline.encode(ImagePipeline.decode(jpeg), as: .jpeg, quality: quality),
+            role: role,
+            fit: fit
+        )
     }
 
     /// `image` (a cutout with a see-through background, or a photo) as the proxy takes it: upright, on white, the
     /// long side at most 768 pixels, a JPEG.
-    static func prepared(from image: Data, role: TryOnRole) throws -> TryOnPiece {
+    static func prepared(from image: Data, role: TryOnRole, fit: Fit? = nil) throws -> TryOnPiece {
         let upright = try ImagePipeline.orientedImage(from: image, maxPixels: side)
         guard let context = ImagePipeline.rgbaContext(width: upright.width, height: upright.height) else {
             throw ImagePipelineError.encodingFailed
@@ -52,7 +73,7 @@ struct TryOnPiece: Sendable, Equatable {
         context.fill(whole)
         context.draw(upright, in: whole)
         guard let flat = context.makeImage() else { throw ImagePipelineError.encodingFailed }
-        return try TryOnPiece(jpeg: ImagePipeline.encode(flat, as: .jpeg, quality: quality), role: role)
+        return try TryOnPiece(jpeg: ImagePipeline.encode(flat, as: .jpeg, quality: quality), role: role, fit: fit)
     }
 }
 
@@ -98,7 +119,8 @@ struct TryOnRequest: Sendable, Equatable {
         self.pieces = fitted
     }
 
-    /// The outfit's pieces in wearing order, each with its role and its picture from `image`: the cutout the closet
+    /// The outfit's pieces in wearing order, each with its role, its fit when it's clothing, and its picture from
+    /// `image`: the cutout the closet
     /// shows (the studio photo once there is one). Never the photo a piece was cut from, which can show its wearer;
     /// the caller has looked at every cutout that isn't a studio photo for faces (`TryOnModel`).
     static func pieces(of outfit: Outfit, image: (Item) -> Data?) throws -> [TryOnPiece] {
@@ -108,7 +130,11 @@ struct TryOnRequest: Sendable, Equatable {
             let missing = TryOnRequestError.noPhoto(itemID: item.id, name: item.name)
             guard let picture = image(item) else { throw missing }
             do {
-                return try TryOnPiece.prepared(from: picture, role: TryOnRole(of: item, in: outfit))
+                return try TryOnPiece.prepared(
+                    from: picture,
+                    role: TryOnRole(of: item, in: outfit),
+                    fit: TryOnPiece.fit(of: item)
+                )
             } catch {
                 throw missing
             }
@@ -128,7 +154,8 @@ struct TryOnAttempt: Sendable, Equatable {
         self.request = request
     }
 
-    /// What's posted: the photo, each piece with its role, this attempt's id and the ask for the check. No names.
+    /// What's posted: the photo, each piece with its role and any fit, this attempt's id and the ask for the check. No
+    /// names.
     /// The same bytes every time.
     func body() throws -> Data {
         try TryOnRequest.body(person: request.person, pieces: request.pieces, attempt: id)
@@ -139,6 +166,8 @@ extension TryOnRequest {
     private struct BodyPiece: Encodable {
         let image: String
         let role: String
+        /// Left out when nil, as the proxy before fits took a piece: exactly an image and a role.
+        let fit: String?
     }
 
     private struct Body: Encodable {
@@ -156,7 +185,9 @@ extension TryOnRequest {
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
         return try encoder.encode(Body(
             person: person.base64EncodedString(),
-            pieces: pieces.map { BodyPiece(image: $0.jpeg.base64EncodedString(), role: $0.role.rawValue) },
+            pieces: pieces.map {
+                BodyPiece(image: $0.jpeg.base64EncodedString(), role: $0.role.rawValue, fit: $0.fit?.rawValue)
+            },
             attempt: attempt,
             check: true
         ))
@@ -166,7 +197,7 @@ extension TryOnRequest {
     /// counted on a body with empty pictures and an id as long as any attempt's.
     static func bodySize(person: Data, pieces: [TryOnPiece]) -> Int {
         let base64 = { (data: Data) in (data.count + 2) / 3 * 4 }
-        let empty = pieces.map { TryOnPiece(jpeg: Data(), role: $0.role) }
+        let empty = pieces.map { TryOnPiece(jpeg: Data(), role: $0.role, fit: $0.fit) }
         let around = (try? body(person: Data(), pieces: empty, attempt: UUID().uuidString).count) ?? 0
         return around + base64(person) + pieces.map { base64($0.jpeg) }.reduce(0, +)
     }

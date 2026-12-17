@@ -30,7 +30,7 @@ struct TryOnStaleTests {
     @Test func aSlowReadOfTheKeptPictureDoesNotWipeAFreshPicture() async {
         var pictures = stage.pictures
         pictures["tee"] = TryOnFixtures.cutout(width: 230, height: 150)
-        let changed = TryOnInputs(outfit: stage.outfit, pictures: pictures, studio: ["tee"])
+        let changed = TryOnInputs(outfit: stage.outfit, pictures: pictures, kinds: ["tee": .studio])
         let started = AsyncStream<Void>.makeStream()
         let release = AsyncStream<Void>.makeStream()
         let box = TryOnModelBox()
