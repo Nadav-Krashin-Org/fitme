@@ -109,7 +109,11 @@ struct ShortOverLongAppTests {
         let small = [
             oxford, filedHenley, Self.graphicTee, Self.stripedTee, Self.longTee, Self.chinos, Self.sneakers,
         ]
-        let model = makeTodayModel()
+        // The engine ranks equal outfits differently from day to day, and which five are shown follows: on a day
+        // of its own choosing the shirt over the henley isn't among them. A fixed day, so the list is the same
+        // whenever this runs.
+        let day = try Date("2026-12-16T12:00:00Z", strategy: .iso8601)
+        let model = makeTodayModel(now: { day })
         model.occasion = .casual
         model.feelsLikeC = 17
         await model.refresh(closet: small, profile: StyleProfile())

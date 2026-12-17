@@ -54,6 +54,8 @@ struct OutfitDetailView: View {
     @State private var addingKind: ItemCategory?
     /// "See it on me": only where try-on shows and this build can draw one.
     @State private var tryOn: TryOnModel?
+    /// The scrolling area's size: a try-on's picture is sized from it.
+    @State private var room = CGSize.zero
 
     init(
         outfit: Outfit,
@@ -77,7 +79,13 @@ struct OutfitDetailView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    OutfitLook(outfit: outfit, image: { recordsByID[$0]?.cutout }, height: 280)
+                    if let tryOn, dependencies.tryOnStyle == .b {
+                        TryOnOnMe(model: tryOn, width: room.width - 2 * Theme.gutter, height: 280) {
+                            OutfitLook(outfit: outfit, image: { recordsByID[$0]?.cutout }, height: 280)
+                        }
+                    } else {
+                        OutfitLook(outfit: outfit, image: { recordsByID[$0]?.cutout }, height: 280)
+                    }
                     VStack(alignment: .leading, spacing: 8) {
                         if let occasion {
                             Badge(text: occasion.title, tint: Theme.tint(for: occasion))
@@ -105,11 +113,11 @@ struct OutfitDetailView: View {
                         }
                     }
                     if let tryOn {
-                        // Above the pieces: under eight rows of them nobody finds it. The outfit as it is now,
-                        // so a swap shows that outfit's picture or the button.
+                        // Above the pieces: under eight rows of them nobody finds it.
                         TryOnSection(
                             model: tryOn,
-                            inputs: TryOnInputs(outfit: outfit, records: recordsByID),
+                            style: dependencies.tryOnStyle,
+                            room: CGSize(width: room.width - 2 * Theme.gutter, height: room.height),
                             close: { dismiss() }
                         )
                     }
@@ -144,6 +152,13 @@ struct OutfitDetailView: View {
                 }
                 .padding(Theme.gutter)
             }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { room = $0 }
+            // The outfit as it is now, so a swap shows that outfit's picture or the button.
+            .modifier(TryOnHost(
+                model: tryOn,
+                inputs: TryOnInputs(outfit: outfit, records: recordsByID),
+                style: dependencies.tryOnStyle
+            ))
             .editorialCanvas()
             .navigationTitle("The outfit")
             .navigationBarTitleDisplayMode(.inline)

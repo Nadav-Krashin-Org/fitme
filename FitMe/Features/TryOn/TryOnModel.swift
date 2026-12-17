@@ -45,6 +45,8 @@ final class TryOnModel {
     private(set) var state: State = .offer
     /// Try-on's own question is up.
     private(set) var isAskingPermission = false
+    /// What the check on the phone warned of when the photo of the user was kept.
+    private(set) var photoWarnings: [BodyPhotoWarning] = []
 
     private let renderer: any TryOnRendering
     private let photo: BodyPhoto
@@ -102,6 +104,12 @@ final class TryOnModel {
         self.pause = pause
         self.now = now
         self.locale = locale
+    }
+
+    /// The feet are cut off in the photo and the outfit shown has shoes: they'll be drawn from a guess, which is
+    /// said before the try-on is asked for, not found out from the picture.
+    var guessesShoes: Bool {
+        photoWarnings.contains(.feetCutOff) && inputs?.outfit.shoes != nil
     }
 
     /// Whether Allow can be pressed on the question: Claude checks every picture, so it has to be on.
@@ -327,6 +335,7 @@ final class TryOnModel {
     private func took(_ read: TryOnKeptRead) {
         lastRead = read.asked
         seenKept = read.picture
+        photoWarnings = read.warnings
         // An attempt holds the photo it was built from: those of a photo since replaced or deleted can never be
         // asked again, and aren't kept for the app's life. A photo that can't be read now (the phone is locked)
         // isn't known to be another.
@@ -365,7 +374,7 @@ final class TryOnModel {
             isAskingPermission = true
             return
         }
-        show(.failed(TryOnFailure(error, now: now(), locale: locale)))
+        show(.failed(TryOnFailure(error, pieces: prepared.pieces, now: now(), locale: locale)))
     }
 
     /// The picture kept for the outfit on screen, or the button.
@@ -405,7 +414,11 @@ final class TryOnModel {
         return TryOnPrepared(
             attempt: TryOnAttempt(for: request),
             outfit: inputs.outfit.compositionID,
-            key: TryOnKept.key(personRevision: person.revision, outfit: inputs.outfit, pictures: inputs.pictures)
+            key: TryOnKept.key(personRevision: person.revision, outfit: inputs.outfit, pictures: inputs.pictures),
+            // In the order the request's pieces are in (`TryOnRequest.pieces`): the check numbers them by it.
+            pieces: inputs.outfit.wearingOrder.map {
+                TryOnPieceName(name: $0.name, showsStudio: inputs.studio.contains($0.id))
+            }
         )
     }
 }

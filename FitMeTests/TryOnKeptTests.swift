@@ -158,46 +158,6 @@ struct TryOnKeptTests {
         #expect(model.state == .offer)
     }
 
-    // MARK: What a failure says
-
-    @Test func eachFailureSaysItsWords() {
-        let says = { (error: TryOnError) in
-            TryOnFailure(error, now: Date(timeIntervalSince1970: 1_797_500_000), locale: Locale(identifier: "en_GB"))
-        }
-        let again = TryOnFailure.Action.tryAgain
-        #expect(says(.rejected(remaining: 3)) == TryOnFailure(
-            message: "That one didn't come out right.",
-            action: again
-        ))
-        for error in [TryOnError.unchecked(remaining: 3), .noPicture, .gone, .photoChanged, .unreadable] {
-            #expect(says(error) == TryOnFailure(message: "Couldn't make it this time.", action: again))
-        }
-        #expect(says(.failed(status: 502, type: nil)) == TryOnFailure(
-            message: "Couldn't make it this time.",
-            action: again
-        ))
-        // The request itself was refused (too large, say): it would be again.
-        #expect(says(.failed(status: 413, type: "request_too_large")).action == nil)
-        #expect(says(.failed(status: 413, type: nil)).message == "Couldn't make it this time.")
-        #expect(says(.busyToday) == TryOnFailure(message: "Try-on is busy today. Try again tomorrow.", action: nil))
-        #expect(says(.noConnection) == TryOnFailure(message: "No connection.", action: again))
-        #expect(says(.paused) == TryOnFailure(message: "FitMe's AI is paused for now. Try again later.", action: nil))
-        #expect(says(.unavailable) == TryOnFailure(message: "Try-on isn't available right now.", action: nil))
-    }
-
-    /// The proxy's month is UTC's: on New Year's Eve in the evening, west of Greenwich, it's still "1 January".
-    @Test(arguments: [
-        ("2026-12-17T10:00:00Z", "1 January"), ("2026-12-31T23:30:00Z", "1 January"),
-        ("2027-01-01T00:30:00Z", "1 February"), ("2026-06-30T12:00:00Z", "1 July"),
-    ])
-    func theMonthsTryOnsComeBackOnTheFirstOfTheNext(now: String, day: String) throws {
-        let date = try Date(now, strategy: .iso8601)
-
-        let failure = TryOnFailure(.monthUsed, now: date, locale: Locale(identifier: "en_GB"))
-
-        #expect(failure == TryOnFailure(message: "You've used this month's 30 try-ons. More on \(day).", action: nil))
-    }
-
     // MARK: The stage
 
     @Test func theStagesOutcomeIsReadFromTheLaunchArguments() {
@@ -208,10 +168,10 @@ struct TryOnKeptTests {
         #expect(ScreenshotTryOn.outcome(in: ["FitMe", "-FitMeTryOn"]) == nil)
     }
 
-    /// The stage's drawn figure passes for a photo of the user, so the stage can keep it through `BodyPhoto`.
+    /// The stage's picture passes for a photo of the user, so the stage can keep it through `BodyPhoto`.
     @Test func theStagesFigureCanBeKeptAsThePhoto() throws {
         let store = try BodyPhoto(root: TryOnFixtures.folder())
-        try store.save(ScreenshotTryOn.figure(on: .systemGray))
+        try store.save(ScreenshotTryOn.figure())
         #expect(store.load() != nil)
     }
 }

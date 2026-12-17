@@ -245,7 +245,8 @@ func makeTodayModel(
     calendar: FakeCalendar = .init(),
     units: TemperatureUnitModel = fixedTemperatureUnit(.celsius),
     anchor: Item? = nil,
-    search: TodayModel.Search? = nil
+    search: TodayModel.Search? = nil,
+    now: @escaping () -> Date = { .now }
 ) -> TodayModel {
     TodayModel(
         generator: OutfitGenerator(),
@@ -254,7 +255,8 @@ func makeTodayModel(
         calendar: calendar,
         units: units,
         anchor: anchor,
-        search: search
+        search: search,
+        now: now
     )
 }
 

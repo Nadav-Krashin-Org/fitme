@@ -102,6 +102,11 @@ struct TryOnModelFixture {
         TryOnInputs(outfit: outfit, pictures: pictures)
     }
 
+    /// The pieces as a try-on sends them, by name: none of them shown by a studio photo.
+    var pieceNames: [TryOnPieceName] {
+        outfit.wearingOrder.map { TryOnPieceName(name: $0.name, showsStudio: false) }
+    }
+
     func service(
         _ script: [ScriptedTryOn.Answer],
         beforeAnswer: @escaping @Sendable (Int) async -> Void = { _ in },
@@ -168,6 +173,17 @@ final class FaceCheck: Sendable {
                 $0.checked.append(picture)
                 return !$0.faces.contains(picture)
             }
+        }
+    }
+}
+
+extension TryOnModel {
+    /// What the model shows in place of a picture, if it does.
+    var failure: TryOnFailure? {
+        if case let .failed(failure) = state {
+            failure
+        } else {
+            nil
         }
     }
 }

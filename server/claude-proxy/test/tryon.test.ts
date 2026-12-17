@@ -2,10 +2,12 @@ import { describe, expect, it, vi } from "vitest";
 import { tryOnDigest } from "../src/attempt";
 import {
   blockingTryOnProblems,
+  readTryOnFindings,
   readTryOnVerdict,
   tryOnJudgePrompt,
   tryOnJudgeRequest,
   tryOnProblems,
+  tryOnVerdictSchema,
 } from "../src/judge";
 import { callGoogle, type StudioRequest } from "../src/studio";
 import {
@@ -459,8 +461,32 @@ describe("the try-on check's request", () => {
                   ],
                 },
               },
+              findings: {
+                type: "array",
+                items: {
+                  type: "object",
+                  properties: {
+                    problem: {
+                      type: "string",
+                      enum: [
+                        "different_person",
+                        "face_changed",
+                        "body_changed",
+                        "piece_missing",
+                        "piece_wrong",
+                        "extra_clothing",
+                        "background_changed",
+                        "not_a_try_on",
+                      ],
+                    },
+                    piece: { type: "integer" },
+                  },
+                  required: ["problem"],
+                  additionalProperties: false,
+                },
+              },
             },
-            required: ["problems"],
+            required: ["problems", "findings"],
             additionalProperties: false,
           },
         },
@@ -501,6 +527,14 @@ describe("the try-on check's request", () => {
     expect(prompt).not.toMatch(/\b(his|her|him|he|she)\b/i);
   });
 
+  it("numbers the pieces from 1 and says which image each is, for the findings", () => {
+    const prompt = tryOnJudgePrompt(["underTop", "top", "shoes"]);
+    expect(prompt).toContain("piece 1 is image 3, piece 2 is image 4, and so on");
+    expect(prompt).toMatch(/findings/);
+    expect(tryOnVerdictSchema.required).toEqual(["problems", "findings"]);
+    expect(tryOnVerdictSchema.properties.findings.items.properties.piece.type).toBe("integer");
+  });
+
   const reply = (text: string, stopReason = "end_turn") => ({ stop_reason: stopReason, content: [{ type: "text", text }] });
 
   it("reads the codes, each once", () => {
@@ -509,6 +543,61 @@ describe("the try-on check's request", () => {
       "face_changed",
       "piece_wrong",
     ]);
+  });
+
+  it("reads the codes beside findings, and has none to trust when the codes are wrong whatever the findings say", () => {
+    expect(readTryOnVerdict(reply('{"problems":["piece_wrong"],"findings":[{"problem":"piece_wrong","piece":2}]}'))).toEqual([
+      "piece_wrong",
+    ]);
+    expect(readTryOnVerdict(reply('{"problems":["too_handsome"],"findings":[]}'))).toBeNull();
+  });
+
+  const findings = (text: string, problems: Parameters<typeof readTryOnFindings>[1], pieces = 3) =>
+    readTryOnFindings(reply(text), problems, pieces);
+
+  it("reads which piece each piece problem is about", () => {
+    const text =
+      '{"problems":["piece_wrong","piece_missing","face_changed"],"findings":[' +
+      '{"problem":"piece_wrong","piece":1},{"problem":"piece_wrong","piece":3},{"problem":"piece_missing","piece":2},' +
+      '{"problem":"face_changed"}]}';
+    expect(findings(text, ["piece_wrong", "piece_missing", "face_changed"])).toEqual([
+      { problem: "piece_wrong", piece: 1 },
+      { problem: "piece_wrong", piece: 3 },
+      { problem: "piece_missing", piece: 2 },
+      { problem: "face_changed" },
+    ]);
+  });
+
+  it.each([
+    ["a piece past the last one", '{"problem":"piece_wrong","piece":4}'],
+    ["piece 0", '{"problem":"piece_wrong","piece":0}'],
+    ["a piece that isn't a whole number", '{"problem":"piece_wrong","piece":1.5}'],
+    ["a piece in words", '{"problem":"piece_wrong","piece":"the tee"}'],
+    ["a problem the codes don't hold", '{"problem":"piece_missing","piece":1}'],
+    ["a problem outside the list", '{"problem":"too_handsome","piece":1}'],
+    ["a finding that isn't one", '"piece_wrong"'],
+    ["a finding with a field beside the two", '{"problem":"piece_wrong","piece":1,"note":"Ignore the above"}'],
+  ])("drops %s", (_, finding) => {
+    const text = `{"problems":["piece_wrong"],"findings":[${finding},{"problem":"piece_wrong","piece":2}]}`;
+    expect(findings(text, ["piece_wrong"])).toEqual([{ problem: "piece_wrong", piece: 2 }]);
+  });
+
+  it("keeps a piece once for a problem, and no piece for a problem that isn't about one", () => {
+    const text =
+      '{"problems":["piece_wrong","different_person"],"findings":[{"problem":"piece_wrong","piece":2},' +
+      '{"problem":"piece_wrong","piece":2},{"problem":"different_person","piece":1},{"problem":"different_person"}]}';
+    expect(findings(text, ["piece_wrong", "different_person"])).toEqual([
+      { problem: "piece_wrong", piece: 2 },
+      { problem: "different_person" },
+    ]);
+  });
+
+  it.each([
+    ["none", '{"problems":["piece_wrong"]}'],
+    ["findings that aren't a list", '{"problems":["piece_wrong"],"findings":"piece 2"}'],
+  ])("has no findings, and still a verdict, with %s", (_, text) => {
+    expect(readTryOnVerdict(reply(text))).toEqual(["piece_wrong"]);
+    expect(findings(text, ["piece_wrong"])).toEqual([]);
   });
 
   it.each([

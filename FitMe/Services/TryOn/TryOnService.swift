@@ -18,10 +18,28 @@ struct TryOnPicture: Sendable, Equatable {
     ]
 }
 
+/// One thing the check found that kept a picture from being shown, as the proxy says it (`blockingTryOnFindings` in
+/// `server/claude-proxy/src/judge.ts`).
+struct TryOnFinding: Equatable, Sendable {
+    enum Problem: String, Sendable {
+        case differentPerson = "different_person"
+        case pieceMissing = "piece_missing"
+        case pieceWrong = "piece_wrong"
+        case notATryOn = "not_a_try_on"
+    }
+
+    let problem: Problem
+    /// Which piece it's about, by its number in the request's own order, from 1. Only on a problem about a piece.
+    var piece: Int?
+}
+
 /// How a try-on ended without a picture: one case for each thing the screen says.
 enum TryOnError: Error, Equatable {
-    /// The check said the picture is wrong (someone else, or not the outfit). Counted: Google drew it.
-    case rejected(remaining: Int?)
+    /// The check said the picture is wrong (someone else, or not the outfit).
+    /// - `findings`: why, when the proxy says (none from a proxy older than the findings).
+    /// - `counted`: whether it took one of the month's try-ons. The proxy gives a refused picture's use back, up to
+    ///   ten times a month. Nil when the proxy didn't say.
+    case rejected(findings: [TryOnFinding] = [], counted: Bool? = nil, remaining: Int?)
     /// The picture was drawn, and the check gave no answer. Counted too.
     case unchecked(remaining: Int?)
     /// Google drew nothing. Not counted.
@@ -128,7 +146,7 @@ struct ProxyTryOn: TryOnRendering {
         do {
             reply = try await signed.post(body, to: endpoint, feature: "tryon", timeout: 90)
         } catch let ClaudeError.api(status, type, _) {
-            throw Self.failure(status: status, type: type, remaining: answered.remaining)
+            throw Self.failure(status: status, type: type, remaining: answered.remaining, refusal: answered.refusal)
         } catch ClaudeError.consentNeeded {
             // The access itself may be gated on Claude's permission (`ConsentGatedAccess`): the same answer.
             throw TryOnError.consentNeeded
@@ -181,9 +199,10 @@ struct ProxyTryOn: TryOnRendering {
     }
 
     /// The proxy's answers (`tryOnResult` in `server/claude-proxy/src/handler.ts`), by status and type.
-    static func failure(status: Int, type: String?, remaining: Int?) -> TryOnError {
+    static func failure(status: Int, type: String?, remaining: Int?, refusal: TryOnRefusal? = nil) -> TryOnError {
         switch (status, type) {
-        case (422, "tryon_rejected"): .rejected(remaining: remaining)
+        case (422, "tryon_rejected"):
+            .rejected(findings: refusal?.findings ?? [], counted: refusal?.counted, remaining: remaining)
         case (502, "tryon_unchecked"): .unchecked(remaining: remaining)
         case (502, "api_error"): .noPicture
         case (429, "allowance_exceeded"): .monthUsed
@@ -197,11 +216,71 @@ struct ProxyTryOn: TryOnRendering {
     }
 }
 
-/// Passes requests on, and keeps how many try-ons the last answer said are left (`x-fitme-remaining`): the proxy says
-/// it in a header, on a picture and on a refusal alike, and `SignedRequest` returns the body alone.
+/// What a 422's body says beside the error: why the check refused the picture, and whether it was counted. Both are
+/// missing from a proxy older than them.
+struct TryOnRefusal: Equatable, Sendable {
+    var findings: [TryOnFinding] = []
+    var counted: Bool?
+}
+
+/// One finding of a refusal as sent.
+private struct TryOnFoundFields: Decodable {
+    let problem: String
+    let piece: Int?
+}
+
+/// One finding, or nothing when it can't be read: a finding of a shape this app doesn't know mustn't take the ones it
+/// does know, or the count, with it.
+private struct TryOnFound: Decodable {
+    let fields: TryOnFoundFields?
+
+    init(from decoder: any Decoder) {
+        // Absent is the meaning: an unreadable finding is one the screen says nothing of.
+        fields = try? TryOnFoundFields(from: decoder)
+    }
+}
+
+/// What a refusal's body adds to the error. The two fields are each read on their own: a wrong one leaves the other.
+private struct TryOnRefusalBody: Decodable {
+    let findings: [TryOnFound]
+    let counted: Bool?
+
+    private enum CodingKeys: String, CodingKey {
+        case findings, counted
+    }
+
+    init(from decoder: any Decoder) throws {
+        let body = try decoder.container(keyedBy: CodingKeys.self)
+        // Absent is the meaning, for both: a proxy from before them sends neither.
+        findings = (try? body.decode([TryOnFound].self, forKey: .findings)) ?? []
+        counted = try? body.decode(Bool.self, forKey: .counted)
+    }
+}
+
+extension TryOnRefusal {
+    /// From the refusal's body. A problem this app doesn't know is left out; a body that isn't a refusal's gives
+    /// nothing, which reads as a refusal with no reason given.
+    init(body: Data) {
+        // Absent is the meaning: an old proxy sends neither field, and the screen then says what it always did.
+        guard let body = try? JSONDecoder().decode(TryOnRefusalBody.self, from: body) else { return }
+        findings = body.findings.compactMap(\.fields).compactMap { finding in
+            TryOnFinding.Problem(rawValue: finding.problem).map { TryOnFinding(problem: $0, piece: finding.piece) }
+        }
+        counted = body.counted
+    }
+}
+
+/// Passes requests on, and keeps what `SignedRequest` drops from the last answer: how many try-ons are left
+/// (`x-fitme-remaining`, which the proxy says in a header on a picture and on a refusal alike), and what a refusal's
+/// body says beside its error.
 private final class AnswerHeaders: HTTPTransport {
     private let inner: any HTTPTransport
     private let left = OSAllocatedUnfairLock<Int?>(initialState: nil)
+    private let refused = OSAllocatedUnfairLock<TryOnRefusal?>(initialState: nil)
+
+    var refusal: TryOnRefusal? {
+        refused.withLock { $0 }
+    }
 
     init(inner: any HTTPTransport) {
         self.inner = inner
@@ -213,8 +292,11 @@ private final class AnswerHeaders: HTTPTransport {
 
     func send(_ request: URLRequest) async throws -> (Data, URLResponse) {
         let (data, response) = try await inner.send(request)
-        let said = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "x-fitme-remaining").flatMap(Int.init)
+        let answer = response as? HTTPURLResponse
+        let said = answer?.value(forHTTPHeaderField: "x-fitme-remaining").flatMap(Int.init)
         left.withLock { $0 = said }
+        // Only a 422 is a refusal by the check; a picture's body is megabytes and holds nothing to read here.
+        refused.withLock { $0 = answer?.statusCode == 422 ? TryOnRefusal(body: data) : nil }
         return (data, response)
     }
 }

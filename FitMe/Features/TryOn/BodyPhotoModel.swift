@@ -16,8 +16,8 @@ final class BodyPhotoModel {
         case retake(String)
         /// The picked photo will do, perhaps with warnings: not saved until "Use this photo".
         case candidate(BodyPhoto.Prepared, warnings: [BodyPhotoWarning])
-        /// The photo that's kept.
-        case kept(Data)
+        /// The photo that's kept, and what it was warned of when it was.
+        case kept(Data, warnings: [BodyPhotoWarning] = [])
     }
 
     nonisolated static let couldNotCheck = "Couldn't check this photo. Try another one."
@@ -127,9 +127,11 @@ final class BodyPhotoModel {
     /// "Use this photo".
     func use() {
         // Like `picked`: nothing is kept once try-on is off, even a photo checked while it was on.
-        guard mayAdd, case let .candidate(prepared, _) = state else { return }
+        guard mayAdd, case let .candidate(prepared, warnings) = state else { return }
         do {
-            state = try .kept(store.save(prepared).jpeg)
+            // The warnings are kept with the photo: they're as true of it tomorrow as they are now.
+            let kept = try store.save(prepared, warnings: warnings)
+            state = .kept(kept.jpeg, warnings: kept.warnings)
             failure = nil
             isReplacing = false
         } catch {
@@ -172,7 +174,7 @@ final class BodyPhotoModel {
     }
 
     private func showKept() {
-        state = store.load().map { .kept($0.jpeg) } ?? .tips
+        state = store.load().map { .kept($0.jpeg, warnings: $0.warnings) } ?? .tips
         canDelete = store.hasAnything
     }
 

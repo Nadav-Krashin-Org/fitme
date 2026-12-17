@@ -5,6 +5,21 @@ entries (supersede them instead).
 
 ---
 
+### 2026-12-17: A refused try-on is explained and given back
+
+Nadav's first real try-on was refused with "That one didn't come out right." and no reason. Decided with him:
+- The proxy's 422 keeps its type and message (old apps unchanged) and adds `findings` (the blocking problems, with
+  the piece's 1-based number in the request's order) and `counted`. The app names the piece in one card layout.
+- A picture our own check refuses gives the month's use back, up to 10 a month per ledger identity (install ID on
+  staging, App Attest key on production), in one Durable Object write with settling the attempt. The day's cap and
+  what Google and Claude cost stay counted. Accepted edges: the 7-day marker sweep lets the same attempt ID draw
+  again; a receipt racing the judge leaves the use counted; a token-ledger throw before the refusal settles keeps it.
+- Feet cut off stays a warning, not a refusal (seated or cropped photos would be refused wrongly); with shoes in the
+  outfit the app says the shoes will be guessed.
+- "See it on me" is pinned at the bottom of the outfit screen (Nadav's pick). Two looks for the picture are built,
+  chosen by `-FitMeTryOnStyle a|b` in the screenshot stage; Nadav picks one and the other is deleted.
+- The "Your photo" examples are Nano Banana 3 pictures of an invented person (6 calls, about $0.30).
+
 ### 2026-12-17: Try-on as built: what the plan didn't settle
 
 - **The permission is asked before a photo is added**, not only on the first See it on me: opening "Your photo"

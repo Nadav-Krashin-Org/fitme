@@ -1,11 +1,20 @@
 import Foundation
 import os
 
+/// A piece of a try-on as the screen names it. The request itself carries no names: a name is text the owner typed.
+struct TryOnPieceName: Sendable, Equatable {
+    let name: String
+    /// Its picture is already the studio photo, so "make a studio photo of it" is no advice.
+    let showsStudio: Bool
+}
+
 /// An attempt, and where its picture is kept: the outfit and the key of what it was drawn from.
 struct TryOnPrepared: Sendable, Equatable {
     let attempt: TryOnAttempt
     let outfit: String
     let key: String
+    /// The request's pieces in its own order, to say which one the check found wrong.
+    var pieces: [TryOnPieceName] = []
 }
 
 /// Every try-on attempt that hasn't ended clearly, for as long as the app runs: one store for the whole app, so

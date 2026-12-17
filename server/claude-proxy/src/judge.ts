@@ -168,12 +168,36 @@ export const blockingTryOnProblems: ReadonlySet<TryOnProblem> = new Set([
   "not_a_try_on",
 ]);
 
+/** The problems that are about one piece: only these may name one. */
+const pieceTryOnProblems: ReadonlySet<TryOnProblem> = new Set(["piece_missing", "piece_wrong"]);
+
+/**
+ * One thing the check found. `piece` is the piece's number in the request's own order, from 1, and only on a problem
+ * that is about a piece: the app names the piece by it, so the person knows which one Google got wrong.
+ */
+export interface TryOnFinding {
+  problem: TryOnProblem;
+  piece?: number;
+}
+
 export const tryOnVerdictSchema = {
   type: "object",
   properties: {
     problems: { type: "array", items: { type: "string", enum: [...tryOnProblems] } },
+    findings: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          problem: { type: "string", enum: [...tryOnProblems] },
+          piece: { type: "integer" },
+        },
+        required: ["problem"],
+        additionalProperties: false,
+      },
+    },
   },
-  required: ["problems"],
+  required: ["problems", "findings"],
   additionalProperties: false,
 } as const;
 
@@ -188,6 +212,9 @@ export function tryOnJudgePrompt(roles: TryOnRole[]): string {
       "part of its design: compare it like any other detail.",
     "Check image 2 against the others, and answer with every problem you find. Answer with no problems when it is " +
       "a faithful picture of the person in image 1 wearing the pieces.",
+    "In findings, say each problem again, once for each piece it is about. The pieces are numbered from 1 in the " +
+      "order of their images: piece 1 is image 3, piece 2 is image 4, and so on. Give piece only with piece_missing " +
+      "and piece_wrong, as that piece's number. Every other problem is one finding with no piece.",
     "- different_person: the person in image 2 is not the person in image 1",
     "- face_changed: the same person, but the face differs: the expression (a closed-mouth smile drawn as a grin), " +
       "the eyes, the hair, the beard or the skin tone",
@@ -243,8 +270,54 @@ export function readTryOnVerdict(message: unknown): TryOnProblem[] | null {
   const { problems } = answer as { problems?: unknown };
   if (!Array.isArray(problems)) return null;
   if (!problems.every((code) => typeof code === "string" && tryOnProblemNames.has(code))) return null;
-  if (Object.keys(answer).some((key) => key !== "problems")) return null;
+  if (Object.keys(answer).some((key) => key !== "problems" && key !== "findings")) return null;
   return [...new Set(problems as TryOnProblem[])];
+}
+
+/**
+ * What the check said of each of `problems` (its codes, from `readTryOnVerdict`), for a request of `pieces` pieces.
+ * Only what the proxy can stand behind is kept, and the rest dropped one finding at a time, since the codes alone
+ * already decide whether the picture is shown:
+ * - a finding must be a problem and at most a piece, and its problem one of `problems`
+ * - a piece must be one of the request's, by number from 1, on a problem that is about a piece, and is kept once for
+ *   that problem; on any other problem it's left out
+ * None when the reply has no findings (the check from before they were asked for).
+ */
+export function readTryOnFindings(message: unknown, problems: readonly TryOnProblem[], pieces: number): TryOnFinding[] {
+  const answer = answerOf(message);
+  if (typeof answer !== "object" || answer === null) return [];
+  const { findings } = answer as { findings?: unknown };
+  if (!Array.isArray(findings)) return [];
+  const kept: TryOnFinding[] = [];
+  const seen = new Set<string>();
+  for (const finding of findings as unknown[]) {
+    if (typeof finding !== "object" || finding === null) continue;
+    if (Object.keys(finding).some((key) => key !== "problem" && key !== "piece")) continue;
+    const { problem, piece } = finding as { problem?: unknown; piece?: unknown };
+    const code = problems.find((known) => known === problem);
+    if (!code) continue;
+    const aboutPiece = pieceTryOnProblems.has(code);
+    if (aboutPiece && !(Number.isInteger(piece) && (piece as number) >= 1 && (piece as number) <= pieces)) continue;
+    const read: TryOnFinding = aboutPiece ? { problem: code, piece: piece as number } : { problem: code };
+    const name = `${read.problem}:${read.piece ?? ""}`;
+    if (seen.has(name)) continue;
+    seen.add(name);
+    kept.push(read);
+  }
+  return kept;
+}
+
+/**
+ * Why a picture isn't shown, as the app is told: for each blocking problem among `problems`, what the check found of
+ * it, or the problem alone when no finding of it could be kept.
+ */
+export function blockingTryOnFindings(problems: readonly TryOnProblem[], findings: readonly TryOnFinding[]): TryOnFinding[] {
+  return problems
+    .filter((problem) => blockingTryOnProblems.has(problem))
+    .flatMap((problem) => {
+      const found = findings.filter((finding) => finding.problem === problem);
+      return found.length > 0 ? found : [{ problem }];
+    });
 }
 
 /**

@@ -47,7 +47,7 @@ enum BodyPhotoProblem: Equatable, Sendable {
 }
 
 /// What may make a try-on come out worse, without stopping it.
-enum BodyPhotoWarning: Equatable, Sendable {
+enum BodyPhotoWarning: String, Equatable, Sendable {
     case feetCutOff
     case blurry
     case notFacing
@@ -57,6 +57,15 @@ enum BodyPhotoWarning: Equatable, Sendable {
         case .feetCutOff: "Your feet are cut off: the shoes will be guessed."
         case .blurry: "This photo is blurry: the picture may come out soft."
         case .notFacing: "You're turned to the side: face the camera, shoulders level."
+        }
+    }
+
+    /// What to do about it, said under the kept photo. None where the warning already says.
+    var fix: String? {
+        switch self {
+        case .feetCutOff: "Step back until your feet show, and replace the photo."
+        case .blurry: "Hold the phone still in good light, and replace the photo."
+        case .notFacing: nil
         }
     }
 }

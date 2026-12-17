@@ -79,6 +79,17 @@ function checked(problems: string[]) {
   };
 }
 
+/** As `checked`, with what the check says of each problem: which piece it's about. */
+function found(problems: string[], findings: unknown[]) {
+  const reply = checked(problems);
+  reply.message.content = [{ type: "text", text: JSON.stringify({ problems, findings }) }];
+  return reply;
+}
+
+/** A try-on asked under an attempt of its own. */
+const tryOnNumber = (number: number) =>
+  tryOn({ ...asked, attempt: `0E6A41C2-6D8B-4A55-9C1E-${String(number).padStart(12, "0")}` });
+
 /** Studio's judge and try-on's check share `callJudge`: answered by which schema the request carries. */
 const judge: Dependencies["callJudge"] = async (body) => {
   const schema = (body.output_config as { format: { schema: { required: string[] } } }).format.schema;
@@ -1019,18 +1030,25 @@ describe("the check", () => {
     expect(logged.at(-1)?.[0]).toMatchObject({ event: "tryon", outcome: "shown", problems: [code] });
   });
 
-  it.each(blocking)("sends no picture and holds none with %s; the try-on stays counted", async (code) => {
+  it.each(blocking)("sends no picture and holds none with %s; the month's use is given back", async (code) => {
     const proxy = server(config(), { check: async () => checked(["face_changed", code]) });
     const response = await proxy.fetch(tryOn());
     const text = await response.text();
     await proxy.afterReplies();
 
     expect(response.status).toBe(422);
-    expect(JSON.parse(text)).toEqual({ type: "error", error: { type: "tryon_rejected", message: "That one didn't come out right." } });
+    // The type and the message as they always were: an app from before the findings shows its own words for them.
+    expect(JSON.parse(text)).toEqual({
+      type: "error",
+      error: { type: "tryon_rejected", message: "That one didn't come out right." },
+      findings: [{ problem: code }],
+      counted: false,
+    });
     expect(text).not.toContain(picture);
-    expect(response.headers.get("x-fitme-remaining")).toBe("4");
+    expect(response.headers.get("x-fitme-remaining")).toBe("5");
     expect(proxy.held.size).toBe(0);
-    expect(proxy.used()).toBe(1);
+    expect(proxy.used()).toBe(0);
+    // Today's try-on across every phone stays taken: Google drew it.
     expect(proxy.daily.tryOns?.images).toBe(1);
     expect(proxy.markers().get(`tryon:${attempt}`)?.state).toBe("done");
     expect(logged.map((call) => call[0])).toEqual([
@@ -1116,6 +1134,138 @@ describe("the check", () => {
     expect(body.model).toBe("claude-opus-5-5");
     expect(body.output_config).toMatchObject({ effort: "low" });
     expect(timeoutMs).toBe(25_000);
+  });
+});
+
+describe("a picture the check refuses", () => {
+  const wrong = async () =>
+    found(
+      ["piece_wrong", "piece_missing", "face_changed"],
+      [
+        { problem: "piece_wrong", piece: 1 },
+        { problem: "piece_wrong", piece: 9 },
+        { problem: "piece_missing", piece: 3 },
+        { problem: "face_changed" },
+        { problem: "not_a_try_on" },
+      ],
+    );
+
+  it("says why: the blocking findings alone, each with its piece when the check named one of the request's", async () => {
+    const proxy = server(config(), { check: wrong });
+    const response = await proxy.fetch(tryOn());
+
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({
+      type: "error",
+      error: { type: "tryon_rejected", message: "That one didn't come out right." },
+      findings: [
+        { problem: "piece_wrong", piece: 1 },
+        { problem: "piece_missing", piece: 3 },
+      ],
+      counted: false,
+    });
+    expect(logged.at(-1)?.[0]).toMatchObject({
+      event: "tryon",
+      outcome: "blocked",
+      problems: ["piece_wrong", "piece_missing", "face_changed"],
+      findings: [
+        { problem: "piece_wrong", piece: 1 },
+        { problem: "piece_missing", piece: 3 },
+      ],
+    });
+  });
+
+  it("says a blocking problem the check gave no usable finding for, with no piece", async () => {
+    const check = async () => found(["piece_wrong"], [{ problem: "piece_wrong", piece: 7 }]);
+    const response = await server(config(), { check }).fetch(tryOn());
+
+    expect(await response.json()).toMatchObject({ findings: [{ problem: "piece_wrong" }] });
+  });
+
+  it("shows a picture with findings that don't block, and sends no findings with it", async () => {
+    const check = async () => found(["face_changed"], [{ problem: "face_changed" }]);
+    const response = await server(config(), { check }).fetch(tryOn());
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ image: picture, mime_type: "image/jpeg", verdict: { problems: ["face_changed"] } });
+  });
+
+  it("gives the month's use back ten times a month, and counts the eleventh", async () => {
+    const proxy = server(config({ dailyTryOnCap: 20 }), { check: wrong });
+    for (let number = 1; number <= 10; number += 1) {
+      const response = await proxy.fetch(tryOnNumber(number));
+      expect(response.status).toBe(422);
+      expect(response.headers.get("x-fitme-remaining")).toBe("5");
+      expect(await response.json()).toMatchObject({ counted: false });
+    }
+    expect(proxy.used()).toBe(0);
+
+    const eleventh = await proxy.fetch(tryOnNumber(11));
+    expect(eleventh.status).toBe(422);
+    expect(eleventh.headers.get("x-fitme-remaining")).toBe("4");
+    expect(await eleventh.json()).toMatchObject({ counted: true });
+    expect(proxy.used()).toBe(1);
+    // Every one of them took one of the day's try-ons, given back or not.
+    expect(proxy.daily.tryOns?.images).toBe(11);
+  });
+
+  it("says how many are left after the giving back, not from before the drawing", async () => {
+    // Other try-ons of this install were shown while this one was drawn: their uses are taken for good.
+    const proxy = server(config(), {
+      check: wrong,
+      google: async () => {
+        const record = proxy.records.get(device)!;
+        proxy.records.set(device, { ...record, used: { tryon: 4 } });
+        return drew;
+      },
+    });
+
+    const response = await proxy.fetch(tryOn());
+
+    expect(response.headers.get("x-fitme-remaining")).toBe("2");
+    expect(proxy.used()).toBe(3);
+  });
+
+  it("starts the ten again with a new month", async () => {
+    const proxy = server(config({ dailyTryOnCap: 40 }), { check: wrong });
+    for (let number = 1; number <= 11; number += 1) await proxy.fetch(tryOnNumber(number));
+    expect(proxy.used()).toBe(1);
+
+    proxy.state.ms = Date.parse("2027-01-02T12:00:00Z");
+    const response = await proxy.fetch(tryOnNumber(12));
+
+    expect(await response.json()).toMatchObject({ counted: false });
+    expect(response.headers.get("x-fitme-remaining")).toBe("5");
+    expect(proxy.used()).toBe(0);
+  });
+
+  it("refused after the month turned says what's left of the new month", async () => {
+    const proxy = server(config(), {
+      check: wrong,
+      google: async () => {
+        proxy.state.ms = Date.parse("2027-01-01T00:00:30Z");
+        return drew;
+      },
+    });
+    proxy.state.ms = Date.parse("2026-12-31T23:59:50Z");
+
+    const response = await proxy.fetch(tryOn());
+
+    expect(response.status).toBe(422);
+    expect(response.headers.get("x-fitme-remaining")).toBe("5");
+  });
+
+  it("still counts a picture the check couldn't check", async () => {
+    const proxy = server(config(), {
+      check: async () => {
+        throw new DOMException("The check took too long.", "TimeoutError");
+      },
+    });
+    const response = await proxy.fetch(tryOn());
+
+    expect(response.status).toBe(502);
+    expect(response.headers.get("x-fitme-remaining")).toBe("4");
+    expect(proxy.used()).toBe(1);
   });
 });
 

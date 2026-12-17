@@ -260,6 +260,12 @@ export class DeviceLedgerObject extends DurableObject<Env> {
     return this.ctx.blockConcurrencyWhile(() => this.rules().receiveStudio(proof, attempt, kind));
   }
 
+  refuseTryOn(attempt: string, claim: string, proof: Proof["kind"]): ReturnType<DeviceRules["refuseTryOn"]> {
+    // Serialized: the marker, the use and the month's refusals change together, so two refusals at once can't both
+    // be the tenth.
+    return this.ctx.blockConcurrencyWhile(() => this.rules().refuseTryOn(attempt, claim, proof));
+  }
+
   markSeen(day: string): Promise<"new" | "returning" | null> {
     return this.ctx.blockConcurrencyWhile(() => this.rules().markSeen(day));
   }

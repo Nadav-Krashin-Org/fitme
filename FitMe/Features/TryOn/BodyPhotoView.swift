@@ -81,8 +81,13 @@ private struct BodyPhotoContent: View {
                 Button("Try another photo", action: model.chooseAnother)
                     .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
-            case let .kept(jpeg):
+            case let .kept(jpeg, warnings):
                 BodyPhotoPicture(jpeg: jpeg)
+                // What the check said when the photo was kept, every time it's looked at: the try-ons drawn from
+                // it come out accordingly.
+                ForEach(warnings, id: \.self) { warning in
+                    BodyPhotoWarningLine(warning: warning)
+                }
                 Text("Kept on your iPhone. It's sent only when you ask to see an outfit on you.")
                     .font(.subheadline)
                     .foregroundStyle(Theme.inkMuted)
@@ -141,7 +146,7 @@ private struct BodyPhotoContent: View {
     }
 }
 
-/// What makes a photo work, and two drawn examples: no real person is shown.
+/// What makes a photo work, with examples of an invented person: no real person is shown.
 private struct BodyPhotoTips: View {
     private static let tips = [
         "Head to feet",
@@ -157,10 +162,7 @@ private struct BodyPhotoTips: View {
         VStack(alignment: .leading, spacing: 20) {
             Text("One photo of you, used for every try-on. The better it is, the better the pictures.")
                 .foregroundStyle(Theme.ink)
-            HStack(alignment: .top, spacing: 12) {
-                BodyPhotoExample(isGood: true)
-                BodyPhotoExample(isGood: false)
-            }
+            BodyPhotoExamples()
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(Self.tips, id: \.self) { tip in
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -178,41 +180,6 @@ private struct BodyPhotoTips: View {
     }
 }
 
-/// A drawn example: one whole figure in the frame, or two of them, which is the mistake seen at a glance.
-private struct BodyPhotoExample: View {
-    let isGood: Bool
-
-    var body: some View {
-        VStack(spacing: 8) {
-            HStack(alignment: .bottom, spacing: 6) {
-                ForEach(0 ..< (isGood ? 1 : 2), id: \.self) { _ in
-                    Image(systemName: "figure.stand")
-                        .resizable()
-                        .scaledToFit()
-                }
-            }
-            .foregroundStyle(Theme.inkMuted)
-            .padding(.vertical, 12)
-            .frame(width: 84, height: 112)
-            .background(Theme.card, in: .rect(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.line))
-            Label(
-                isGood ? "Like this" : "Not like this",
-                systemImage: isGood ? "checkmark.circle.fill" : "xmark.circle.fill"
-            )
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(isGood ? Theme.sageInk : Theme.terracotta)
-        }
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(
-            isGood
-                ? "Like this: one person, head to feet in the photo"
-                : "Not like this: two people in the photo"
-        )
-    }
-}
-
 private struct BodyPhotoPicture: View {
     let jpeg: Data
 
@@ -225,6 +192,25 @@ private struct BodyPhotoPicture: View {
                 .frame(maxWidth: .infinity, maxHeight: 420)
                 .accessibilityLabel("Your photo")
         }
+    }
+}
+
+/// A warning that stays with the kept photo: what's wrong, and what to do about it.
+private struct BodyPhotoWarningLine: View {
+    let warning: BodyPhotoWarning
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle")
+                .foregroundStyle(Theme.terracotta)
+                .accessibilityHidden(true)
+            Text([warning.message, warning.fix].compactMap(\.self).joined(separator: " "))
+                .font(.subheadline)
+                .foregroundStyle(Theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 

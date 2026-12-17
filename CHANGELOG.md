@@ -5,6 +5,10 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **Try-on says why (FitMe β only).** When a picture isn't shown, FitMe says what went wrong and names the piece,
+  e.g. "Google drew the graphic tee wrong", and what helps. A picture FitMe refuses doesn't count against your 30 a
+  month (up to 10 a month). "See it on me" sits at the bottom of the outfit screen. "Your photo" shows real examples
+  of a good photo and five common mistakes, and keeps the photo check's warnings under your photo.
 - **See an outfit on you (FitMe β only).** Add a photo of yourself in Settings, under AI and privacy, then tap
   "See it on me" on an outfit: about 15 seconds later FitMe shows you wearing it, drawn by Google from your photo
   and your pieces' pictures and checked by Claude first. Try-on has its own permission, is off until you allow it,

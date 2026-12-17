@@ -312,6 +312,20 @@ struct ProxyTryOnTests {
         #expect(await transport.requests.count == 1, "asked once: the app decides when to ask again")
     }
 
+    /// Why the check refused, and whether it counted: beside the error in the body, where `SignedRequest` doesn't
+    /// look.
+    @Test func aRefusalSaysWhyAndWhetherItCounted() async {
+        let body = String(refusal("tryon_rejected").dropLast()) +
+            #","findings":[{"problem":"piece_wrong","piece":2},{"problem":"different_person"}],"counted":false}"#
+        let transport = AnsweringTransport(status: 422, body: body, headers: ["x-fitme-remaining": "12"])
+        let findings = [TryOnFinding(problem: .pieceWrong, piece: 2), TryOnFinding(problem: .differentPerson)]
+
+        await #expect(throws: TryOnError.rejected(findings: findings, counted: false, remaining: 12)) {
+            try await tryOn(transport).render(attempt)
+        }
+    }
+
+    /// A proxy from before the findings: the refusal as it always was.
     @Test func aRefusalWithoutACountHasNone() async {
         let transport = AnsweringTransport(status: 422, body: refusal("tryon_rejected"))
 

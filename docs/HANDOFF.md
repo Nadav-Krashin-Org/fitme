@@ -151,15 +151,15 @@ Try-on as built".
 - **First real try-ons from Nadav's phone (2026-12-17, build 213):** the first was refused by Claude's check (the
   card "That one didn't come out right."; the reason is only in Cloudflare's Workers Logs, not read). The second, a
   four-piece outfit, was shown with no problems: Google 13.7 s, the check 2.2 s, receipt received.
-- **In progress (brief 4, builder `aa79575bd2b796b2d`, brief in the session's scratchpad):** the proxy returns why a
-  try-on was refused (findings with piece numbers, additive to the 422) and gives back the month's use on a refusal,
-  up to 10 a month per install/key, in one ledger write; the app names the piece in one clear card layout for every
-  failure; the photo's warnings are kept and shown under it; "See it on me" pinned at the bottom of the outfit
-  screen. Nadav: "Build what you said". Review plan: the session, Codex, and a Fable reviewer on the refund. Any
-  staging deploy turns try-on off: turn it back on after (he's testing).
-- **Waiting on Nadav's confirmation of the spend:** real example photos for "Your photo" (one good, five labeled
-  bad: feet cut off, mirror selfie, someone else, back to the camera, bag or busy background), made with Nano
-  Banana 3 from an invented person, about $0.30, at most $1.
+- **Brief 4 landed (2026-12-17):** refusals say why and are given back (10 a month), the photo's warnings stay
+  under it, "See it on me" pinned at the bottom, real example photos on "Your photo" (Nadav approved the spend:
+  6 calls, about $0.30). Two looks for the picture are both in the code (`TryOnInPage` A, `TryOnOnMe` B, default A):
+  **waiting on Nadav's pick**, then delete the other view and `TryOnStyle`. Reviewed by the session and Codex (two
+  rounds); the refund was not given a third reviewer. Proxy needs a production deploy (his yes) to give refusals
+  back there. Small known edges (Codex P3): one piece reported both missing and wrong reads as wrong; the
+  `feetCutOff` stage shows a full-body photo; the style flag test only covers the parser.
+- **Fixed in passing:** `ShortOverLongAppTests.aSwapOnTodayIsOfferedBesideTheOutfitsShownNow` depended on the day;
+  `TodayModel` now takes `now:` and the test pins 16 December. Other `TodayModel` tests weren't audited for this.
 - **Not verified:** the try-on screens on a small iPhone; VoiceOver on the picture.
 
 ## The session plans and reviews; Opus writes the code

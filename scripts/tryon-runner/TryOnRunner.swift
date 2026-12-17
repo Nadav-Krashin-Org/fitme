@@ -202,7 +202,7 @@ enum TryOnRunner {
 
     private static func describe(_ error: TryOnError) -> (status: String, remaining: Int?) {
         switch error {
-        case let .rejected(remaining): ("rejected", remaining)
+        case let .rejected(_, _, remaining): ("rejected", remaining)
         case let .unchecked(remaining): ("unchecked", remaining)
         case .noPicture: ("noPicture", nil)
         case .monthUsed: ("monthUsed", nil)

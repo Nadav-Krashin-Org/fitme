@@ -14,7 +14,9 @@
 //   POST /v1/tryon             { person, pieces: [{ image, role }], attempt, check: true }; headers prove the device
 //                              -> { image, mime_type, verdict: { problems } }: the person drawn in the pieces by
 //                              Google's model, once Claude has checked the picture. A picture the check blocks, or
-//                              couldn't check, is never sent: 422 tryon_rejected, or 502 tryon_unchecked. Held and
+//                              couldn't check, is never sent: 422 tryon_rejected (with findings: [{ problem,
+//                              piece? }], why, and counted: whether the month's use stayed taken), or 502
+//                              tryon_unchecked. Held and
 //                              asked for again by its attempt as a studio photo is. Not found unless TRYON_ENABLED.
 //   POST /v1/tryon/received    { attempt }; headers prove the device -> 200: the phone has the attempt's picture
 //
@@ -38,12 +40,15 @@ import {
 import { checkChallenge, makeChallenge } from "./challenge";
 import { dayOf, type Allowance } from "./ledger";
 import {
+  blockingTryOnFindings,
   blockingTryOnProblems,
   judgeRequest,
+  readTryOnFindings,
   readTryOnVerdict,
   readVerdict,
   tryOnJudgeRequest,
   type JudgeProblem,
+  type TryOnFinding,
   type TryOnProblem,
   type Verdict,
 } from "./judge";
@@ -133,6 +138,15 @@ export interface DeviceLedger {
     attempt: string,
     kind: AttemptKind,
   ): Promise<{ ok: true; wasHeld: boolean } | Extract<DeviceVerdict, { ok: false }>>;
+  /**
+   * The check refused the try-on's picture: the attempt is settled, the month's use given back (up to ten refusals
+   * a month per install or key) and `remaining` read, in one step (see `DeviceRules.refuseTryOn`).
+   */
+  refuseTryOn(
+    attempt: string,
+    claim: string,
+    proof: Proof["kind"],
+  ): Promise<{ settled: boolean; givenBack: boolean; remaining: number }>;
   awaitReceipt(attempt: string, ms: number, kind: AttemptKind): Promise<boolean>;
   /**
    * Notes that the device used the AI on `day`: "new" the first time ever, "returning" the first time that day, null
@@ -897,8 +911,10 @@ type TryOnOutcome =
   | Extract<StudioOutcome, { outcome: "google_failed" }>
   /** The upload took so long that Google had no time left before the check's share of the app's wait. */
   | { outcome: "google_failed"; google: "not_asked" }
-  /** The check's codes: `shown` with none that block, `blocked` with one that does (the picture isn't sent). */
-  | { outcome: "shown" | "blocked"; problems: TryOnProblem[] }
+  /** The check's codes: `shown` with none that block. */
+  | { outcome: "shown"; problems: TryOnProblem[] }
+  /** One that blocks: the picture isn't sent. `findings`: what the app was told, the blocking ones with their piece. */
+  | { outcome: "blocked"; problems: TryOnProblem[]; findings: TryOnFinding[] }
   | { outcome: "check_unavailable"; judge_why: JudgeUnavailable };
 
 /** What the request asked for, once validated, and what was measured on the way. */
@@ -940,7 +956,9 @@ function tryOnParts(deps: Dependencies): TryOnParts | null {
  * it runs as a studio photo with one does (see `attempted`): the device's monthly try-on is taken with the attempt's
  * marker, then one of today's try-ons, and both are given back when Google draws nothing. Unlike a studio photo, the
  * picture is sent only when the check passes it: a picture of the wrong person or the wrong clothes is worse than
- * none. The use stays taken either way, since Google has drawn. Each request logs one `TryOnRecord`.
+ * none. Google has drawn either way, so one of today's try-ons stays taken; the device's monthly use stays taken too,
+ * but for a picture the check refused, which is given back up to ten times a month. Each request logs one
+ * `TryOnRecord`.
  */
 async function tryOn(request: Request, deps: Dependencies): Promise<Response> {
   const parts = tryOnParts(deps);
@@ -1166,7 +1184,11 @@ async function drawTryOn(
   const model = deps.config.allowedModels[0];
   const body = model ? tryOnJudgeRequest(asked, reply.image, model) : null;
   const ifFailed = tryOnJudgeTokensIfFailed(checkedImages(asked));
-  const answer = await askJudge(body, deps, started, readTryOnVerdict, ifFailed, "reserved");
+  const read = (message: unknown) => {
+    const problems = readTryOnVerdict(message);
+    return problems && { problems, findings: readTryOnFindings(message, problems, asked.pieces.length) };
+  };
+  const answer = await askJudge(body, deps, started, read, ifFailed, "reserved");
   // What was set aside becomes what the check used: its estimate when the call failed, nothing when it wasn't made.
   const spent = (used: number) => tryOnDeps.settleTokens(taken.tokens.day, taken.tokens.reserved, used);
   const cost = await judgeCost(answer, "tryon_judge", deps, taken.countDay, judgeStarted, spent);
@@ -1188,10 +1210,27 @@ async function drawTryOn(
     const response = error(502, "tryon_unchecked", "Couldn't check the picture.", headers);
     return withheld(tryOnEnded(response, { outcome: "check_unavailable", judge_why: answer.why, ...measured }));
   }
-  const problems = answer.verdict;
+  const { problems } = answer.verdict;
   if (problems.some((problem) => blockingTryOnProblems.has(problem))) {
-    const response = error(422, "tryon_rejected", "That one didn't come out right.", headers);
-    return withheld(tryOnEnded(response, { outcome: "blocked", problems, ...measured }));
+    const findings = blockingTryOnFindings(problems, answer.verdict.findings);
+    // Noted before the ledger is written, which can throw: the record then still says what the check found.
+    note.record = { event: "tryon", outcome: "blocked", problems, findings, ...measured };
+    // Our own check threw the picture away, so the person doesn't pay for it with one of the month's try-ons. Today's
+    // try-on across every phone, and what Google and the check cost, stay counted: the picture was drawn.
+    const refused = await ledger.refuseTryOn(taken.attempt.id, taken.attempt.claim, taken.who.proof.kind);
+    // The type and the message as before the findings: an app that doesn't know them shows what it always did.
+    const body = {
+      type: "error",
+      error: { type: "tryon_rejected", message: "That one didn't come out right." },
+      findings,
+      counted: !refused.givenBack,
+    };
+    const response = Response.json(body, {
+      status: 422,
+      // What's left after the giving back, from the same write: not the balance from before the drawing.
+      headers: { ...headers, "x-fitme-remaining": String(refused.remaining) },
+    });
+    return { response, record: note.record };
   }
   const picture = JSON.stringify({ image: reply.image.data, mime_type: reply.image.mimeType, verdict: { problems } });
   return { ...tryOnEnded(jsonResponse(picture, headers), { outcome: "shown", problems, ...measured }), picture };

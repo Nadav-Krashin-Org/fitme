@@ -1,103 +1,163 @@
 import FitEngine
 import SwiftUI
 
-/// "See it on me" on an outfit: the button, the wait, the picture or why there is none.
+/// What a try-on has to show in the outfit's page, above the pieces: the wait, the picture, or why there is none.
+/// Nothing while there's only the button, which is pinned at the bottom of the screen (`TryOnBar`).
 struct TryOnSection: View {
     let model: TryOnModel
-    /// The outfit shown now and its pieces' pictures.
-    let inputs: TryOnInputs
+    let style: TryOnStyle
+    /// The width the page's content has, and the height of the screen's scrolling area: the picture is sized from
+    /// them.
+    let room: CGSize
     /// Closes the outfit screen, a sheet over the tabs, before going to Settings.
     let close: () -> Void
-    /// Missing only in a preview without the tabs.
-    @Environment(AppNavigation.self) private var navigation: AppNavigation?
-    @State private var isViewing = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            switch model.state {
-            case .offer:
-                Button("See it on me") { model.run { await $0.seeItOnMe() } }
-                    .buttonStyle(.pill(.accent))
-                    .frame(maxWidth: .infinity)
-            case .waiting:
-                HStack(spacing: 12) {
-                    ProgressView()
-                    Text("Dressing you… about 15 seconds")
-                        .foregroundStyle(Theme.inkMuted)
-                }
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .accessibilityElement(children: .combine)
-            case let .picture(picture, remaining):
-                self.picture(picture, remaining: remaining)
-            case let .failed(failure):
-                Text(failure.message)
-                    .foregroundStyle(Theme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                action(failure.action)
+        switch model.state {
+        case .offer:
+            EmptyView()
+        case .waiting:
+            // In "On me" the wait is where the picture will be.
+            if style == .a {
+                TryOnWait()
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .card()
             }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .card()
-        // Again every time the outfit, a piece's picture or the screen coming back into view may have changed what
-        // there is to show; the model skips what hasn't changed.
-        .task(id: inputs) { await model.show(inputs) }
-        // Try-on's own question. It closes only by its two buttons.
-        .sheet(isPresented: Binding(get: { model.isAskingPermission }, set: { _ in })) {
-            TryOnConsentView(
-                canAllow: model.canAllow,
-                onAllow: { model.run { await $0.allow() } },
-                onDecline: model.decline
-            )
+        case let .picture(picture, remaining):
+            if style == .a {
+                TryOnInPage(picture: picture, remaining: remaining, room: room)
+            }
+        case let .failed(failure):
+            TryOnFailureCard(failure: failure, close: close)
         }
     }
+}
 
-    @ViewBuilder
-    private func picture(_ picture: Data, remaining: Int?) -> some View {
-        if let image = UIImage(data: picture) {
+/// "Dressing you": the wait for a try-on.
+struct TryOnWait: View {
+    var body: some View {
+        HStack(spacing: 12) {
+            ProgressView()
+            Text("Dressing you… about 15 seconds")
+                .foregroundStyle(Theme.inkMuted)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A try-on's picture, as large as it fits: tapped, it opens full screen.
+struct TryOnPictureView: View {
+    let picture: Data
+    /// The most room it may take. Its size is worked out here, not left to the layout: a scroll view offers any
+    /// height, and a picture taller than its share would take it.
+    let room: CGSize
+    /// Said on the picture's bottom-left corner.
+    var badge: String?
+    @State private var isViewing = false
+
+    static func left(_ remaining: Int) -> String {
+        "\(remaining) of \(TryOnModel.monthly) left this month"
+    }
+
+    /// `picture` scaled to fit in `room`, keeping its shape. Nil when either has no size.
+    static func fitted(_ picture: CGSize, in room: CGSize) -> CGSize? {
+        guard picture.width > 0, picture.height > 0, room.width > 0, room.height > 0 else { return nil }
+        let scale = min(room.width / picture.width, room.height / picture.height)
+        return CGSize(width: picture.width * scale, height: picture.height * scale)
+    }
+
+    var body: some View {
+        if let image = UIImage(data: picture), let size = Self.fitted(image.size, in: room) {
             Button { isViewing = true } label: {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
-                    .clipShape(.rect(cornerRadius: 14))
-                    .frame(maxWidth: .infinity, maxHeight: 460)
+                    .overlay(alignment: .bottomLeading) {
+                        if let badge {
+                            Text(badge)
+                                .font(.footnote.weight(.medium))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 6)
+                                // Dark whatever the app's appearance: it sits on a photo, not on the page.
+                                .background(.ultraThinMaterial, in: .capsule)
+                                .environment(\.colorScheme, .dark)
+                                .padding(10)
+                        }
+                    }
+                    .frame(width: size.width, height: size.height)
+                    .clipShape(.rect(cornerRadius: Theme.cardRadius))
+                    .frame(maxWidth: .infinity)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("You, wearing this outfit")
+            .accessibilityValue(badge ?? "")
             .accessibilityHint("Opens the picture full screen")
             .fullScreenCover(isPresented: $isViewing) {
                 PhotoViewer(picture: image, caption: "You, wearing this outfit")
             }
         }
-        if let remaining {
-            Text("\(remaining) of \(TryOnModel.monthly) left this month")
-                .font(.footnote)
+    }
+}
+
+/// Why there's no picture, the same way for every reason: a symbol, what happened in a few words, the explanation,
+/// what can be done, and what's left of the month when the answer said. "Try again" isn't here: it's the pinned
+/// button.
+struct TryOnFailureCard: View {
+    let failure: TryOnFailure
+    let close: () -> Void
+    /// Missing only in a preview without the tabs.
+    @Environment(AppNavigation.self) private var navigation: AppNavigation?
+
+    var body: some View {
+        VStack(spacing: 10) {
+            Image(systemName: failure.symbol)
+                .font(.title3)
+                .foregroundStyle(Theme.terracotta)
+                .accessibilityHidden(true)
+            Text(failure.title)
+                .font(.headline)
+                .foregroundStyle(Theme.ink)
+            Text(failure.message)
+                .font(.subheadline)
                 .foregroundStyle(Theme.inkMuted)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(failure.actions.filter { $0 != .tryAgain }, id: \.self) { action in
+                button(for: action)
+            }
+            if let remaining = failure.remaining {
+                Text(TryOnPictureView.left(remaining))
+                    .font(.footnote)
+                    .foregroundStyle(Theme.inkMuted)
+            }
         }
-        // Quiet: it makes another picture, which counts again.
-        Button("Try again") { model.run { await $0.seeItOnMe() } }
-            .buttonStyle(.pill(.quiet))
-            .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity)
+        .card()
     }
 
     @ViewBuilder
-    private func action(_ action: TryOnFailure.Action?) -> some View {
+    private func button(for action: TryOnFailure.Action) -> some View {
         switch action {
         case .tryAgain:
-            Button("Try again") { model.run { await $0.seeItOnMe() } }
-                .buttonStyle(.pill(.quiet))
+            EmptyView()
         case .addPhoto:
-            NavigationLink("Add your photo") { BodyPhotoView() }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Theme.terracotta)
+            photoLink("Add your photo")
+        case .changePhoto:
+            photoLink("Change your photo")
         case .openSettings:
             Button("Open Settings") {
                 close()
                 navigation?.tab = .settings
             }
             .buttonStyle(.pill(.quiet))
-        case nil:
-            EmptyView()
         }
+    }
+
+    private func photoLink(_ title: String) -> some View {
+        NavigationLink(title) { BodyPhotoView() }
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(Theme.terracotta)
     }
 }
 

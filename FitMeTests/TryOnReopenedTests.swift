@@ -138,7 +138,12 @@ struct TryOnReopenedTests {
 
         await model.seeItOnMe()
         await model.seeItOnMe()
-        #expect(model.state == .failed(TryOnFailure(.rejected(remaining: 26), now: .now, locale: .current)))
+        #expect(model.state == .failed(TryOnFailure(
+            .rejected(remaining: 26),
+            pieces: stage.pieceNames,
+            now: .now,
+            locale: .current
+        )))
         await model.seeItOnMe()
 
         let asked = await service.asked

@@ -11,20 +11,24 @@ struct TryOnKeptRead: Sendable {
 
     let asked: Asked
     let picture: Data?
+    /// What the photo was warned of when it was kept: read with it, since it's the photo's.
+    var warnings: [BodyPhotoWarning] = []
 
     /// Reads the photo's revision, works out the key (hashing each piece's picture) and loads the picture kept under
     /// it. Nil when `last` was for the same outfit, pictures and photo: there's nothing new to show. No key without
     /// a photo of the user that can be read: then nothing kept can be told to be its picture either.
     @concurrent
     static func onDisk(_ inputs: TryOnInputs, in photo: BodyPhoto, since last: Asked?) async -> TryOnKeptRead? {
-        let asked = Asked(inputs: inputs, revision: photo.revisionState)
+        // The revision and the warnings together, so they're the same photo's.
+        let marks = photo.marks
+        let asked = Asked(inputs: inputs, revision: marks.revision)
         guard asked != last else { return nil }
         guard case let .kept(revision) = asked.revision else { return TryOnKeptRead(asked: asked, picture: nil) }
         let picture = TryOnKept(photo: photo).load(
             outfit: inputs.outfit.compositionID,
             key: TryOnKept.key(personRevision: revision, outfit: inputs.outfit, pictures: inputs.pictures)
         )
-        return TryOnKeptRead(asked: asked, picture: picture)
+        return TryOnKeptRead(asked: asked, picture: picture, warnings: marks.warnings)
     }
 }
 

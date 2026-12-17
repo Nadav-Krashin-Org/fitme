@@ -95,10 +95,9 @@ struct TryOnPermissionTests {
         await model.seeItOnMe()
 
         #expect(!model.isAskingPermission)
-        #expect(model.state == .failed(TryOnFailure(
-            message: "Try-on needs Use AI on. Turn it on in Settings, under AI and privacy.",
-            action: .openSettings
-        )))
+        #expect(model.state == .failed(TryOnFailure(.consentNeeded, now: .now, locale: .current)))
+        #expect(model.failure?.message == "Try-on needs Use AI on. Turn it on in Settings, under AI and privacy.")
+        #expect(model.failure?.actions == [.openSettings])
     }
 
     // MARK: Not sent at all
@@ -110,7 +109,8 @@ struct TryOnPermissionTests {
 
         await model.seeItOnMe()
 
-        #expect(model.state == .failed(TryOnFailure(message: "Add your photo first.", action: .addPhoto)))
+        #expect(model.failure?.message == "Add your photo first.")
+        #expect(model.failure?.actions == [.addPhoto])
         #expect(await service.asked.isEmpty)
     }
 
@@ -123,10 +123,8 @@ struct TryOnPermissionTests {
 
         await model.seeItOnMe()
 
-        #expect(model.state == .failed(TryOnFailure(
-            message: "The photo of the blue jeans can't be used. Make a studio photo of it first.",
-            action: nil
-        )))
+        #expect(model.failure?.message == "The photo of the blue jeans can't be used. Make a studio photo of it first.")
+        #expect(model.failure?.actions == [])
         #expect(await service.asked.isEmpty)
     }
 
@@ -139,10 +137,8 @@ struct TryOnPermissionTests {
 
         await model.seeItOnMe()
 
-        #expect(model.state == .failed(TryOnFailure(
-            message: "The photo of the blue boots can't be used. Make a studio photo of it first.",
-            action: nil
-        )))
+        #expect(model.failure?.message == "The photo of the blue boots can't be used. Make a studio photo of it first.")
+        #expect(model.failure?.actions == [])
         #expect(await service.asked.isEmpty)
     }
 

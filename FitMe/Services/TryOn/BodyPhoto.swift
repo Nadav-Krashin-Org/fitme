@@ -39,6 +39,8 @@ struct BodyPhoto: Sendable {
     struct Kept: Equatable, Sendable {
         let jpeg: Data
         let revision: String
+        /// What the check on the phone warned of when the photo was kept. None for a photo kept before warnings were.
+        var warnings: [BodyPhotoWarning] = []
     }
 
     /// A photo re-encoded and ready to keep. Only `prepare` makes one, so nothing is kept that didn't go through it:
@@ -78,6 +80,13 @@ struct BodyPhoto: Sendable {
 
     private var revisionFile: URL {
         folder.appending(path: "person.revision")
+    }
+
+    /// What the check on the phone warned of when the photo was kept (`BodyPhotoWarning`), as a JSON list of names.
+    /// Beside the photo and written with it, so the photo screen says it again every time, not only on the day the
+    /// photo was picked.
+    private var warningsFile: URL {
+        folder.appending(path: "person.warnings")
     }
 
     /// The try-on pictures kept for outfits. Each was drawn from one photo, so they go when the photo does.
@@ -124,7 +133,7 @@ struct BodyPhoto: Sendable {
 
     /// Keeps a prepared photo as it is, with no second re-encode: what was checked is what's kept and sent.
     @discardableResult
-    func save(_ prepared: Prepared) throws -> Kept {
+    func save(_ prepared: Prepared, warnings: [BodyPhotoWarning] = []) throws -> Kept {
         let jpeg = prepared.jpeg
         return try Self.lock.withLock {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -135,10 +144,14 @@ struct BodyPhoto: Sendable {
             try removeIfThere(keptFolder)
             // The revision goes first: a photo without one would be sent with nothing to tell it from the next.
             try removeIfThere(revisionFile)
+            // The last photo's warnings go before the new photo is there, and the new ones are written before its
+            // revision: a photo that loads never has another photo's warnings.
+            try removeIfThere(warningsFile)
             try jpeg.write(to: file, options: Self.writing)
+            try JSONEncoder().encode(warnings.map(\.rawValue)).write(to: warningsFile, options: Self.writing)
             let revision = UUID().uuidString
             try Data(revision.utf8).write(to: revisionFile, options: Self.writing)
-            return Kept(jpeg: jpeg, revision: revision)
+            return Kept(jpeg: jpeg, revision: revision, warnings: warnings)
         }
     }
 
@@ -146,7 +159,7 @@ struct BodyPhoto: Sendable {
     func load() -> Kept? {
         Self.lock.withLock {
             guard let revision = storedRevision, let jpeg = try? Data(contentsOf: file) else { return nil }
-            return Kept(jpeg: jpeg, revision: revision)
+            return Kept(jpeg: jpeg, revision: revision, warnings: storedWarnings)
         }
     }
 
@@ -156,12 +169,28 @@ struct BodyPhoto: Sendable {
         Self.lock.withLock { storedRevision }
     }
 
+    /// The photo's revision and what it was warned of, read as one: read apart, a photo replaced in between would
+    /// pair the old photo's revision with the new one's warnings.
+    var marks: (revision: PhotoRevision, warnings: [BodyPhotoWarning]) {
+        Self.lock.withLock {
+            let revision = storedRevisionState
+            guard case .kept = revision else { return (revision, []) }
+            return (revision, storedWarnings)
+        }
+    }
+
+    /// What the kept photo was warned of. None for a photo kept before warnings were, and while the phone is locked.
+    var warnings: [BodyPhotoWarning] {
+        Self.lock.withLock { storedRevision == nil ? [] : storedWarnings }
+    }
+
     /// Removes every try-on picture kept from the photo, the photo, and its revision. The revision goes last: if a
     /// step fails, what's left is still a photo with its revision, which the screens show and Delete can finish.
     func delete() throws {
         try Self.lock.withLock {
             try removeIfThere(keptFolder)
             try removeIfThere(file)
+            try removeIfThere(warningsFile)
             try removeIfThere(revisionFile)
         }
     }
@@ -170,7 +199,7 @@ struct BodyPhoto: Sendable {
     /// photo" is offered on this, not on `load`, so a delete that stopped half-way can always be finished.
     var hasAnything: Bool {
         Self.lock.withLock {
-            [file, revisionFile, keptFolder].contains { FileManager.default.fileExists(atPath: $0.path) }
+            [file, revisionFile, warningsFile, keptFolder].contains { FileManager.default.fileExists(atPath: $0.path) }
         }
     }
 
@@ -195,6 +224,16 @@ struct BodyPhoto: Sendable {
             return .unreadable
         }
         return .kept(revision)
+    }
+
+    /// Read with the lock held. None when there's no file (a photo kept before warnings were) or it can't be read; a
+    /// name this app doesn't know is left out.
+    private var storedWarnings: [BodyPhotoWarning] {
+        // Absent is the meaning: no file, or one that can't be read now, is a photo with nothing to say about it.
+        guard let data = try? Data(contentsOf: warningsFile),
+              let names = try? JSONDecoder().decode([String].self, from: data)
+        else { return [] }
+        return names.compactMap(BodyPhotoWarning.init(rawValue:))
     }
 
     private func removeIfThere(_ url: URL) throws {

@@ -22,6 +22,8 @@ struct AppDependencies: Sendable {
     var studio: (any StudioRendering)?
     /// Draws the user in an outfit; nil where try-on doesn't show (`showsTryOn`), and in previews and tests.
     var tryOn: (any TryOnRendering)?
+    /// Which of the two looks of a try-on's picture is shown (`TryOnStyle`): only the screenshot stage changes it.
+    var tryOnStyle = TryOnStyle.a
     /// Try-on attempts that haven't ended clearly, shared by every outfit screen (`TryOnAttempts`).
     let tryOnAttempts = TryOnAttempts()
     /// The photo of the user that try-ons are drawn from: the app's own folder, a temporary one in previews, tests

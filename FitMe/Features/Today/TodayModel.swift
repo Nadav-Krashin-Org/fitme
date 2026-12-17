@@ -98,6 +98,11 @@ final class TodayModel {
     /// The scale the screen shows, read when it's needed: Settings can change it while Today is open.
     let units: TemperatureUnitModel
 
+    /// The day suggestions are for. The engine ranks equal outfits differently from day to day, so a test that
+    /// expects one outfit on the list pins the day (one such test passed on 16 December 2026 and failed on the
+    /// 17th).
+    private let now: () -> Date
+
     init(
         generator: OutfitGenerator,
         weatherService: any WeatherProviding,
@@ -105,8 +110,10 @@ final class TodayModel {
         calendar: any CalendarReading,
         units: TemperatureUnitModel,
         anchor: Item? = nil,
-        search: Search? = nil
+        search: Search? = nil,
+        now: @escaping () -> Date = { .now }
     ) {
+        self.now = now
         self.anchor = anchor
         self.generator = generator
         self.search = search ?? { closet, context, limit, anchor in
@@ -118,7 +125,7 @@ final class TodayModel {
         self.units = units
     }
 
-    func context(profile: StyleProfile? = nil, date: Date = .now) -> OutfitContext {
+    func context(profile: StyleProfile? = nil, date: Date? = nil) -> OutfitContext {
         OutfitContext(
             occasion: occasion,
             weather: Weather(
@@ -126,7 +133,7 @@ final class TodayModel {
                 precipitationChance: isRainy ? Self.rainyChance : 0,
                 dayRange: feelsLikeC == forecastNowC ? forecastRange : nil
             ),
-            date: date,
+            date: date ?? now(),
             profile: profile,
             palette: palette
         )

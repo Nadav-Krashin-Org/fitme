@@ -12,7 +12,16 @@ import {
   type ReceiptWaiters,
 } from "./attempt";
 import type { DeviceLedger, DeviceVerdict, Proof, StudioStart } from "./handler";
-import { acceptCounter, newDevice, returnUse, takeUse, usesLeft, type Allowance, type DeviceRecord } from "./ledger";
+import {
+  acceptCounter,
+  giveBackRefusal,
+  newDevice,
+  returnUse,
+  takeUse,
+  usesLeft,
+  type Allowance,
+  type DeviceRecord,
+} from "./ledger";
 import type { Feature } from "./validate";
 
 export interface RecordStore {
@@ -136,6 +145,38 @@ export class DeviceRules implements DeviceLedger {
     if (marker?.claim !== claim || marker.state !== from) return false;
     await store.write({ attempt: name, marker: settled(marker, to, this.now().getTime()) });
     return true;
+  }
+
+  /**
+   * The check refused the try-on's picture. One write, so none of the three can happen without the others: the
+   * attempt is "done" (asked again it hears "gone", and is never drawn again), the month's use is given back, and the
+   * month's refusals count one more (`giveBackRefusal`: ten a month per install or key). Only for the request that
+   * made the marker, while it's still drawing: a second settling of the same attempt gives nothing back.
+   *
+   * `remaining` is what the install or key has left after the write, whatever it did. `proof` says which allowance
+   * that is counted against, as it did when the use was taken.
+   */
+  async refuseTryOn(
+    attempt: string,
+    claim: string,
+    proof: Proof["kind"],
+  ): Promise<{ settled: boolean; givenBack: boolean; remaining: number }> {
+    const { store } = this.attempts();
+    const name = attemptName("tryon", attempt);
+    const marker = await store.marker(name);
+    const record = await this.store.get();
+    const allowance = (proof === "install" ? this.unattestedAllowance : this.allowance) ?? {};
+    const left = (now: DeviceRecord | undefined) => (now ? usesLeft(now, "tryon", allowance, this.now()) : 0);
+    if (marker?.claim !== claim || marker.state !== "drawing") {
+      return { settled: false, givenBack: false, remaining: left(record) };
+    }
+    const refund = record ? giveBackRefusal(record, marker.month) : null;
+    await store.write({
+      ...(refund?.givenBack ? { record: refund.record } : {}),
+      attempt: name,
+      marker: settled(marker, "done", this.now().getTime()),
+    });
+    return { settled: true, givenBack: refund?.givenBack ?? false, remaining: left(refund?.record) };
   }
 
   /**

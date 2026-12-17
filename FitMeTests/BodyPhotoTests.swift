@@ -97,7 +97,7 @@ struct BodyPhotoTests {
         #expect(BodyPhoto.writing.contains(.completeFileProtection))
         #expect(BodyPhoto.writing.contains(.atomic))
         #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() == [
-            "person.jpg", "person.revision",
+            "person.jpg", "person.revision", "person.warnings",
         ])
     }
 

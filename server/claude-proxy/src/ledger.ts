@@ -15,6 +15,11 @@ export interface DeviceRecord {
   /** "2026-11": uses reset when the month changes (UTC). */
   month: string;
   used: Partial<Record<Feature, number>>;
+  /**
+   * Try-ons the check refused in `month` whose use was given back (see `giveBackRefusal`). Absent until the first,
+   * and on records from before refusals were given back.
+   */
+  refusals?: number;
   /** The last UTC day the device used the AI, for the daily totals' count of phones. Absent until it first does. */
   seenDay?: string;
 }
@@ -56,7 +61,7 @@ export function takeUse(
   allowance: Allowance,
   now: Date,
 ): { record: DeviceRecord; remaining: number } | null {
-  const current = record.month === monthOf(now) ? record : { ...record, month: monthOf(now), used: {} };
+  const current = record.month === monthOf(now) ? record : newMonth(record, now);
   const used = current.used[feature] ?? 0;
   const allowed = usesAllowed(allowance, feature);
   if (used >= allowed) return null;
@@ -64,6 +69,35 @@ export function takeUse(
     record: { ...current, used: { ...current.used, [feature]: used + 1 } },
     remaining: allowed - used - 1,
   };
+}
+
+/** The record at its first use of a new month: nothing used, and no refusal given back yet. */
+function newMonth(record: DeviceRecord, now: Date): DeviceRecord {
+  const { refusals: _lastMonths, ...kept } = record;
+  return { ...kept, month: monthOf(now), used: {} };
+}
+
+/**
+ * How many try-ons the check refuses in a month have their use given back, per install or key (the ledger's
+ * identity: an install ID on staging, an App Attest key on production). Past it a refused picture counts like a
+ * shown one: Google is paid for each, and an install whose pictures are refused again and again mustn't draw without
+ * end.
+ */
+export const refusalsGivenBack = 10;
+
+/**
+ * A try-on the check refused: its use goes back and the month's refusals count one more, while the month has fewer
+ * than `refusalsGivenBack`. `month` is the month the use was taken in. Once the record has moved to a later month
+ * that use went with the old month's count, so nothing is given back and nothing counted: the new month's uses and
+ * its ten are for try-ons taken since.
+ */
+export function giveBackRefusal(record: DeviceRecord, month: string | undefined): { record: DeviceRecord; givenBack: boolean } {
+  const refusals = record.refusals ?? 0;
+  const used = record.used.tryon ?? 0;
+  if ((month !== undefined && record.month !== month) || refusals >= refusalsGivenBack || used === 0) {
+    return { record, givenBack: false };
+  }
+  return { record: { ...record, used: { ...record.used, tryon: used - 1 }, refusals: refusals + 1 }, givenBack: true };
 }
 
 /** How many uses of `feature` the device has left this month. */

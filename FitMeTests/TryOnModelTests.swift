@@ -172,11 +172,7 @@ struct TryOnModelTests {
         let model = await stage.model(service)
 
         await model.seeItOnMe()
-        guard case let .failed(failure) = model.state else {
-            Issue.record("expected a failure, got \(model.state)")
-            return
-        }
-        #expect(failure.action == .tryAgain)
+        #expect(model.failure?.actions == [.tryAgain])
         await model.seeItOnMe()
 
         let asked = await service.asked
