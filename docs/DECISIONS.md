@@ -5,6 +5,7 @@ entries (supersede them instead).
 
 ## Index
 
+- 2026-12-17: [A failed Try again keeps the old picture](#2026-12-17-a-failed-try-again-keeps-the-old-picture)
 - 2026-12-17: ["Not for today": what a swap leaves out, and why](#2026-12-17-not-for-today-what-a-swap-leaves-out-and-why)
 - 2026-12-17: [A swap offers every option that passes](#2026-12-17-a-swap-offers-every-option-that-passes)
 - 2026-12-17: [Try again keeps the picture in place under the wait](#2026-12-17-try-again-keeps-the-picture-in-place-under-the-wait)
@@ -147,6 +148,24 @@ entries (supersede them instead).
 - 2026-11-05: [Personal tool, native iOS, local-first](#2026-11-05-personal-tool-native-ios-local-first)
 
 ---
+
+## 2026-12-17: A failed Try again keeps the old picture
+
+Nadav: "Keep the old picture".
+
+- The picture under a Try again's wait comes back over its failure only when it's known to be of exactly what's shown:
+  drawn with fits, from these inputs (outfit, fits, each piece's picture), of the photo there now (revision and file,
+  checked off the main thread right before the failure shows), while try-on may send. Legacy pictures kept before fits
+  never come back this way.
+- Never over a failure about the photo or permission (photo gone, replaced, locked, unreadable; consent; Use AI off;
+  unavailable), nor after the permission question opens. Dropped when the outfit or a piece's picture changes (compared
+  with what the page renders now), the screen closes, or any other state arrives.
+- One retry: the corner Try again, only when the failure offers it. At 0 left: the count shows 0, no Try again, and the
+  line adds when try-ons come back.
+- Not done (Codex asked): re-checking the photo every time the kept picture is drawn, and against a newer revision read
+  during the check. The photo can only be replaced or deleted from Settings, which closes the outfit page, and closing
+  drops the kept picture. `start()` re-checks it before a retry reuses it.
+- Still on the main thread from before: writing a kept picture and a kept refusal (`TryOnModel.keep`, `failed()`).
 
 ## 2026-12-17: "Not for today": what a swap leaves out, and why
 

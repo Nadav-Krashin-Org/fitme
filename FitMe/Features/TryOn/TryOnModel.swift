@@ -13,6 +13,7 @@ final class TryOnModel {
         // Whatever ends this screen's own wait ends the redraw, and a wait for another screen's try-on is plain.
         didSet {
             stateIsOf = inputs?.worn ?? []
+            sources.set(state, ending: redrawing, over: inputs, maySend: consent.tryOnMaySend)
             redrawing = state == .waiting && isBusy ? redrawing : nil
         }
     }
@@ -26,6 +27,8 @@ final class TryOnModel {
     /// The pieces, as worn, of the outfit the screen's state was set for: a picture up while a later edit is still
     /// being read is of the ones before.
     private var stateIsOf: [TryOnInputs.Worn] = []
+    /// What the pictures were drawn from, and the picture a failed "Try again" keeps up (`fallback`).
+    private var sources = PictureSources()
     /// Try-on's own question is up.
     private(set) var isAskingPermission = false
     /// What the check on the phone warned of when the photo of the user was kept.
@@ -37,8 +40,9 @@ final class TryOnModel {
     private let activity: any AppActivity
     private let isFaceFree: @Sendable (Data) async -> Bool
     private let pause: @Sendable () async throws -> Void
-    private let now: @Sendable () -> Date
-    private let locale: Locale
+    let now: @Sendable () -> Date
+    let locale: Locale
+    private let checkPhoto: PhotoCheck
 
     private let attempts: TryOnAttempts
     private let inFlight: TryOnInFlight
@@ -85,7 +89,8 @@ final class TryOnModel {
         keptRead: @escaping KeptRead = TryOnKeptRead.onDisk,
         pause: @escaping @Sendable () async throws -> Void = { try await Task.sleep(for: TryOnModel.betweenAsks) },
         now: @escaping @Sendable () -> Date = { .now },
-        locale: Locale = .current
+        locale: Locale = .current,
+        checkPhoto: @escaping PhotoCheck = TryOnModel.holds
     ) {
         self.renderer = renderer
         self.photo = photo
@@ -98,6 +103,13 @@ final class TryOnModel {
         self.pause = pause
         self.now = now
         self.locale = locale
+        self.checkPhoto = checkPhoto
+    }
+
+    /// The picture a "Try again" began from, back over the failure it ended in (Nadav, 2026-12-17: "Keep the old
+    /// picture"), while it may stay (`PictureSources`). For the screen only: nothing sent, kept or compared reads it.
+    var fallback: State? {
+        sources.fallback(over: state, for: inputs, maySend: consent.tryOnMaySend)
     }
 
     /// Whether Allow can be pressed on the question: Claude checks every picture, so it has to be on.
@@ -127,6 +139,7 @@ final class TryOnModel {
     /// so opening the outfit again shows it instead of paying for another.
     func close() {
         closings += 1
+        sources.keep(only: false)
         // A read of the kept picture still on its way is about a screen that's gone: it's discarded when it ends.
         showing += 1
         task?.cancel()
@@ -147,6 +160,7 @@ final class TryOnModel {
         if shown.outfit.compositionID != inputs?.outfit.compositionID || shown.worn != drawnAs {
             redrawing = nil
         }
+        sources.show(shown)
         let isStale = isBusy && (state.isPicture || state == .offer) && shown.isWornOtherwise(than: inputs?.worn ?? [])
         inputs = shown
         showing += 1
@@ -166,6 +180,7 @@ final class TryOnModel {
         took(read)
         if !isBusy || isStale {
             state = isOnItsWay(shown) && !isStale ? .waiting : state(for: read, pieces: shown.pieceNames)
+            sources.showed(read)
         }
     }
 
@@ -186,6 +201,8 @@ final class TryOnModel {
             return
         }
         guard consent.tryOnMaySend else {
+            // Allowed again, the picture kept over the failure isn't brought back under the wait.
+            sources.keep(only: false)
             isAskingPermission = true
             return
         }
@@ -196,6 +213,7 @@ final class TryOnModel {
         isBusy = true
         startedAt = closings
         drawnAs = inputs?.worn ?? []
+        sources.asked = inputs
         // Held until the picture is kept and the proxy told, so leaving the app during the wait doesn't cut the
         // request off and end in "No connection".
         let hold = BackgroundHold(activity, name: "Try-on")
@@ -242,15 +260,19 @@ final class TryOnModel {
     private func start() async {
         guard let inputs else { return }
         let known = seenKept
-        redrawing = state.isPicture && stateIsOf == inputs.worn ? state : nil
+        // The picture on screen, or the one kept over a failure (`fallback`) while its photo is still the one there.
+        let holds = await Self.photo(photo, holds: sources.kept?.drawn, by: checkPhoto)
+        redrawing = sources.redraw(state, isOfShown: stateIsOf == inputs.worn, fallback: holds ? fallback : nil)
         redrawingSaysFeet = redrawing.map { TryOnSection.note(for: $0, guessesShoes: guessesShoes) != nil } ?? false
         state = .waiting
         let prepared: TryOnPrepared
         do {
             prepared = try await Self.prepared(inputs, photo: photo, isFaceFree: isFaceFree)
         } catch {
+            sources.photoHolds = await Self.photo(photo, holds: sources.ofRedrawing, by: checkPhoto)
             guard !isCalledOff else { return }
             state = .failed(.notStarted(error))
+            sources.keep(only: !(error is TryOnFailure.NoPhotoOfUser))
             return
         }
         // Nothing has been sent yet: a screen closed by now sends nothing.
@@ -284,6 +306,7 @@ final class TryOnModel {
             guard stillMaking else { return }
             guard asked < Self.mostAsks, await waited() else { break }
         }
+        sources.photoHolds = await Self.photo(photo, holds: sources.ofRedrawing, by: checkPhoto)
         guard !isCalledOff else { return }
         // Still being made after every ask: the proxy may yet finish it, so Try again asks with the same attempt.
         state = .failed(.couldNotMake(.tryAgain))
@@ -300,12 +323,12 @@ final class TryOnModel {
             // The proxy threw its copy away, which it also does once the outfit's other screen said it has the
             // picture: that's no failure.
             if await !showsKept(for: prepared, otherThan: known) {
-                failed(TryOnError.gone, for: prepared)
+                await failed(TryOnError.gone, for: prepared)
             }
         } catch is CancellationError {
             // Called off before it went out: nothing was sent and there's nothing to say.
         } catch {
-            failed(error, for: prepared)
+            await failed(error, for: prepared)
         }
         return false
     }
@@ -321,19 +344,7 @@ final class TryOnModel {
     private func arrived(_ picture: TryOnPicture, for prepared: TryOnPrepared) async {
         let revision = prepared.attempt.request.personRevision
         let note = TryOnPictureNote.text(picture.findings, pieces: prepared.pieces)
-        let saved: TryOnKept.Saved?
-        do {
-            saved = try TryOnKept(photo: photo).save(
-                picture.image,
-                findings: picture.findings,
-                outfit: prepared.outfit,
-                key: prepared.key,
-                personRevision: revision
-            )
-        } catch {
-            Logger.tryOn.error("A try-on picture couldn't be kept: \(String(describing: error))")
-            saved = nil
-        }
+        let saved = Self.keep(picture, for: prepared, in: photo)
         switch saved {
         case .photoUnreadable:
             // The phone is locked: whether the photo is still this one isn't known. The attempt stays, the proxy
@@ -347,11 +358,11 @@ final class TryOnModel {
         case nil:
             // Not on disk, so no receipt: shown from memory, and the proxy keeps its copy. The attempt stays held,
             // so the outfit opened again asks for that copy, not for a new picture.
-            show(.picture(picture.image, remaining: picture.remaining, note: note), of: prepared.outfit)
+            show(.picture(picture.image, remaining: picture.remaining, note: note), of: prepared.outfit, from: revision)
         case .kept:
             attempts.drop(prepared)
             seenKept = picture.image
-            show(.picture(picture.image, remaining: picture.remaining, note: note), of: prepared.outfit)
+            show(.picture(picture.image, remaining: picture.remaining, note: note), of: prepared.outfit, from: revision)
             // Not shown, a piece being worn otherwise now: what's kept for it as it is, while the receipt goes too.
             // Not while the screen waits for another screen's try-on of the outfit it now shows.
             if state == .waiting, !isCalledOff, let shown = inputs, !waitsForAnother(shown, than: prepared.outfit) {
@@ -359,7 +370,7 @@ final class TryOnModel {
             }
             await renderer.received(attempt: prepared.attempt.id)
             // Deleted or replaced while the receipt went: a picture of a photo taken back doesn't stay up.
-            if photo.revisionState.isOther(than: revision), !isCalledOff {
+            if await Self.revision(of: photo).isOther(than: revision), !isCalledOff {
                 await showKept()
             }
         }
@@ -373,7 +384,8 @@ final class TryOnModel {
         attempts.drop(prepared)
         seenKept = kept.image
         // Kept under the attempt's key: its pieces are the ones the findings number.
-        show(Self.picture(kept, pieces: prepared.pieces), of: prepared.outfit)
+        let revision = kept.drawnWithFits ? prepared.attempt.request.personRevision : nil
+        show(Self.picture(kept, pieces: prepared.pieces), of: prepared.outfit, from: revision)
         return true
     }
 
@@ -382,27 +394,24 @@ final class TryOnModel {
         lastRead = read.asked
         seenKept = read.picture?.image
         photoWarnings = read.warnings
-        // An attempt holds the photo it was built from: those of a photo since replaced or deleted can never be
-        // asked again, and aren't kept for the app's life. A photo that can't be read now (the phone is locked)
-        // isn't known to be another.
-        switch read.asked.revision {
-        case let .kept(revision): attempts.dropAll(butOf: revision)
-        case .none: attempts.dropAll(butOf: nil)
-        case .unreadable: break
-        }
+        // An attempt holds the photo it was built from.
+        attempts.dropAll(notOf: read.asked.revision)
     }
 
     /// Changes the screen unless it was closed, and for a picture only while its outfit is the one shown, each piece
-    /// worn as it was drawn.
-    private func show(_ new: State, of outfit: String? = nil) {
+    /// worn as it was drawn. `revision`: the photo's a picture this screen asked for was drawn from, when it's known to
+    /// be drawn with fits.
+    private func show(_ new: State, of outfit: String? = nil, from revision: String? = nil) {
         let isOther = outfit.map { $0 != inputs?.outfit.compositionID || inputs?.worn != drawnAs } ?? false
         guard !isCalledOff, !isOther else { return }
         // A reading of the kept picture that started before this is about the past: it's discarded when it ends.
         showing += 1
         state = new
+        sources.showed(drawnFrom: revision)
     }
 
-    private func failed(_ error: any Error, for prepared: TryOnPrepared) {
+    private func failed(_ error: any Error, for prepared: TryOnPrepared) async {
+        sources.photoHolds = await Self.photo(photo, holds: sources.ofRedrawing, by: checkPhoto)
         guard let error = error as? TryOnError else {
             Logger.tryOn.error("A try-on failed: \(type(of: error), privacy: .public)")
             show(.failed(.couldNotMake(.tryAgain)))
@@ -424,6 +433,7 @@ final class TryOnModel {
             return
         }
         show(.failed(TryOnFailure(error, now: now(), locale: locale)))
+        sources.keep(only: TryOnFailure.keepsPicture(after: error))
     }
 
     /// The picture kept for the outfit on screen, or the refusal, or the button.
@@ -434,13 +444,6 @@ final class TryOnModel {
         guard let read = await keptRead(inputs, photo, nil), mine == showing else { return }
         took(read)
         state = state(for: read, pieces: inputs.pieceNames)
-    }
-
-    /// The refusal's card is built again with no count: by now it would be stale.
-    private func state(for read: TryOnKeptRead, pieces: [TryOnPieceName]) -> State {
-        if let picture = read.picture {
-            return Self.picture(picture, pieces: pieces)
-        }
-        return read.refusal.map { .failed(TryOnFailure($0.error, now: now(), locale: locale)) } ?? .offer
+        sources.showed(read)
     }
 }

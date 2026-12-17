@@ -61,6 +61,17 @@ final class TryOnAttempts: Sendable {
         }
     }
 
+    /// Lets go of every attempt built from another photo than the one the phone has now (`revision`). Those of a photo
+    /// since replaced or deleted can never be asked again, and aren't kept for the app's life. A photo that can't be
+    /// read now (the phone is locked) isn't known to be another.
+    func dropAll(notOf revision: PhotoRevision) {
+        switch revision {
+        case let .kept(revision): dropAll(butOf: revision)
+        case .none: dropAll(butOf: nil)
+        case .unreadable: break
+        }
+    }
+
     /// Lets go of `prepared`, unless another attempt has taken its place since.
     func drop(_ prepared: TryOnPrepared) {
         held.withLock { held in

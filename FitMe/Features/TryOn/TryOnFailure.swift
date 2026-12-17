@@ -28,6 +28,9 @@ struct TryOnFailure: Equatable {
     let actions: [Action]
     /// How many try-ons are left this month, when the answer said.
     var remaining: Int?
+    /// The day this month's try-ons come back, when the answer left none: the month is used, or none are left after
+    /// this one.
+    private(set) var resetsOn: String?
 
     static let couldNotMakeIt = "Couldn't make it this time."
     static let didNotCount = "This one didn't count."
@@ -58,6 +61,18 @@ struct TryOnFailure: Equatable {
         }
     }
 
+    /// Whether a "Try again" on a picture that ends in `error` keeps that picture up (`TryOnModel.fallback`). Not when
+    /// the error says try-on may no longer use the photo or isn't there: the photo is gone, another, or can't be read,
+    /// Use AI is off, or try-on is off on the server.
+    static func keepsPicture(after error: TryOnError) -> Bool {
+        switch error {
+        case .photoChanged, .photoLocked, .consentNeeded, .unavailable: false
+        case .rejected, .unchecked, .noPicture, .gone, .unreadable, .stillMaking, .failed, .monthUsed, .busyToday,
+             .noConnection, .paused:
+            true
+        }
+    }
+
     /// What a try-on that was sent, or stopped right before, ended with. `now` and `locale` say when this month's
     /// try-ons come back.
     init(_ error: TryOnError, now: Date, locale: Locale) {
@@ -77,9 +92,10 @@ struct TryOnFailure: Equatable {
             self.init(
                 symbol: "calendar",
                 title: "This month's try-ons are used",
-                message: "You've used this month's \(TryOnModel.monthly) try-ons. More on \(date).",
+                message: Self.monthUsed(resetsOn: date),
                 actions: []
             )
+            resetsOn = date
         case .busyToday:
             self.init(
                 symbol: "hourglass",
@@ -116,6 +132,20 @@ struct TryOnFailure: Equatable {
                 actions: []
             )
         }
+        if remaining == 0 {
+            resetsOn = Self.nextMonth(after: now, locale: locale)
+        }
+    }
+
+    /// Under a picture kept over the failure (`TryOnModel.fallback`): the message, and when this month's try-ons come
+    /// back if none are left and the message doesn't say so already.
+    var line: String {
+        guard let resetsOn, remaining == 0 else { return message }
+        return "\(message) \(Self.monthUsed(resetsOn: resetsOn))"
+    }
+
+    private static func monthUsed(resetsOn date: String) -> String {
+        "You've used this month's \(TryOnModel.monthly) try-ons. More on \(date)."
     }
 
     init(symbol: String, title: String, message: String, actions: [Action], remaining: Int? = nil) {

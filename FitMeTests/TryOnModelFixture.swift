@@ -125,7 +125,8 @@ struct TryOnModelFixture {
         keptRead: @escaping TryOnModel.KeptRead = TryOnKeptRead.onDisk,
         pause: @escaping @Sendable () async throws -> Void = {},
         now: Date = .now,
-        inFlight: TryOnInFlight? = nil
+        inFlight: TryOnInFlight? = nil,
+        checkPhoto: @escaping TryOnModel.PhotoCheck = TryOnModel.holds
     ) async -> TryOnModel {
         let model = TryOnModel(
             renderer: service,
@@ -138,7 +139,8 @@ struct TryOnModelFixture {
             keptRead: keptRead,
             pause: pause,
             now: { now },
-            locale: Locale(identifier: "en_GB")
+            locale: Locale(identifier: "en_GB"),
+            checkPhoto: checkPhoto
         )
         await model.show(inputs)
         return model

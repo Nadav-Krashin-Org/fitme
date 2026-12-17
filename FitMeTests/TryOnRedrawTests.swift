@@ -258,7 +258,8 @@ struct TryOnRedrawTests {
         #expect(model.redrawing == nil)
     }
 
-    @Test func aFailedRetryShowsItsCardWithNoPictureUnderAWait() async {
+    /// The wait ends, and the picture is back over the failure (`TryOnFailedRetryTests`).
+    @Test func aFailedRetryLeavesNoPictureUnderAWait() async {
         let model = await stage.model(stage.service([.picture(drawn), .failure(.noConnection)]))
         await model.seeItOnMe()
 
@@ -266,6 +267,7 @@ struct TryOnRedrawTests {
 
         #expect(model.failure != nil)
         #expect(model.redrawing == nil)
+        #expect(model.fallback == .picture(drawn.image, remaining: 27))
     }
 
     /// A fit edited away while the retry waits: the old picture isn't of what's on screen, so it goes from under the

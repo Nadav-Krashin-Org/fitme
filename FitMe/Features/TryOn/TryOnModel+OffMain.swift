@@ -1,12 +1,50 @@
 import FitEngine
 import Foundation
+import os
 
-/// The model's work off the main actor: reading the kept picture and preparing a request.
+/// The model's work with what's on the phone: reading and keeping the picture, and preparing a request, most of it off
+/// the main actor.
 extension TryOnModel {
     /// The picture kept under the attempt's own key: one kept before fits is no reason not to draw one with them.
     @concurrent
     static func kept(for prepared: TryOnPrepared, in photo: BodyPhoto) async -> TryOnKept.Picture? {
         TryOnKept(photo: photo).load(outfit: prepared.outfit, key: prepared.key)
+    }
+
+    /// Keeps a try-on's picture under what it was drawn from. Nil when it couldn't be written: it's then shown from
+    /// memory, and the proxy keeps its copy.
+    static func keep(_ picture: TryOnPicture, for prepared: TryOnPrepared, in photo: BodyPhoto) -> TryOnKept.Saved? {
+        do {
+            return try TryOnKept(photo: photo).save(
+                picture.image,
+                findings: picture.findings,
+                outfit: prepared.outfit,
+                key: prepared.key,
+                personRevision: prepared.attempt.request.personRevision
+            )
+        } catch {
+            Logger.tryOn.error("A try-on picture couldn't be kept: \(String(describing: error))")
+            return nil
+        }
+    }
+
+    /// Whether the kept photo is still the one a picture was drawn from (`drawn`), and there, by `check`. Not asked
+    /// at all with no picture.
+    static func photo(_ photo: BodyPhoto, holds drawn: Drawn?, by check: PhotoCheck) async -> Bool {
+        guard let revision = drawn?.revision else { return false }
+        return await check(photo, revision)
+    }
+
+    /// `BodyPhoto.holds`, off the main actor: it takes the photo's lock and looks for its file.
+    @concurrent
+    static func holds(_ photo: BodyPhoto, _ revision: String) async -> Bool {
+        photo.holds(revision)
+    }
+
+    /// The photo's revision now, read off the main actor.
+    @concurrent
+    static func revision(of photo: BodyPhoto) async -> PhotoRevision {
+        photo.revisionState
     }
 
     @concurrent

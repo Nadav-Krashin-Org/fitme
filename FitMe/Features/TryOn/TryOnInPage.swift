@@ -9,6 +9,8 @@ struct TryOnInPage: View {
     let room: CGSize
     /// Under the wait of a "Try again" on it: the same picture at the same size, dimmed (`TryOnPictureView`).
     var isRedrawing = false
+    /// Whether "Try again" is on it (`TryOnSection.ShownPicture.canTryAgain`).
+    var canTryAgain: Bool?
     let tryAgain: () -> Void
 
     /// The picture's share of `room`: all its width, 70% of its height.
@@ -27,6 +29,7 @@ struct TryOnInPage: View {
             size: { Self.size(of: $0, in: room) },
             remaining: remaining,
             isRedrawing: isRedrawing,
+            canTryAgain: canTryAgain,
             tryAgain: tryAgain
         )
     }

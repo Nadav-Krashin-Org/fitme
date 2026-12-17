@@ -5,6 +5,9 @@ extension TryOnModel {
     /// Reads the picture kept for an outfit; nil when it was last read for the very same thing. Injected so a test
     /// can hold a read back.
     typealias KeptRead = @Sendable (TryOnInputs, BodyPhoto, TryOnKeptRead.Asked?) async -> TryOnKeptRead?
+    /// Whether the kept photo is the one of a revision, and there (`holds`). Injected so a test can change the screen
+    /// while it's checked.
+    typealias PhotoCheck = @Sendable (BodyPhoto, String) async -> Bool
 
     enum State: Equatable {
         /// The button.
@@ -50,6 +53,20 @@ extension TryOnModel {
     /// same wearing order: the findings number them.
     static func picture(_ kept: TryOnKept.Picture, pieces: [TryOnPieceName]) -> State {
         .picture(kept.image, remaining: nil, note: TryOnPictureNote.text(kept.findings, pieces: pieces))
+    }
+
+    /// What `read` shows, its refusal's card dated by this screen's clock.
+    func state(for read: TryOnKeptRead, pieces: [TryOnPieceName]) -> State {
+        Self.state(for: read, pieces: pieces, now: now(), locale: locale)
+    }
+
+    /// What a read of the kept picture shows: the picture, or the refusal, or the button. The refusal's card is built
+    /// again with no count: by now it would be stale.
+    static func state(for read: TryOnKeptRead, pieces: [TryOnPieceName], now: Date, locale: Locale) -> State {
+        if let picture = read.picture {
+            return Self.picture(picture, pieces: pieces)
+        }
+        return read.refusal.map { .failed(TryOnFailure($0.error, now: now, locale: locale)) } ?? .offer
     }
 
     /// The screen shows another outfit than `outfit`, the one its try-on was for, and another screen's try-on of

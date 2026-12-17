@@ -93,6 +93,7 @@ struct OutfitDetailView: View {
                         // wait, the picture or the failure in its place.
                         TryOnSection(
                             model: tryOn,
+                            inputs: TryOnInputs(outfit: outfit, records: recordsByID),
                             room: CGSize(width: room.width - 2 * Theme.gutter, height: room.height),
                             close: { dismiss() }
                         )

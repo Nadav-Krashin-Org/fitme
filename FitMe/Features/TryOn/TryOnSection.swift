@@ -5,6 +5,9 @@ import SwiftUI
 /// applies), then the wait, the picture, or why there is none, in the same place.
 struct TryOnSection: View {
     let model: TryOnModel
+    /// The outfit and its pieces' pictures as the page shows them now: a picture kept over a failure shows only for
+    /// the very ones it was drawn from (`TryOnModel.fallback(for:)`), even before the model is told of an edit.
+    let inputs: TryOnInputs
     /// The width the page's content has, and the height of the screen's scrolling area: the picture is sized from
     /// them.
     let room: CGSize
@@ -42,30 +45,53 @@ struct TryOnSection: View {
         guessesShoes && sends(state) ? feetNote : nil
     }
 
-    /// The picture in the page: the one shown, or the one a "Try again" on it is redrawing (`TryOnModel.redrawing`),
-    /// kept where it was, dimmed, under the wait.
+    /// The picture in the page: the one shown, the one a "Try again" on it is redrawing (`TryOnModel.redrawing`),
+    /// kept where it was, dimmed, under the wait, or the one that "Try again" began from, back over its failure
+    /// (`TryOnModel.fallback`).
     struct ShownPicture: Equatable {
         let picture: Data
         let remaining: Int?
         let note: String?
         let isRedrawing: Bool
+        /// Why the "Try again" on it gave no picture: said in a line under it, in the notes' place.
+        var failure: TryOnFailure?
+
+        /// "Try again" on its corner: as the failure offers it, when there is one, or while the month isn't used.
+        var canTryAgain: Bool {
+            failure.map(\.canTryAgain) ?? TryOnModel.offersTryAgain(remaining: remaining)
+        }
     }
 
-    static func shownPicture(_ state: TryOnModel.State, redrawing: TryOnModel.State?) -> ShownPicture? {
-        switch (state, redrawing) {
-        case let (.picture(picture, remaining, note), _):
+    static func shownPicture(
+        _ state: TryOnModel.State,
+        redrawing: TryOnModel.State?,
+        fallback: TryOnModel.State? = nil
+    ) -> ShownPicture? {
+        switch (state, redrawing, fallback) {
+        case let (.picture(picture, remaining, note), _, _):
             ShownPicture(picture: picture, remaining: remaining, note: note, isRedrawing: false)
-        case let (.waiting, .picture(picture, remaining, note)?):
+        case let (.waiting, .picture(picture, remaining, note)?, _):
             ShownPicture(picture: picture, remaining: remaining, note: note, isRedrawing: true)
+        // What's left of the month is the failure's: a refusal that didn't count says so, and none are left once
+        // the month is used, though the proxy gave no count then.
+        case let (.failed(failure), _, .picture(picture, _, _)?):
+            ShownPicture(
+                picture: picture,
+                remaining: failure.resetsOn == nil ? failure.remaining : 0,
+                note: nil,
+                isRedrawing: false,
+                failure: failure
+            )
         default: nil
         }
     }
 
     var body: some View {
-        let shown = Self.shownPicture(model.state, redrawing: model.redrawing)
+        let shown = Self.shownPicture(model.state, redrawing: model.redrawing, fallback: model.fallback(for: inputs))
         if shown != nil || model.state.isFailure {
             // A "Try again" on the picture and what ends it are the only changes animated here: the picture dims in
-            // place, then the new one fades in over it, or the failure's card does. Everything else is as it was.
+            // place, then the new one fades in over it, or it comes back with the failure's line under it, or the
+            // failure's card fades in. Everything else is as it was.
             VStack(spacing: 0) {
                 if let shown {
                     picture(shown)
@@ -83,7 +109,8 @@ struct TryOnSection: View {
     }
 
     /// The picture, with the line about a piece drawn wrong and the one about feet under it. Under a redraw both lines
-    /// keep their room, unseen, so nothing under them moves.
+    /// keep their room, unseen, so nothing under them moves. Back over a failed redraw, the failure's line takes the
+    /// piece's line's place.
     private func picture(_ shown: ShownPicture) -> some View {
         VStack(spacing: 8) {
             TryOnInPage(
@@ -91,9 +118,13 @@ struct TryOnSection: View {
                 remaining: shown.remaining,
                 room: room,
                 isRedrawing: shown.isRedrawing,
+                canTryAgain: shown.canTryAgain,
                 tryAgain: model.send
             )
-            if let note = shown.note {
+            if let failure = shown.failure {
+                TryOnFailureLine(failure: failure, close: close)
+                    .transition(.opacity)
+            } else if let note = shown.note {
                 TryOnPieceNote(text: note)
                     .opacity(shown.isRedrawing ? 0 : 1)
                     .accessibilityHidden(shown.isRedrawing)
@@ -222,6 +253,8 @@ struct TryOnPictureView: View {
     var remaining: Int?
     /// A "Try again" on it is on its way: dimmed, under the wait, with nothing on it to tap.
     var isRedrawing = false
+    /// Whether "Try again" is on it, when not from the count: back over a failure, as the failure offers it.
+    var canTryAgain: Bool?
     let tryAgain: () -> Void
     @Environment(\.dependencies) private var dependencies
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -297,7 +330,7 @@ struct TryOnPictureView: View {
                     .allowsHitTesting(false)
             }
             Spacer(minLength: 0)
-            if TryOnModel.offersTryAgain(remaining: remaining) {
+            if canTryAgain ?? TryOnModel.offersTryAgain(remaining: remaining) {
                 Button(action: tryAgain) {
                     Label("Try again", systemImage: "arrow.clockwise")
                         .lineLimit(1)
@@ -338,8 +371,6 @@ struct TryOnFailureCard<Note: View>: View {
     let close: () -> Void
     /// Said over "Try again", when there is one: the line about feet.
     @ViewBuilder let note: Note
-    /// Missing only in a preview without the tabs.
-    @Environment(AppNavigation.self) private var navigation: AppNavigation?
 
     var body: some View {
         VStack(spacing: 10) {
@@ -378,13 +409,7 @@ struct TryOnFailureCard<Note: View>: View {
             Button("Try again", action: tryAgain)
                 .buttonStyle(.pill(.accent))
         case .openSettings:
-            // The Settings tab. Its screens are plain links with no path to set, so "AI and privacy" and "Your
-            // photo" are two taps from there; the card's words say where.
-            Button("Open Settings") {
-                close()
-                navigation?.tab = .settings
-            }
-            .buttonStyle(.pill(.quiet))
+            TryOnSettingsButton(close: close)
         }
     }
 }

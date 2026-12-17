@@ -5,6 +5,10 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **A failed Try again keeps the old picture (FitMe β only).** If a Try again over a picture fails, the picture you
+  had comes back, with the reason in a line under it and Try again in its corner when another try is allowed. When none
+  are left this month the line says when they come back. Not when the failure is about your photo or permission, or the
+  outfit changed: then the usual card shows.
 - **"Not for today" in a swap (clothes and shoes).** Under the options, the pieces left out, dimmed, each with why:
   in the laundry, too dressy or too casual, not the dress code, too warm or too cold for the day's temperature, you
   turned that outfit down, or what's wrong with the outfit it makes. Tap one to wear it anyway: the card and the outfit

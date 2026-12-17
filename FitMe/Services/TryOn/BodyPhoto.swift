@@ -203,6 +203,12 @@ struct BodyPhoto: Sendable {
         }
     }
 
+    /// Whether the kept photo is the one of `revision`, and still there: its revision alone stays behind a delete that
+    /// stopped half-way. False while it can't be read.
+    func holds(_ revision: String) -> Bool {
+        Self.lock.withLock { storedRevision == revision && FileManager.default.fileExists(atPath: file.path) }
+    }
+
     /// The revision, telling a photo that's gone from one that can't be read now (`PhotoRevision`).
     var revisionState: PhotoRevision {
         Self.lock.withLock { storedRevisionState }

@@ -28,7 +28,9 @@ struct ScreenshotTryOn: TryOnRendering {
         case noPhoto
         /// A picture each time, each one tinted differently: "Try again" on one shows the next coming in over it.
         case retry
-        /// A picture the first time, then refused: "Try again" on the picture ends in the failure's card.
+        /// A picture the first time, then refused: "Try again" on the picture brings it back, with the refusal in a
+        /// line
+        /// under it.
         case retryFails
     }
 

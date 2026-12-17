@@ -221,7 +221,7 @@ struct TryOnKeptTests {
         try (Data("key-1\n".utf8) + drawn.image).write(to: pictureFile)
 
         #expect(TryOnKept(photo: stage.store).load(outfit: "outfit", key: "key-1") ==
-            TryOnKept.Picture(image: drawn.image, findings: []))
+            TryOnKept.Picture(image: drawn.image, findings: [], drawnWithFits: false))
     }
 
     /// An older FitMe kept another picture of the outfit and left the findings of the one before: they name the
@@ -234,7 +234,8 @@ struct TryOnKeptTests {
 
         try (Data("key-2\n".utf8) + second).write(to: pictureFile)
 
-        #expect(kept.load(outfit: "outfit", key: "key-2") == TryOnKept.Picture(image: second, findings: []))
+        #expect(kept.load(outfit: "outfit", key: "key-2") ==
+            TryOnKept.Picture(image: second, findings: [], drawnWithFits: false))
     }
 
     /// The same outfit and key again ("Try again"): the new picture's findings, or none, never the last one's.

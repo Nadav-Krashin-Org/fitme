@@ -21,6 +21,9 @@ struct TryOnKept: Sendable {
     struct Picture: Equatable, Sendable {
         let image: Data
         let findings: [TryOnFinding]
+        /// Marked as drawn with each piece's fit (`drawnWithFits`): one kept before the mark isn't known to be of the
+        /// fits it's shown for.
+        var drawnWithFits = true
     }
 
     enum Saved: Equatable {
@@ -123,7 +126,11 @@ struct TryOnKept: Sendable {
                 }
                 return nil
             }
-            return Picture(image: picture, findings: findings(in: findingsFile(for: outfit), head: head))
+            return Picture(
+                image: picture,
+                findings: findings(in: findingsFile(for: outfit), head: head),
+                drawnWithFits: head.starts(with: Self.drawnWithFits)
+            )
         }
     }
 
