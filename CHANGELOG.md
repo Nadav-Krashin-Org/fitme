@@ -5,6 +5,8 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **A smoother Try again (FitMe β only).** The picture stays where it is, dimmed, with "Dressing you…" over it, and
+  the new picture fades in in its place; nothing under it jumps.
 - **Try-on pictures made before fit stay (FitMe β only).** An outfit's picture from before FitMe sent each piece's
   fit still shows when a piece is slim, relaxed or oversized, until a new try-on replaces it.
 - **Try-on draws each piece's fit (FitMe β only).** A piece set to slim, relaxed or oversized is drawn that way, not as

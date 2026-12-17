@@ -33,7 +33,7 @@ enum ScreenshotStage {
         // can't give it, and a canned renderer. Without the argument there is no renderer at all, never the live one.
         let tryOn = ScreenshotTryOn.outcome()
         stage.aiConsent = ScreenshotConsent(tryOn: tryOn == nil ? .notAsked : .allowed)
-        stage.tryOn = tryOn.map(ScreenshotTryOn.init)
+        stage.tryOn = tryOn.map { ScreenshotTryOn(outcome: $0) }
         if tryOn != nil {
             // The canned try-on sends nothing anywhere, and the Simulator's Vision may not answer for a demo piece:
             // every piece passes, so each outcome reaches the renderer the same way at every launch.

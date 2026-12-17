@@ -22,6 +22,14 @@ extension TryOnModel {
                 false
             }
         }
+
+        var isFailure: Bool {
+            if case .failed = self {
+                true
+            } else {
+                false
+            }
+        }
     }
 
     /// How many try-ons a phone has a month (`TRYON_MONTHLY` on the proxy), as the screen says it.
@@ -48,6 +56,21 @@ extension TryOnModel {
     /// that one is on its way: it shows that one's wait (one try-on per outfit), whatever this one ends in.
     func waitsForAnother(_ shown: TryOnInputs, than outfit: String) -> Bool {
         outfit != shown.outfit.compositionID && isOnItsWay(shown)
+    }
+
+    /// Whether "See it on me" shows under the collage: while there's a try-on to offer (`TryOnSection.showsButton`)
+    /// and the outfit isn't reserved by another screen's try-on. The reservation is checked here too because the
+    /// state is still `.offer` until the screen reads again (a screen just opened, or one already open as another's
+    /// try-on starts). Not before the first read either: the outfit may have a kept picture.
+    var offersButton: Bool {
+        guard let inputs, TryOnSection.showsButton(for: state) else { return false }
+        return !isOnItsWay(inputs)
+    }
+
+    /// The feet are cut off in the photo and the outfit shown has shoes: they'll be drawn from a guess, which is
+    /// said before the try-on is asked for, not found out from the picture.
+    var guessesShoes: Bool {
+        photoWarnings.contains(.feetCutOff) && inputs?.outfit.shoes != nil
     }
 
     /// "See it on me" and every "Try again": started through `run`, so closing the screen can call it off.

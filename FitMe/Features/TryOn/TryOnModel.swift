@@ -9,7 +9,23 @@ import os
 @MainActor
 @Observable
 final class TryOnModel {
-    private(set) var state: State = .offer
+    private(set) var state: State = .offer {
+        // Whatever ends this screen's own wait ends the redraw, and a wait for another screen's try-on is plain.
+        didSet {
+            stateIsOf = inputs?.worn ?? []
+            redrawing = state == .waiting && isBusy ? redrawing : nil
+        }
+    }
+
+    /// The picture on screen when this screen's own "Try again" began, shown dimmed under the wait until the try-on
+    /// ends (Nadav: "it just suddenly drops"). Set in `start` only. For the screen only: nothing sent, kept or
+    /// compared reads it.
+    private(set) var redrawing: State?
+    /// Whether the line about feet was under that picture when the redraw began: its room stays as it was.
+    private(set) var redrawingSaysFeet = false
+    /// The pieces, as worn, of the outfit the screen's state was set for: a picture up while a later edit is still
+    /// being read is of the ones before.
+    private var stateIsOf: [TryOnInputs.Worn] = []
     /// Try-on's own question is up.
     private(set) var isAskingPermission = false
     /// What the check on the phone warned of when the photo of the user was kept.
@@ -28,7 +44,8 @@ final class TryOnModel {
     private let inFlight: TryOnInFlight
     private let keptRead: KeptRead
 
-    private var inputs: TryOnInputs?
+    /// The outfit on screen and its pieces' pictures.
+    private(set) var inputs: TryOnInputs?
     /// What the kept picture was last read for: the same again is skipped.
     private var lastRead: TryOnKeptRead.Asked?
     /// Counts what's shown, so a slow reading of an earlier outfit's key doesn't replace a later one's.
@@ -83,12 +100,6 @@ final class TryOnModel {
         self.locale = locale
     }
 
-    /// The feet are cut off in the photo and the outfit shown has shoes: they'll be drawn from a guess, which is
-    /// said before the try-on is asked for, not found out from the picture.
-    var guessesShoes: Bool {
-        photoWarnings.contains(.feetCutOff) && inputs?.outfit.shoes != nil
-    }
-
     /// Whether Allow can be pressed on the question: Claude checks every picture, so it has to be on.
     var canAllow: Bool {
         consent.isAllowed
@@ -132,6 +143,10 @@ final class TryOnModel {
     /// try-on of the outfit is on its way. Unchanged input is skipped, and this screen's own try-on keeps the screen
     /// until it ends.
     func show(_ shown: TryOnInputs) async {
+        // Not the outfit, or the fits, the picture under a redraw is of: it goes at once, not after the read below.
+        if shown.outfit.compositionID != inputs?.outfit.compositionID || shown.worn != drawnAs {
+            redrawing = nil
+        }
         let isStale = isBusy && (state.isPicture || state == .offer) && shown.isWornOtherwise(than: inputs?.worn ?? [])
         inputs = shown
         showing += 1
@@ -227,6 +242,8 @@ final class TryOnModel {
     private func start() async {
         guard let inputs else { return }
         let known = seenKept
+        redrawing = state.isPicture && stateIsOf == inputs.worn ? state : nil
+        redrawingSaysFeet = redrawing.map { TryOnSection.note(for: $0, guessesShoes: guessesShoes) != nil } ?? false
         state = .waiting
         let prepared: TryOnPrepared
         do {
@@ -425,16 +442,5 @@ final class TryOnModel {
             return Self.picture(picture, pieces: pieces)
         }
         return read.refusal.map { .failed(TryOnFailure($0.error, now: now(), locale: locale)) } ?? .offer
-    }
-}
-
-extension TryOnModel {
-    /// Whether "See it on me" shows under the collage: while there's a try-on to offer (`TryOnSection.showsButton`)
-    /// and the outfit isn't reserved by another screen's try-on. The reservation is checked here too because the
-    /// state is still `.offer` until the screen reads again (a screen just opened, or one already open as another's
-    /// try-on starts). Not before the first read either: the outfit may have a kept picture.
-    var offersButton: Bool {
-        guard let inputs, TryOnSection.showsButton(for: state) else { return false }
-        return !isOnItsWay(inputs)
     }
 }

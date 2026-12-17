@@ -10,6 +10,7 @@ struct TryOnSection: View {
     let room: CGSize
     /// Closes the outfit screen, a sheet over the tabs, before going to Settings.
     let close: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// How far the offer's row rises into the page's gap above it: less than the gap plus the collage's bottom
     /// margin (18 + `OutfitCollage.verticalPadding`), so 10 points stay between the button and the pieces.
@@ -41,7 +42,69 @@ struct TryOnSection: View {
         guessesShoes && sends(state) ? feetNote : nil
     }
 
+    /// The picture in the page: the one shown, or the one a "Try again" on it is redrawing (`TryOnModel.redrawing`),
+    /// kept where it was, dimmed, under the wait.
+    struct ShownPicture: Equatable {
+        let picture: Data
+        let remaining: Int?
+        let note: String?
+        let isRedrawing: Bool
+    }
+
+    static func shownPicture(_ state: TryOnModel.State, redrawing: TryOnModel.State?) -> ShownPicture? {
+        switch (state, redrawing) {
+        case let (.picture(picture, remaining, note), _):
+            ShownPicture(picture: picture, remaining: remaining, note: note, isRedrawing: false)
+        case let (.waiting, .picture(picture, remaining, note)?):
+            ShownPicture(picture: picture, remaining: remaining, note: note, isRedrawing: true)
+        default: nil
+        }
+    }
+
     var body: some View {
+        let shown = Self.shownPicture(model.state, redrawing: model.redrawing)
+        if shown != nil || model.state.isFailure {
+            // A "Try again" on the picture and what ends it are the only changes animated here: the picture dims in
+            // place, then the new one fades in over it, or the failure's card does. Everything else is as it was.
+            VStack(spacing: 0) {
+                if let shown {
+                    picture(shown)
+                } else if case let .failed(failure) = model.state {
+                    TryOnFailureCard(failure: failure, tryAgain: model.send, close: close) {
+                        TryOnFeetNote(model: model)
+                    }
+                    .transition(.opacity)
+                }
+            }
+            .animation(.easeInOut(duration: reduceMotion ? 0.2 : 0.35), value: model.redrawing != nil)
+        } else {
+            offerOrWait
+        }
+    }
+
+    /// The picture, with the line about a piece drawn wrong and the one about feet under it. Under a redraw both lines
+    /// keep their room, unseen, so nothing under them moves.
+    private func picture(_ shown: ShownPicture) -> some View {
+        VStack(spacing: 8) {
+            TryOnInPage(
+                picture: shown.picture,
+                remaining: shown.remaining,
+                room: room,
+                isRedrawing: shown.isRedrawing,
+                tryAgain: model.send
+            )
+            if let note = shown.note {
+                TryOnPieceNote(text: note)
+                    .opacity(shown.isRedrawing ? 0 : 1)
+                    .accessibilityHidden(shown.isRedrawing)
+            }
+            TryOnFeetNote(model: model, saysIt: shown.isRedrawing ? model.redrawingSaysFeet : nil)
+                .opacity(shown.isRedrawing ? 0 : 1)
+                .accessibilityHidden(shown.isRedrawing)
+        }
+    }
+
+    @ViewBuilder private var offerOrWait: some View {
         switch model.state {
         case .offer:
             // One row under the collage, never over it (Nadav: the capsule "seems like it hides some dress
@@ -71,18 +134,9 @@ struct TryOnSection: View {
             TryOnWait()
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .card()
-        case let .picture(picture, remaining, note):
-            VStack(spacing: 8) {
-                TryOnInPage(picture: picture, remaining: remaining, room: room, tryAgain: model.send)
-                if let note {
-                    TryOnPieceNote(text: note)
-                }
-                TryOnFeetNote(model: model)
-            }
-        case let .failed(failure):
-            TryOnFailureCard(failure: failure, tryAgain: model.send, close: close) {
-                TryOnFeetNote(model: model)
-            }
+        case .picture, .failed:
+            // In `body`, with the picture under a redraw.
+            EmptyView()
         }
     }
 }
@@ -109,10 +163,13 @@ struct TryOnFeetNote: View {
     let model: TryOnModel
     /// Centered under a picture or in a card; leading beside "See it on me".
     var alignment = HorizontalAlignment.center
+    /// Whether it's said, when not from what's on screen: under a redraw, as it was when the redraw began, for its
+    /// room (`TryOnModel.redrawingSaysFeet`).
+    var saysIt: Bool?
 
     var body: some View {
-        if let note = TryOnSection.note(for: model.state, guessesShoes: model.guessesShoes) {
-            Text(note)
+        if saysIt ?? (TryOnSection.note(for: model.state, guessesShoes: model.guessesShoes) != nil) {
+            Text(TryOnSection.feetNote)
                 .font(.footnote)
                 .foregroundStyle(Theme.inkMuted)
                 .multilineTextAlignment(alignment == .leading ? .leading : .center)
@@ -158,13 +215,16 @@ struct TryOnWait: View {
 /// bottom corners, what's left of the month and "Try again".
 struct TryOnPictureView: View {
     let picture: Data
-    /// The most room it may take. Its size is worked out here, not left to the layout: a scroll view offers any
-    /// height, and a picture taller than its share would take it.
-    let room: CGSize
+    /// The size it's shown at, from its own (`TryOnInPage.size`). Worked out, not left to the layout: a scroll view
+    /// offers any height, and a picture taller than its share would take it.
+    let size: (CGSize) -> CGSize?
     /// How many try-ons are left this month, when the reply said: a kept picture has no count.
     var remaining: Int?
+    /// A "Try again" on it is on its way: dimmed, under the wait, with nothing on it to tap.
+    var isRedrawing = false
     let tryAgain: () -> Void
     @Environment(\.dependencies) private var dependencies
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isViewing = false
 
     static func left(_ remaining: Int) -> String {
@@ -179,20 +239,42 @@ struct TryOnPictureView: View {
     }
 
     var body: some View {
-        if let image = UIImage(data: picture), let size = Self.fitted(image.size, in: room) {
+        if let image = UIImage(data: picture), let size = size(image.size) {
             Button { isViewing = true } label: {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
                     .frame(width: size.width, height: size.height)
+                    .opacity(isRedrawing ? 0.45 : 1)
+                    .blur(radius: isRedrawing && !reduceMotion ? 6 : 0)
                     .clipShape(.rect(cornerRadius: Theme.cardRadius))
+                    // A new picture fades in over the one it replaces, in the same frame.
+                    .id(picture)
+                    .transition(.opacity)
             }
             .buttonStyle(.plain)
+            .allowsHitTesting(!isRedrawing)
+            .accessibilityHidden(isRedrawing)
             .accessibilityLabel(TryOnViewer.caption)
             .accessibilityValue(remaining.map(Self.left) ?? "")
             .accessibilityHint("Opens the picture full screen")
             // Over the picture and not in its label: a button inside a button would open the picture too.
-            .overlay(alignment: .bottom) { corners }
+            .overlay(alignment: .bottom) {
+                corners
+                    .opacity(isRedrawing ? 0 : 1)
+                    .allowsHitTesting(!isRedrawing)
+                    .accessibilityHidden(isRedrawing)
+            }
+            .overlay {
+                if isRedrawing {
+                    TryOnWait()
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 12)
+                        .background(.regularMaterial, in: .capsule)
+                        .padding(.horizontal, 12)
+                        .transition(.opacity)
+                }
+            }
             .frame(maxWidth: .infinity)
             .fullScreenCover(isPresented: $isViewing) {
                 TryOnViewer(picture: picture, saver: dependencies.photoSaver)

@@ -5,6 +5,7 @@ entries (supersede them instead).
 
 ## Index
 
+- 2026-12-17: [Try again keeps the picture in place under the wait](#2026-12-17-try-again-keeps-the-picture-in-place-under-the-wait)
 - 2026-12-17: [A try-on picture from before fits keeps showing](#2026-12-17-a-try-on-picture-from-before-fits-keeps-showing)
 - 2026-12-17: [A try-on draws each piece's fit; the advice knows which photo a piece shows](#2026-12-17-a-try-on-draws-each-pieces-fit-the-advice-knows-which-photo-a-piece-shows)
 - 2026-12-17: ["See it on me" as a small button under the collage, one try-on per outfit, zoom and Save to Photos](#2026-12-17-see-it-on-me-as-a-small-button-under-the-collage-one-try-on-per-outfit-zoom-and-save-to-photos)
@@ -144,6 +145,20 @@ entries (supersede them instead).
 - 2026-11-05: [Personal tool, native iOS, local-first](#2026-11-05-personal-tool-native-ios-local-first)
 
 ---
+
+## 2026-12-17: Try again keeps the picture in place under the wait
+
+Nadav: "When i click try again for the image, it just suddenly drops and shows the loading of dressing you. It
+doesnt look smooth at all".
+
+- Try again on a picture keeps it at its exact size, dimmed (and blurred, not under Reduce Motion), with the wait in
+  a capsule over it; its buttons are off and hidden from VoiceOver. The note and feet lines keep their room. The new
+  picture crossfades in; a failure's card fades in (the page below then moves: the card is shorter).
+- The picture under the wait is the screen's only: nothing that sends, keeps or compares reads it. It's taken only
+  when the picture shown is of exactly the pieces and fits being sent, and dropped at once when the outfit or a fit
+  changes, on close, or when another screen's try-on takes over.
+- See it on me, a retry from a failure card and another screen's wait keep the plain wait card.
+- Demo-only stage outcomes `retry` and `retryFails` show it in the Simulator.
 
 ## 2026-12-17: A try-on picture from before fits keeps showing
 
