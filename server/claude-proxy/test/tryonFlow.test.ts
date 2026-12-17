@@ -1199,14 +1199,42 @@ describe("a picture the check refuses", () => {
       expect(await response.json()).toMatchObject({ counted: false });
     }
     expect(proxy.used()).toBe(0);
+    // The record says which it was, so the tenth being reached shows in the logs.
+    expect(logged.at(-1)?.[0]).toMatchObject({ event: "tryon", outcome: "blocked", counted: false });
 
     const eleventh = await proxy.fetch(tryOnNumber(11));
     expect(eleventh.status).toBe(422);
     expect(eleventh.headers.get("x-fitme-remaining")).toBe("4");
     expect(await eleventh.json()).toMatchObject({ counted: true });
+    expect(logged.at(-1)?.[0]).toMatchObject({ event: "tryon", outcome: "blocked", counted: true });
     expect(proxy.used()).toBe(1);
     // Every one of them took one of the day's try-ons, given back or not.
     expect(proxy.daily.tryOns?.images).toBe(11);
+  });
+
+  it("is logged with what the check found and no word on the count when the ledger can't be written", async () => {
+    const proxy = server(config(), { check: wrong });
+    const device = proxy.deps.device;
+    proxy.deps.device = (name) => {
+      const ledger = device(name);
+      ledger.refuseTryOn = async () => {
+        throw new Error("the device's storage is down");
+      };
+      return ledger;
+    };
+
+    await expect(proxy.fetch(tryOn())).rejects.toThrow("the device's storage is down");
+
+    const record = logged.at(-1)?.[0] as Record<string, unknown>;
+    expect(record).toMatchObject({
+      event: "tryon",
+      outcome: "blocked",
+      findings: [
+        { problem: "piece_wrong", piece: 1 },
+        { problem: "piece_missing", piece: 3 },
+      ],
+    });
+    expect(record).not.toHaveProperty("counted");
   });
 
   it("says how many are left after the giving back, not from before the drawing", async () => {

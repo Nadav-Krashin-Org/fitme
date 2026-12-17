@@ -38,6 +38,14 @@ final class TryOnModel {
 
     /// How many try-ons a phone has a month (`TRYON_MONTHLY` on the proxy), as the screen says it.
     nonisolated static let monthly = 30
+
+    /// Whether "Try again" is offered, on a picture or in a failure's card. Not once the month's try-ons are used:
+    /// it could only end in "This month's try-ons are used". Without a count (a kept picture, or an answer that
+    /// didn't say) it is; the proxy says if the month is used.
+    nonisolated static func offersTryAgain(remaining: Int?) -> Bool {
+        remaining != 0
+    }
+
     /// How many times one attempt is asked while the proxy says it's still being made, and the wait between asks.
     nonisolated static let mostAsks = 8
     nonisolated static let betweenAsks = Duration.seconds(3)

@@ -16,8 +16,13 @@ Nadav's first real try-on was refused with "That one didn't come out right." and
   again; a receipt racing the judge leaves the use counted; a token-ledger throw before the refusal settles keeps it.
 - Feet cut off stays a warning, not a refusal (seated or cropped photos would be refused wrongly); with shoes in the
   outfit the app says the shoes will be guessed.
-- "See it on me" is pinned at the bottom of the outfit screen (Nadav's pick). Two looks for the picture are built,
-  chosen by `-FitMeTryOnStyle a|b` in the screenshot stage; Nadav picks one and the other is deleted.
+- "See it on me" is pinned at the bottom of the outfit screen (Nadav's pick), but only before there's a picture.
+  Of two looks built, Nadav picked A: the picture large in the page, the month's count as a badge bottom-left and
+  "Try again" as a capsule bottom-right; on a failure, Try again sits in the card. Look B (an Outfit | On me switch)
+  was deleted.
+- The photo of the user is added or changed only in Settings, under AI and privacy (Nadav: "There should be one
+  place where you can add or edit your try on photo, in the settings where it is now"). The outfit screen's cards
+  say so and offer Open Settings, which opens the Settings tab (no deep link: Settings has no navigation path).
 - The "Your photo" examples are Nano Banana 3 pictures of an invented person (6 calls, about $0.30).
 
 ### 2026-12-17: Try-on as built: what the plan didn't settle

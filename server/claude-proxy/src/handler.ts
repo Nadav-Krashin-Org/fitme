@@ -913,8 +913,11 @@ type TryOnOutcome =
   | { outcome: "google_failed"; google: "not_asked" }
   /** The check's codes: `shown` with none that block. */
   | { outcome: "shown"; problems: TryOnProblem[] }
-  /** One that blocks: the picture isn't sent. `findings`: what the app was told, the blocking ones with their piece. */
-  | { outcome: "blocked"; problems: TryOnProblem[]; findings: TryOnFinding[] }
+  /**
+   * One that blocks: the picture isn't sent. `findings`: what the app was told, the blocking ones with their piece.
+   * `counted`: whether the month's use stayed taken (false when given back); absent when the ledger write threw.
+   */
+  | { outcome: "blocked"; problems: TryOnProblem[]; findings: TryOnFinding[]; counted?: boolean }
   | { outcome: "check_unavailable"; judge_why: JudgeUnavailable };
 
 /** What the request asked for, once validated, and what was measured on the way. */
@@ -1218,6 +1221,9 @@ async function drawTryOn(
     // Our own check threw the picture away, so the person doesn't pay for it with one of the month's try-ons. Today's
     // try-on across every phone, and what Google and the check cost, stay counted: the picture was drawn.
     const refused = await ledger.refuseTryOn(taken.attempt.id, taken.attempt.claim, taken.who.proof.kind);
+    // Whether this one stayed counted, so the month's ten being reached shows in the logs. Only once the ledger has
+    // answered: if it threw, the record above stands, with no word on the count.
+    note.record = { ...note.record, counted: !refused.givenBack };
     // The type and the message as before the findings: an app that doesn't know them shows what it always did.
     const body = {
       type: "error",

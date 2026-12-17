@@ -4,11 +4,9 @@ import Foundation
 struct TryOnFailure: Equatable {
     enum Action: Equatable {
         case tryAgain
-        /// To the photo screen, with no photo yet.
-        case addPhoto
-        /// To the photo screen, to replace the photo there is.
-        case changePhoto
-        /// To Settings, where Use AI is turned on.
+        /// To Settings: where Use AI is turned on, and the one place the photo of the user is added or changed
+        /// (Nadav, 2026-12-17: "There should be one place where you can add or edit your try on photo, in the
+        /// settings where it is now").
         case openSettings
     }
 
@@ -43,7 +41,7 @@ struct TryOnFailure: Equatable {
         )
     }
 
-    /// Whether Try again is offered: the pinned button shows it.
+    /// Whether Try again is offered, in the card.
     var canTryAgain: Bool {
         actions.contains(.tryAgain)
     }
@@ -68,7 +66,7 @@ struct TryOnFailure: Equatable {
         case let .rejected(findings, counted, remaining):
             self = .refused(findings, pieces: pieces, counted: counted, remaining: remaining)
         case let .unchecked(remaining):
-            self = .couldNotMake(.tryAgain)
+            self = .couldNotMake(TryOnModel.offersTryAgain(remaining: remaining) ? .tryAgain : nil)
             self.remaining = remaining
         case .noPicture, .gone, .photoChanged, .unreadable, .photoLocked, .stillMaking:
             self = .couldNotMake(.tryAgain)
@@ -146,12 +144,13 @@ struct TryOnFailure: Equatable {
                 .compactMap { finding in finding.piece.flatMap { $0 >= 1 ? pieces[safe: $0 - 1] : nil } }
                 .first
         }
-        var actions = [Action.tryAgain]
+        // A refusal that counted can leave none of the month's try-ons.
+        var actions: [Action] = TryOnModel.offersTryAgain(remaining: remaining) ? [.tryAgain] : []
         let why: String
         if findings.contains(where: { $0.problem == .differentPerson }) {
             why = "The picture didn't look like you, so FitMe didn't show it. " +
-                "A photo facing the camera in good light helps."
-            actions.append(.changePhoto)
+                "A photo facing the camera in good light helps: you can change yours in Settings, under AI and privacy."
+            actions.append(.openSettings)
         } else if findings.contains(where: { $0.problem == .notATryOn }) {
             why = "Google didn't draw you this time. Try again."
         } else if let wrong = piece(.pieceWrong) {
@@ -181,8 +180,8 @@ struct TryOnFailure: Equatable {
             TryOnFailure(
                 symbol: "person.crop.rectangle",
                 title: "No photo of you yet",
-                message: "Add your photo first.",
-                actions: [.addPhoto]
+                message: "Add one in Settings, under AI and privacy.",
+                actions: [.openSettings]
             )
         case let TryOnRequestError.noPhoto(_, name):
             unusable(name)

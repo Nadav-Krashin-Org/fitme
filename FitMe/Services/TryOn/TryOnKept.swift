@@ -1,6 +1,7 @@
 import CryptoKit
 import FitEngine
 import Foundation
+import os
 
 /// The last try-on picture of each outfit, kept on the phone so opening the outfit again shows it without a new
 /// try-on. They live in the photo's own folder (`BodyPhoto.keptFolder`), which goes when the photo is deleted or
@@ -48,12 +49,26 @@ struct TryOnKept: Sendable {
     }
 
     /// The outfit's kept picture, when it was drawn from what `key` says. One drawn from anything else isn't shown.
+    /// One that can't be read as a picture (a file cut short, say) is removed: the screen would have nothing to show
+    /// and no button, and would load it again every time the outfit is opened.
     func load(outfit: String, key: String) -> Data? {
         BodyPhoto.lock.withLock {
-            guard let stored = try? Data(contentsOf: file(for: outfit)) else { return nil }
+            let file = file(for: outfit)
+            guard let stored = try? Data(contentsOf: file) else { return nil }
             let head = Data(key.utf8) + Self.separator
             guard stored.starts(with: head) else { return nil }
-            return Data(stored.dropFirst(head.count))
+            let picture = Data(stored.dropFirst(head.count))
+            // Absent is the meaning: whatever the decoder's reason, there's no picture in it.
+            guard (try? ImagePipeline.decode(picture)) != nil else {
+                Logger.tryOn.error("A kept try-on picture couldn't be read, and is removed")
+                do {
+                    try FileManager.default.removeItem(at: file)
+                } catch {
+                    Logger.tryOn.error("A kept try-on picture couldn't be removed: \(String(describing: error))")
+                }
+                return nil
+            }
+            return picture
         }
     }
 

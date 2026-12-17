@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import FitMe
 
-/// The pinned button, the two looks of a try-on's picture, and the line about feet above the button.
+/// The pinned button, "Try again" on the picture, and the line about feet.
 @MainActor
 struct TryOnBarTests {
     private let picture = Data([1])
@@ -12,62 +12,41 @@ struct TryOnBarTests {
 
     // MARK: The pinned button
 
-    @Test(arguments: [TryOnStyle.a, .b])
-    func theButtonOffersATryOnAndThenAnother(style: TryOnStyle) {
-        #expect(TryOnBar.title(for: .offer, style: style) == "See it on me")
-        #expect(TryOnBar.title(for: .failed(retry), style: style) == "Try again")
+    /// The bar is for "See it on me" alone: once there's a wait, a picture or a failure, what can be done next is
+    /// said there, and the bar is gone.
+    @Test func theBarShowsOnlyWhileThereIsATryOnToOffer() {
+        #expect(TryOnBar.showsButton(for: .offer))
+        #expect(!TryOnBar.showsButton(for: .waiting))
+        #expect(!TryOnBar.showsButton(for: .picture(picture, remaining: 28)))
+        #expect(!TryOnBar.showsButton(for: .failed(retry)))
+        #expect(!TryOnBar.showsButton(for: .failed(noRetry)))
     }
 
-    /// Nothing to press while a try-on is on its way, or when trying again would end the same.
-    @Test(arguments: [TryOnStyle.a, .b])
-    func thereIsNoButtonDuringTheWaitOrWhenTryingAgainWouldNotHelp(style: TryOnStyle) {
-        #expect(TryOnBar.title(for: .waiting, style: style) == nil)
-        #expect(TryOnBar.title(for: .failed(noRetry), style: style) == nil)
+    // MARK: Try again, on the picture
+
+    /// No "Try again" on the picture once the month's try-ons are used: it could only fail. A kept picture has no
+    /// count, and can be tried again.
+    @Test func thePicturesTryAgainGoesWhenTheMonthIsUsed() {
+        #expect(TryOnModel.offersTryAgain(remaining: 12))
+        #expect(TryOnModel.offersTryAgain(remaining: nil))
+        #expect(!TryOnModel.offersTryAgain(remaining: 0))
     }
 
-    /// In the first look the count is a badge on the picture; in the second the picture has no room for one, so the
-    /// button says it.
-    @Test func withAPictureTheSecondLooksButtonSaysWhatIsLeft() {
-        #expect(TryOnBar.title(for: .picture(picture, remaining: 28), style: .a) == "Try again")
-        #expect(TryOnBar.title(for: .picture(picture, remaining: 28), style: .b) == "Try again · 28 left")
-        #expect(TryOnBar.title(for: .picture(picture, remaining: nil), style: .b) == "Try again")
-    }
-
-    /// The line about feet is over every button that sends a try-on, "Try again" as much as "See it on me", and
-    /// nowhere without a button.
-    @Test(arguments: [TryOnStyle.a, .b])
-    func theFeetLineIsOverEveryButtonThatSendsATryOn(style: TryOnStyle) {
-        let note = { (state: TryOnModel.State, guesses: Bool) in
-            TryOnBar.note(for: state, style: style, guessesShoes: guesses)
-        }
+    /// The line about feet is said wherever a try-on can be sent from: the bar, the picture, a failure's card. Not
+    /// during the wait, with nothing to press, or with a picture the month has no try-on left for.
+    @Test func theFeetLineIsSaidWhereverATryOnCanBeSentFrom() {
+        let note = { (state: TryOnModel.State, guesses: Bool) in TryOnBar.note(for: state, guessesShoes: guesses) }
         let line = "Your feet are cut off in your photo, so the shoes will be guessed."
         #expect(note(.offer, true) == line)
         #expect(note(.picture(picture, remaining: 3), true) == line)
+        #expect(note(.picture(picture, remaining: nil), true) == line)
         #expect(note(.failed(retry), true) == line)
         #expect(note(.waiting, true) == nil)
         #expect(note(.failed(noRetry), true) == nil)
+        #expect(note(.failed(TryOnFailure(.unchecked(remaining: 0), now: .now, locale: .current)), true) == nil)
+        #expect(note(.picture(picture, remaining: 0), true) == nil)
         #expect(note(.offer, false) == nil)
         #expect(note(.picture(picture, remaining: 3), false) == nil)
-    }
-
-    // MARK: "Outfit | On me"
-
-    @Test func onMeIsOfferedOnceThereIsATryOnToShow() {
-        typealias OnMe = TryOnOnMe<Never>
-        #expect(!OnMe.offers(.offer))
-        #expect(OnMe.offers(.waiting))
-        #expect(OnMe.offers(.picture(picture, remaining: nil)))
-        #expect(!OnMe.offers(.failed(retry)))
-    }
-
-    /// Asking for a try-on turns to "On me", where its wait and then its picture show; a failure turns back to the
-    /// outfit. A picture arriving leaves the switch alone: kept from before, the outfit stays up.
-    @Test func askingTurnsToOnMeAndAFailureTurnsBack() {
-        typealias OnMe = TryOnOnMe<Never>
-        #expect(OnMe.turns(to: .waiting) == true)
-        #expect(OnMe.turns(to: .picture(picture, remaining: 3)) == nil)
-        #expect(OnMe.turns(to: .failed(retry)) == false)
-        #expect(OnMe.turns(to: .offer) == false)
     }
 
     /// The picture keeps its shape and never takes more than its share of the screen, however tall it is.
@@ -78,16 +57,6 @@ struct TryOnBarTests {
         // Before the screen has been measured there is no room yet, and nothing is drawn at a made-up size.
         #expect(TryOnPictureView.fitted(CGSize(width: 900, height: 1600), in: .zero) == nil)
         #expect(TryOnPictureView.fitted(.zero, in: room) == nil)
-    }
-
-    // MARK: The stage
-
-    @Test func theStagesLookIsReadFromTheLaunchArguments() {
-        #expect(ScreenshotTryOn.style(in: ["FitMe", "-FitMeScreenshots", "-FitMeTryOnStyle", "b"]) == .b)
-        #expect(ScreenshotTryOn.style(in: ["FitMe", "-FitMeTryOnStyle", "a"]) == .a)
-        #expect(ScreenshotTryOn.style(in: ["FitMe", "-FitMeScreenshots"]) == .a)
-        #expect(ScreenshotTryOn.style(in: ["FitMe", "-FitMeTryOnStyle", "c"]) == .a)
-        #expect(ScreenshotTryOn.style(in: ["FitMe", "-FitMeTryOnStyle"]) == .a)
     }
 
     // MARK: Feet cut off, and shoes in the outfit

@@ -29,6 +29,31 @@ struct TryOnKeptTests {
         #expect(await service.asked.isEmpty)
     }
 
+    /// A kept file that isn't a picture (cut short, say) can't be shown, and a screen holding it would have no
+    /// picture and no button, every time the outfit is opened. It's no kept picture: it goes, and the button shows.
+    @Test func aKeptPictureThatCannotBeReadIsDroppedAndTheButtonShows() async throws {
+        let revision = try #require(stage.store.revision)
+        let key = TryOnKept.key(personRevision: revision, outfit: stage.outfit, pictures: stage.pictures)
+        let kept = TryOnKept(photo: stage.store)
+        try kept.save(
+            Data("not a picture".utf8),
+            outfit: stage.outfit.compositionID,
+            key: key,
+            personRevision: revision
+        )
+        #expect(stage.keptFiles == 1)
+        let service = stage.service([.picture(drawn)])
+
+        let model = await stage.model(service)
+
+        #expect(model.state == .offer)
+        #expect(stage.keptFiles == 0)
+        #expect(kept.load(outfit: stage.outfit.compositionID, key: key) == nil)
+        // And the button works: a new try-on is asked for and its picture shown.
+        await model.seeItOnMe()
+        #expect(model.state == .picture(drawn.image, remaining: 27))
+    }
+
     /// A studio photo arriving, or a new cutout: the kept picture shows the old one.
     @Test func aPiecesNewPictureShowsTheButtonAgain() async {
         await kept()

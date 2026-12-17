@@ -8,7 +8,9 @@ struct ScreenshotTryOn: TryOnRendering {
         case picture, rejected, monthUsed, busyToday, noConnection
         /// A picture, from a photo whose feet are cut off: the line above the button, and under the photo.
         case feetCutOff
-        /// Refused because the picture shows someone else: the card with "Change your photo".
+        /// A picture, and the month's last try-on spent on it: no "Try again" on the picture.
+        case lastOne
+        /// Refused because the picture shows someone else: the card that sends to Settings for the photo.
         case differentPerson
         /// Still being made, every time it's asked.
         case slow
@@ -17,16 +19,6 @@ struct ScreenshotTryOn: TryOnRendering {
     }
 
     static let launchArgument = "-FitMeTryOn"
-    static let styleArgument = "-FitMeTryOnStyle"
-
-    /// Which look of a try-on's picture the stage shows: `-FitMeTryOnStyle b` for the second, anything else the
-    /// first.
-    static func style(in arguments: [String] = ProcessInfo.processInfo.arguments) -> TryOnStyle {
-        guard let flag = arguments.firstIndex(of: styleArgument), arguments.indices.contains(flag + 1) else {
-            return .a
-        }
-        return TryOnStyle(rawValue: arguments[flag + 1]) ?? .a
-    }
 
     /// The outcome asked for at launch, or nil without the argument or with a value that isn't one.
     static func outcome(in arguments: [String] = ProcessInfo.processInfo.arguments) -> Outcome? {
@@ -44,6 +36,8 @@ struct ScreenshotTryOn: TryOnRendering {
         switch outcome {
         case .picture, .noPhoto, .feetCutOff:
             return TryOnPicture(image: Self.figure(), problems: [], remaining: 27)
+        case .lastOne:
+            return TryOnPicture(image: Self.figure(), problems: [], remaining: 0)
         case .rejected:
             throw TryOnError.rejected(
                 findings: [TryOnFinding(problem: .pieceWrong, piece: 1)],

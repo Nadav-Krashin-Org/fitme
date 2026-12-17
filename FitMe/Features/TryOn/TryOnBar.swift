@@ -3,48 +3,41 @@ import SwiftUI
 /// "See it on me", pinned at the bottom of the outfit screen so it's there however far the pieces are scrolled.
 struct TryOnBar: View {
     let model: TryOnModel
-    let style: TryOnStyle
 
     static let feetNote = "Your feet are cut off in your photo, so the shoes will be guessed."
 
     /// What the button says, or nil when there is none: during the wait, and after a failure that trying again
     /// wouldn't change.
-    static func title(for state: TryOnModel.State, style: TryOnStyle) -> String? {
+    /// The bar is for the first try-on of an outfit alone. Once there's a wait, a picture or a failure it's gone:
+    /// "Try again" is on the picture and in the failure's card, beside what it's about.
+    static func showsButton(for state: TryOnModel.State) -> Bool {
+        state == .offer
+    }
+
+    /// Whether a try-on can be sent from what's on screen: the bar's button, the picture's "Try again" or the
+    /// failure card's.
+    static func sends(_ state: TryOnModel.State) -> Bool {
         switch state {
-        case .offer:
-            "See it on me"
-        case .waiting:
-            nil
-        case let .picture(_, remaining):
-            // "On me" has the picture where the collage is, at its size: no room on it for the count.
-            if style == .b, let remaining {
-                "Try again · \(remaining) left"
-            } else {
-                "Try again"
-            }
-        case let .failed(failure):
-            failure.canTryAgain ? "Try again" : nil
+        case .offer: true
+        case .waiting: false
+        case let .picture(_, remaining): TryOnModel.offersTryAgain(remaining: remaining)
+        case let .failed(failure): failure.canTryAgain
         }
     }
 
-    /// The line over the button: whenever there is a button, since every one of them sends a try-on, and the shoes
-    /// will be guessed (`TryOnModel.guessesShoes`).
-    static func note(for state: TryOnModel.State, style: TryOnStyle, guessesShoes: Bool) -> String? {
-        guessesShoes && title(for: state, style: style) != nil ? feetNote : nil
+    // The line about feet, wherever a try-on can be sent from and the shoes will be guessed
+    // (`TryOnModel.guessesShoes`): over the bar's button, under the picture, in the failure's card.
+
+    static func note(for state: TryOnModel.State, guessesShoes: Bool) -> String? {
+        guessesShoes && sends(state) ? feetNote : nil
     }
 
     var body: some View {
-        if let title = Self.title(for: model.state, style: style) {
+        if Self.showsButton(for: model.state) {
             VStack(spacing: 8) {
-                if let note = Self.note(for: model.state, style: style, guessesShoes: model.guessesShoes) {
-                    Text(note)
-                        .font(.footnote)
-                        .foregroundStyle(Theme.inkMuted)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                TryOnFeetNote(model: model)
                 Button { model.run { await $0.seeItOnMe() } } label: {
-                    Text(title)
+                    Text("See it on me")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.pill(.accent))
@@ -61,6 +54,22 @@ struct TryOnBar: View {
     }
 }
 
+/// The line about feet cut off in the photo, when it applies to what's on screen (`TryOnBar.note`).
+struct TryOnFeetNote: View {
+    let model: TryOnModel
+
+    var body: some View {
+        if let note = TryOnBar.note(for: model.state, guessesShoes: model.guessesShoes) {
+            Text(note)
+                .font(.footnote)
+                .foregroundStyle(Theme.inkMuted)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+        }
+    }
+}
+
 /// What the outfit screen does for try-on around its scrolling content: the pinned button, reading what's kept for
 /// the outfit shown, and try-on's own question. On the screen and not on the section in the list, which shows
 /// nothing at all while there's only the button.
@@ -69,7 +78,6 @@ struct TryOnHost: ViewModifier {
     let model: TryOnModel?
     /// The outfit shown now and its pieces' pictures.
     let inputs: TryOnInputs
-    let style: TryOnStyle
 
     /// What the kept picture is read again for: the outfit or a piece's picture changed, or the model arrived.
     private struct Shown: Equatable {
@@ -81,7 +89,7 @@ struct TryOnHost: ViewModifier {
         content
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let model {
-                    TryOnBar(model: model, style: style)
+                    TryOnBar(model: model)
                 }
             }
             // Again every time the outfit, a piece's picture or the screen coming back into view may have changed

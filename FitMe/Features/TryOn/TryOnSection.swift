@@ -2,10 +2,9 @@ import FitEngine
 import SwiftUI
 
 /// What a try-on has to show in the outfit's page, above the pieces: the wait, the picture, or why there is none.
-/// Nothing while there's only the button, which is pinned at the bottom of the screen (`TryOnBar`).
+/// Nothing while there's only "See it on me", which is pinned at the bottom of the screen (`TryOnBar`).
 struct TryOnSection: View {
     let model: TryOnModel
-    let style: TryOnStyle
     /// The width the page's content has, and the height of the screen's scrolling area: the picture is sized from
     /// them.
     let room: CGSize
@@ -17,19 +16,23 @@ struct TryOnSection: View {
         case .offer:
             EmptyView()
         case .waiting:
-            // In "On me" the wait is where the picture will be.
-            if style == .a {
-                TryOnWait()
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .card()
-            }
+            TryOnWait()
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .card()
         case let .picture(picture, remaining):
-            if style == .a {
-                TryOnInPage(picture: picture, remaining: remaining, room: room)
+            VStack(spacing: 8) {
+                TryOnInPage(picture: picture, remaining: remaining, room: room, tryAgain: tryAgain)
+                TryOnFeetNote(model: model)
             }
         case let .failed(failure):
-            TryOnFailureCard(failure: failure, close: close)
+            TryOnFailureCard(failure: failure, tryAgain: tryAgain, close: close) {
+                TryOnFeetNote(model: model)
+            }
         }
+    }
+
+    private func tryAgain() {
+        model.run { await $0.seeItOnMe() }
     }
 }
 
@@ -45,14 +48,16 @@ struct TryOnWait: View {
     }
 }
 
-/// A try-on's picture, as large as it fits: tapped, it opens full screen.
+/// A try-on's picture, as large as it fits: tapped, it opens full screen. On its bottom corners, what's left of the
+/// month and "Try again".
 struct TryOnPictureView: View {
     let picture: Data
     /// The most room it may take. Its size is worked out here, not left to the layout: a scroll view offers any
     /// height, and a picture taller than its share would take it.
     let room: CGSize
-    /// Said on the picture's bottom-left corner.
-    var badge: String?
+    /// How many try-ons are left this month, when the reply said: a kept picture has no count.
+    var remaining: Int?
+    let tryAgain: () -> Void
     @State private var isViewing = false
 
     static func left(_ remaining: Int) -> String {
@@ -72,40 +77,78 @@ struct TryOnPictureView: View {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
-                    .overlay(alignment: .bottomLeading) {
-                        if let badge {
-                            Text(badge)
-                                .font(.footnote.weight(.medium))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 10)
-                                .padding(.vertical, 6)
-                                // Dark whatever the app's appearance: it sits on a photo, not on the page.
-                                .background(.ultraThinMaterial, in: .capsule)
-                                .environment(\.colorScheme, .dark)
-                                .padding(10)
-                        }
-                    }
                     .frame(width: size.width, height: size.height)
                     .clipShape(.rect(cornerRadius: Theme.cardRadius))
-                    .frame(maxWidth: .infinity)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("You, wearing this outfit")
-            .accessibilityValue(badge ?? "")
+            .accessibilityValue(remaining.map(Self.left) ?? "")
             .accessibilityHint("Opens the picture full screen")
+            // Over the picture and not in its label: a button inside a button would open the picture too.
+            .overlay(alignment: .bottom) { corners }
+            .frame(maxWidth: .infinity)
             .fullScreenCover(isPresented: $isViewing) {
                 PhotoViewer(picture: image, caption: "You, wearing this outfit")
             }
         }
     }
+
+    /// The count on the left and "Try again" on the right, dark whatever the app's appearance: they sit on a photo,
+    /// not on the page.
+    private var corners: some View {
+        HStack(alignment: .bottom, spacing: 8) {
+            if let remaining {
+                Text(Self.left(remaining))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .modifier(OnPictureCapsule())
+                    .padding([.leading, .bottom], 10)
+                    // The picture says it as its value, and a tap here still opens the picture.
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+            }
+            Spacer(minLength: 0)
+            if TryOnModel.offersTryAgain(remaining: remaining) {
+                Button(action: tryAgain) {
+                    Label("Try again", systemImage: "arrow.clockwise")
+                        .lineLimit(1)
+                        .fixedSize()
+                        .modifier(OnPictureCapsule())
+                        // The capsule alone takes the tap: one just beside it opens the picture.
+                        .contentShape(.capsule)
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Makes another picture, which counts as one of this month's try-ons")
+                .padding([.trailing, .bottom], 10)
+            }
+        }
+        .environment(\.colorScheme, .dark)
+    }
+}
+
+/// White footnote text on a translucent dark capsule: how the count and "Try again" sit on a try-on's picture. At
+/// least 44 points tall, the least a finger can hit: "Try again" is tapped on the capsule itself, and the count
+/// beside it is as tall.
+private struct OnPictureCapsule: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .font(.footnote.weight(.medium))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 6)
+            .frame(minHeight: 44)
+            .background(.ultraThinMaterial, in: .capsule)
+    }
 }
 
 /// Why there's no picture, the same way for every reason: a symbol, what happened in a few words, the explanation,
-/// what can be done, and what's left of the month when the answer said. "Try again" isn't here: it's the pinned
-/// button.
-struct TryOnFailureCard: View {
+/// what can be done, and what's left of the month when the answer said.
+struct TryOnFailureCard<Note: View>: View {
     let failure: TryOnFailure
+    let tryAgain: () -> Void
     let close: () -> Void
+    /// Said over "Try again", when there is one: the line about feet.
+    @ViewBuilder let note: Note
     /// Missing only in a preview without the tabs.
     @Environment(AppNavigation.self) private var navigation: AppNavigation?
 
@@ -123,7 +166,10 @@ struct TryOnFailureCard: View {
                 .foregroundStyle(Theme.inkMuted)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            ForEach(failure.actions.filter { $0 != .tryAgain }, id: \.self) { action in
+            if failure.canTryAgain {
+                note
+            }
+            ForEach(failure.actions, id: \.self) { action in
                 button(for: action)
             }
             if let remaining = failure.remaining {
@@ -140,24 +186,17 @@ struct TryOnFailureCard: View {
     private func button(for action: TryOnFailure.Action) -> some View {
         switch action {
         case .tryAgain:
-            EmptyView()
-        case .addPhoto:
-            photoLink("Add your photo")
-        case .changePhoto:
-            photoLink("Change your photo")
+            Button("Try again", action: tryAgain)
+                .buttonStyle(.pill(.accent))
         case .openSettings:
+            // The Settings tab. Its screens are plain links with no path to set, so "AI and privacy" and "Your
+            // photo" are two taps from there; the card's words say where.
             Button("Open Settings") {
                 close()
                 navigation?.tab = .settings
             }
             .buttonStyle(.pill(.quiet))
         }
-    }
-
-    private func photoLink(_ title: String) -> some View {
-        NavigationLink(title) { BodyPhotoView() }
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Theme.terracotta)
     }
 }
 

@@ -109,8 +109,9 @@ struct TryOnPermissionTests {
 
         await model.seeItOnMe()
 
-        #expect(model.failure?.message == "Add your photo first.")
-        #expect(model.failure?.actions == [.addPhoto])
+        #expect(model.failure?.title == "No photo of you yet")
+        #expect(model.failure?.message == "Add one in Settings, under AI and privacy.")
+        #expect(model.failure?.actions == [.openSettings])
         #expect(await service.asked.isEmpty)
     }
 

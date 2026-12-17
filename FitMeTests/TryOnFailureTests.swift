@@ -50,12 +50,22 @@ struct TryOnFailureTests {
         #expect(failure.actions == [.tryAgain])
     }
 
-    @Test func someoneElseInThePictureSendsToThePhoto() {
+    /// The photo is added and changed in one place, Settings: the card sends there, and doesn't open the photo
+    /// screen itself.
+    @Test func someoneElseInThePictureSendsToSettingsForThePhoto() {
         let failure = refused([TryOnFinding(problem: .differentPerson)])
 
-        #expect(failure.message == "The picture didn't look like you, so FitMe didn't show it. " +
-            "A photo facing the camera in good light helps.")
-        #expect(failure.actions == [.tryAgain, .changePhoto])
+        #expect(failure.message == "The picture didn't look like you, so FitMe didn't show it. A photo facing " +
+            "the camera in good light helps: you can change yours in Settings, under AI and privacy.")
+        #expect(failure.actions == [.tryAgain, .openSettings])
+    }
+
+    @Test func withoutAPhotoTheCardSendsToSettings() {
+        let failure = TryOnFailure.notStarted(TryOnFailure.NoPhotoOfUser())
+
+        #expect(failure.title == "No photo of you yet")
+        #expect(failure.message == "Add one in Settings, under AI and privacy.")
+        #expect(failure.actions == [.openSettings])
     }
 
     @Test func aPictureThatIsNotATryOnSaysSo() {
@@ -190,7 +200,54 @@ struct TryOnFailureTests {
         #expect(says(.consentNeeded).actions == [.openSettings])
     }
 
-    /// Every failure fills the card: a symbol, a title and an explanation, and never more than two things to do.
+    /// What each failure offers, exactly: trying again, going to Settings, both or nothing. The photo screen is
+    /// reached from Settings alone, so no failure opens it.
+    @Test func eachFailureOffersExactlyWhatHelps() {
+        typealias Action = TryOnFailure.Action
+        let offered: [(TryOnError, [Action])] = [
+            (.rejected(remaining: nil), [.tryAgain]),
+            (.rejected(findings: [TryOnFinding(problem: .differentPerson)], remaining: 3), [.tryAgain, .openSettings]),
+            (.unchecked(remaining: nil), [.tryAgain]),
+            (.noPicture, [.tryAgain]), (.gone, [.tryAgain]), (.photoChanged, [.tryAgain]),
+            (.unreadable, [.tryAgain]), (.photoLocked, [.tryAgain]), (.stillMaking, [.tryAgain]),
+            (.failed(status: 500, type: nil), [.tryAgain]), (.failed(status: 413, type: nil), []),
+            (.monthUsed, []), (.busyToday, []), (.noConnection, [.tryAgain]), (.paused, []),
+            (.consentNeeded, [.openSettings]), (.unavailable, []),
+        ]
+        for (error, actions) in offered {
+            #expect(says(error).actions == actions, "\(error)")
+        }
+        #expect(TryOnFailure.notStarted(TryOnFailure.NoPhotoOfUser()).actions == [.openSettings])
+        #expect(TryOnFailure.notStarted(TryOnFailure.UnusablePiece(name: "Tee")).actions == [])
+        #expect(TryOnFailure.notStarted(CancellationError()).actions == [])
+    }
+
+    /// With none of the month's try-ons left, trying again could only end in "This month's try-ons are used": it
+    /// isn't offered, as it isn't on a picture. Settings still is, where it was.
+    @Test func withNoneLeftThisMonthTryingAgainIsNotOffered() {
+        let counted = says(.rejected(
+            findings: [TryOnFinding(problem: .pieceMissing, piece: 1)],
+            counted: true,
+            remaining: 0
+        ))
+        #expect(counted.actions == [])
+        #expect(!counted.canTryAgain)
+        #expect(counted.remaining == 0)
+
+        let someoneElse = says(.rejected(
+            findings: [TryOnFinding(problem: .differentPerson)],
+            counted: true,
+            remaining: 0
+        ))
+        #expect(someoneElse.actions == [.openSettings])
+
+        #expect(says(.unchecked(remaining: 0)).actions == [])
+        // One left, or a count the answer didn't give: still offered.
+        #expect(says(.unchecked(remaining: 1)).actions == [.tryAgain])
+        #expect(says(.unchecked(remaining: nil)).actions == [.tryAgain])
+    }
+
+    /// Every failure fills the card: a symbol, a title and an explanation.
     @Test func everyFailureFillsTheCard() {
         let errors: [TryOnError] = [
             .rejected(remaining: nil), .unchecked(remaining: nil), .noPicture, .gone, .photoChanged, .unreadable,
@@ -207,7 +264,6 @@ struct TryOnFailureTests {
             #expect(!failure.title.isEmpty)
             #expect(!failure.message.isEmpty)
             #expect(failure.title != failure.message)
-            #expect(failure.actions.count <= 2)
         }
     }
 

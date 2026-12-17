@@ -34,7 +34,6 @@ enum ScreenshotStage {
         let tryOn = ScreenshotTryOn.outcome()
         stage.aiConsent = ScreenshotConsent(tryOn: tryOn == nil ? .notAsked : .allowed)
         stage.tryOn = tryOn.map(ScreenshotTryOn.init)
-        stage.tryOnStyle = ScreenshotTryOn.style()
         stage.temperatureUnits = ScreenshotTemperatureUnit()
         stage.studio = ConsentGatedStudio(inner: ScreenshotStudio(), consent: stage.aiConsent)
         // A folder of its own, empty at every launch: the demo never shows or replaces the owner's real photo.

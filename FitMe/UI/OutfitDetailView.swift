@@ -79,13 +79,7 @@ struct OutfitDetailView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
-                    if let tryOn, dependencies.tryOnStyle == .b {
-                        TryOnOnMe(model: tryOn, width: room.width - 2 * Theme.gutter, height: 280) {
-                            OutfitLook(outfit: outfit, image: { recordsByID[$0]?.cutout }, height: 280)
-                        }
-                    } else {
-                        OutfitLook(outfit: outfit, image: { recordsByID[$0]?.cutout }, height: 280)
-                    }
+                    OutfitLook(outfit: outfit, image: { recordsByID[$0]?.cutout }, height: 280)
                     VStack(alignment: .leading, spacing: 8) {
                         if let occasion {
                             Badge(text: occasion.title, tint: Theme.tint(for: occasion))
@@ -116,7 +110,6 @@ struct OutfitDetailView: View {
                         // Above the pieces: under eight rows of them nobody finds it.
                         TryOnSection(
                             model: tryOn,
-                            style: dependencies.tryOnStyle,
                             room: CGSize(width: room.width - 2 * Theme.gutter, height: room.height),
                             close: { dismiss() }
                         )
@@ -154,11 +147,7 @@ struct OutfitDetailView: View {
             }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { room = $0 }
             // The outfit as it is now, so a swap shows that outfit's picture or the button.
-            .modifier(TryOnHost(
-                model: tryOn,
-                inputs: TryOnInputs(outfit: outfit, records: recordsByID),
-                style: dependencies.tryOnStyle
-            ))
+            .modifier(TryOnHost(model: tryOn, inputs: TryOnInputs(outfit: outfit, records: recordsByID)))
             .editorialCanvas()
             .navigationTitle("The outfit")
             .navigationBarTitleDisplayMode(.inline)

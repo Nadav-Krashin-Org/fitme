@@ -153,11 +153,20 @@ Try-on as built".
   four-piece outfit, was shown with no problems: Google 13.7 s, the check 2.2 s, receipt received.
 - **Brief 4 landed (2026-12-17):** refusals say why and are given back (10 a month), the photo's warnings stay
   under it, "See it on me" pinned at the bottom, real example photos on "Your photo" (Nadav approved the spend:
-  6 calls, about $0.30). Two looks for the picture are both in the code (`TryOnInPage` A, `TryOnOnMe` B, default A):
-  **waiting on Nadav's pick**, then delete the other view and `TryOnStyle`. Reviewed by the session and Codex (two
-  rounds); the refund was not given a third reviewer. Proxy needs a production deploy (his yes) to give refusals
+  6 calls, about $0.30). Nadav picked look A; look B is deleted,
+  Try again is on the picture and in failure cards, and the photo is changed only in Settings. The refund was
+  reviewed by the session, Codex, an Opus reviewer and a Fable reviewer (Nadav: "Use Fable"): nothing that loses
+  money. Fable's two display-only notes, left as is: `x-fitme-remaining` can be one low on a try-on shown while
+  another was refused at the same moment; a refusal right after the month turns (with another feature's use first)
+  says `counted: true`. Proxy needs a production deploy (his yes) to give refusals
   back there. Small known edges (Codex P3): one piece reported both missing and wrong reads as wrong; the
   `feetCutOff` stage shows a full-body photo; the style flag test only covers the parser.
+- **Small known edges after brief 5:** a refusal that leaves 0 this month still ends its message with "Try again."
+  though no button shows (only after the 10 free refusals are used); a stale first doc line on
+  `TryOnBar.showsButton(for:)`; nothing tests "at most two actions" on a failure any more. Open Settings opens the
+  Settings tab, not Your photo itself.
+- **The builder ran on Fable** despite `model: opus` in its definition, and hit Nadav's Fable limit (resets
+  20 December, 19:00 Israel time). Its last fixes were finished by a new builder started with `model: "opus"`.
 - **Fixed in passing:** `ShortOverLongAppTests.aSwapOnTodayIsOfferedBesideTheOutfitsShownNow` depended on the day;
   `TodayModel` now takes `now:` and the test pins 16 December. Other `TodayModel` tests weren't audited for this.
 - **Not verified:** the try-on screens on a small iPhone; VoiceOver on the picture.
