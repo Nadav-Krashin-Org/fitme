@@ -12,9 +12,18 @@ struct ShortOverLongStabilityTests {
 
     /// The fixture closet with a mid-weight henley and long-sleeve tee: its tees go over them, so the new search
     /// has pairs to find on the cool casual and travel days here.
-    static let closet = Fixtures.closet + [
-        Pulled.navyHenley, Pulled.blackLongTee, Pulled.creamTee, Pulled.lightJacket,
-    ]
+    ///
+    /// Its floral camp shirt is set long-sleeved: since "No short over short" (2026-12-17) a short-sleeve shirt
+    /// isn't worn open over a tee, and the counts pinned against f94984e had it there. Set long, it is worn as it
+    /// was then, and every other count and hash is the old one; only the open shirts' rows on the cool casual and
+    /// travel days moved without it.
+    static let closet = Fixtures.closet.map { item in
+        var item = item
+        if item.id == "t16" {
+            item.ownerSleeve = .long
+        }
+        return item
+    } + [Pulled.navyHenley, Pulled.blackLongTee, Pulled.creamTee, Pulled.lightJacket]
 
     /// A bag's worth of it, for the search with no beam: every top, and a few of everything else.
     static let pool = closet.filter { item in

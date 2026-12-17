@@ -115,6 +115,13 @@ struct SwapJudgment {
         Self.onScreen(outfit, beside: shown)
     }
 
+    /// What keeps every version of an extra off the list, the clothes staying as they are: they would be on screen
+    /// (`onScreen`), or they are a short sleeve over a short sleeve, as an outfit saved before that rule can be.
+    static func clothesBlock(_ outfit: Outfit, beside shown: [Outfit]) -> SwapReason? {
+        onScreen(outfit, beside: shown)
+            ?? (Layering.wearsShortOverShort(outfit) ? .outfit(.shortSleeveOverShortSleeve) : nil)
+    }
+
     /// `onScreen` beside `shown`: for an extra's versions too, which can only be on screen as their card's clothes.
     static func onScreen(_ outfit: Outfit, beside shown: [Outfit]) -> SwapReason? {
         if shown.contains(where: { $0.id == outfit.id }) {

@@ -57,10 +57,10 @@ public extension OutfitGenerator {
             skipping: piece.id
         )
         let without = keeps(asked, worn) ? [worn] : []
-        if let onScreen = SwapJudgment.onScreen(rest, beside: shown) {
+        if let blocked = SwapJudgment.clothesBlock(rest, beside: shown) {
             return SwapOptions(
                 offered: others.offered,
-                leftOut: others.leftOut + without.map { LeftOut(version: $0, bringingIn: nil, reason: onScreen) }
+                leftOut: others.leftOut + without.map { LeftOut(version: $0, bringingIn: nil, reason: blocked) }
             )
         }
         return SwapOptions(offered: others.offered + without, leftOut: others.leftOut)
@@ -90,7 +90,7 @@ public extension OutfitGenerator {
         skipping skipped: String? = nil
     ) -> SwapOptions {
         let outfit = worn.outfit
-        let onScreen = SwapJudgment.onScreen(outfit, beside: shown)
+        let blocked = SwapJudgment.clothesBlock(outfit, beside: shown)
         let suiting = Finishing.options(category, for: outfit, from: closet, context: context)
         let versions = { (extra: Item) in worn.wearing(Outfit(items: outfit.allItems + [extra])) }
         var offered: [ScoredOutfit] = []
@@ -98,8 +98,8 @@ public extension OutfitGenerator {
         for extra in suiting {
             let version = versions(extra)
             guard keeps(asked, version) else { continue }
-            if let onScreen {
-                leftOut.append(LeftOut(version: version, bringingIn: extra, reason: onScreen))
+            if let blocked {
+                leftOut.append(LeftOut(version: version, bringingIn: extra, reason: blocked))
             } else {
                 offered.append(version)
             }
@@ -108,7 +108,7 @@ public extension OutfitGenerator {
         for extra in closet where extra.category == category && !listed.contains(extra.id) && extra.id != skipped {
             let version = versions(extra)
             guard keeps(asked, version),
-                  let reason = onScreen ?? Finishing.mismatch(of: extra, with: outfit, context: context)
+                  let reason = blocked ?? Finishing.mismatch(of: extra, with: outfit, context: context)
             else { continue }
             leftOut.append(LeftOut(version: version, bringingIn: extra, reason: reason))
         }

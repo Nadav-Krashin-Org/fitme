@@ -111,12 +111,40 @@ public enum Layering {
     /// marathon tee under an oxford isn't a look. A statement top over it is fine. Nor is it dressier than the top
     /// over it, by more than the kind allows (`dressierInnerBy`).
     public static func kind(outer: Item, inner: Item) -> Kind? {
-        guard inner.category == .top, outer != inner, !inner.isStatement, !inner.styleTags.contains(.sporty)
+        guard inner.category == .top, outer != inner, !inner.isStatement, !inner.styleTags.contains(.sporty),
+              !isShortOverShort(outer: outer, inner: inner)
         else { return nil }
         return Kind.allCases.first {
             inner.warmth <= $0.warmestInner && inner.formality <= outer.formality + $0.dressierInnerBy
                 && canBeOuter(outer, of: $0) && goesUnder(inner, outer, as: $0)
         }
+    }
+
+    /// A short sleeve over a short sleeve. Nadav (2026-12-17), of an olive short-sleeve camp-collar shirt worn open
+    /// over a striped tee: "No short over short". The sleeve is read as for a top whatever the piece is filed as,
+    /// so a camp shirt filed as a mid layer or a jacket counts too. A top that opens and whose words and owner say
+    /// no length ("Washed denim shirt") counts as short: it may be one, and the owner can set a top's sleeve. A
+    /// layer with no known length ("Washed denim shirt jacket") counts as long: no one can set its sleeve, and
+    /// layers are long-sleeved as a rule. A tank under isn't a short sleeve, and nor is a sleeveless layer over.
+    static func isShortOverShort(outer: Item, inner: Item) -> Bool {
+        guard sleeve(of: inner) == .short else { return false }
+        return switch sleeve(of: outer) {
+        case .short: true
+        case nil: outer.category == .top && outer.topWords.opensAtFront
+        case .long, .sleeveless: false
+        }
+    }
+
+    /// Whether any piece of the outfit is a short sleeve over a short sleeve: a jacket over the mid layer or the
+    /// top, the mid layer over the top, or one top over the other.
+    static func wearsShortOverShort(_ outfit: Outfit) -> Bool {
+        let worn = [outfit.outerwear, outfit.midLayer, outfit.top, outfit.innerTop].compactMap(\.self)
+        return zip(worn, worn.dropFirst()).contains { isShortOverShort(outer: $0, inner: $1) }
+    }
+
+    /// `Item.sleeve`, for a piece of any category.
+    private static func sleeve(of item: Item) -> Sleeve? {
+        item.ownerSleeve ?? item.topWords.sleeve
     }
 
     /// Whether a top can be the one worn over another in this way, whatever goes under it: a shirt that opens at
@@ -195,7 +223,8 @@ public enum Layering {
         /// The words spell out short sleeves or none ("short-sleeve henley"). A type of "t-shirt" on a henley
         /// doesn't: that is how a shop files it, not its sleeve.
         let saysShortOrNoSleeve: Bool
-        /// "3/4-sleeve", "three-quarter sleeve": neither a long sleeve nor the short one of a tee worn under.
+        /// "3/4-sleeve", "three-quarter sleeve", "¾ sleeve" (`GarmentWords.saysThreeQuarterSleeve`): neither a long
+        /// sleeve nor the short one of a tee worn under.
         let saysThreeQuarterSleeve: Bool
         /// Sportswear, a knit, a polo or a top named with buttons down its front, whatever else it is called: a
         /// "long-sleeve training tee", a "henley sweater", a "long-sleeve button-front tee" or "buttondown tee".
@@ -206,7 +235,7 @@ public enum Layering {
             isHenley = words.has("henley")
             isTee = words.isTee && !noSleeves
             saysShortOrNoSleeve = noSleeves || words.has("short", "sleeve") || words.has("shortsleeve")
-            saysThreeQuarterSleeve = words.has("quarter", "sleeve") || (words.has("3", "4") && words.has("4", "sleeve"))
+            saysThreeQuarterSleeve = words.saysThreeQuarterSleeve
             isAnotherKindOfTop = words.isButtoned || words.has("base", "layer") || words.hasAny(of: [
                 "running", "training", "compression", "baselayer", "polo", "sweater", "sweatshirt", "hoodie",
                 "turtleneck", "rugby", "buttondown",
@@ -254,7 +283,7 @@ public enum Layering {
             let isForExercise = words.hasAny(of: ["running", "training", "compression"])
             let isButtoned = words.isButtoned || words.has("buttondown")
             let isBaseLayer = words.has("base", "layer") || words.has("baselayer")
-            let saysThreeQuarterSleeve = pulledOn.saysThreeQuarterSleeve || words.has("¾", "sleeve")
+            let saysThreeQuarterSleeve = pulledOn.saysThreeQuarterSleeve
             isTeeToWearOver = pulledOn.isTee && !pulledOn.isHenley && !words.has("polo") && !isButtoned
                 && !isForExercise && !isBaseLayer
             saysShortSleeve = words.sleeve == .short && !saysThreeQuarterSleeve

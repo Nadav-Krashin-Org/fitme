@@ -156,8 +156,12 @@ public enum Rules {
         let count = { (c: ItemCategory) in outfit.items(in: c).count }
         var result: [OutfitProblem] = []
         var tops = count(.top) == 1
-        if count(.top) == 2 {
-            tops = outfit.layering != nil
+        if Layering.wearsShortOverShort(outfit) {
+            result.append(.shortSleeveOverShortSleeve)
+        }
+        if count(.top) == 2, let outer = outfit.top, let inner = outfit.innerTop {
+            // Two tops that are short over short have said so: the shape's own reason would only repeat it.
+            tops = outfit.layering != nil || Layering.isShortOverShort(outer: outer, inner: inner)
             if count(.midLayer) > 0 {
                 result.append(.structure("no mid layer over two tops"))
             }

@@ -178,39 +178,43 @@ struct ShortOverLongShownTests {
     }
 
     /// A swap of one piece of an outfit on the screen is offered beside the others shown: a version that would
-    /// be a second short sleeve over a long sleeve there, or another outfit's two tops the other way round, is
-    /// left out. The outfit being changed doesn't count against itself.
+    /// be a second short sleeve over a long sleeve there is left out. The outfit being changed doesn't count
+    /// against itself.
+    ///
+    /// Until 2026-12-17 this was shown with a henley a shop filed as a t-shirt, which went under an open shirt and
+    /// under a tee both, so a swap of the shirt could make a tee over a long sleeve. Read as long-sleeved since, so
+    /// the rule against a short sleeve over a short one and the ways two tops layer agree, it goes under no open
+    /// shirt, and the swap is of the tee over the waffle henley instead.
     @Test func aSwapDoesNotMakeASecondBesideTheOthersShown() {
-        // A henley a shop filed as a t-shirt goes under an open shirt, and under a tee.
-        let filedHenley = Short.top("Cream henley", type: "t-shirt", hex: "#EFE6D2")
-        let open = Outfit(items: [Worn.blueOxford, filedHenley, Worn.chinos, Worn.sneakers])
-        #expect(open.layering == .openShirt)
-        let closet = [Worn.blueOxford, Worn.chambray, filedHenley, Short.graphicTee, Worn.chinos, Worn.sneakers]
-        let cool = Worn.day(.casual, 17)
+        let closet = [Short.graphicTee, Short.stripedTee, Short.waffleHenley, Worn.chinos, Worn.sneakers]
+        let cool = Worn.day(.casual, 15)
         let swap = { (shown: [Outfit]) in
-            generator.swaps(replacing: Worn.blueOxford, in: open, from: closet, context: cool, beside: shown)
+            generator.swaps(replacing: Short.graphicTee, in: Short.pair, from: closet, context: cool, beside: shown)
                 .map(\.outfit.topsAsWorn)
         }
-        // Another shirt over the henley, the tee over it, or the henley alone.
-        #expect(Set(swap([])) == [
-            "Chambray shirt over Cream henley", "Black graphic tee over Cream henley", "Cream henley",
-        ])
-        #expect(Set(swap([Short.thinPair])) == ["Chambray shirt over Cream henley", "Cream henley"])
+        #expect(Set(swap([])).contains("Navy striped tee over Cream waffle henley"))
+        #expect(!swap([Short.thinPair]).contains("Navy striped tee over Cream waffle henley"))
+        let beside = generator.swapOptions(
+            replacing: Short.graphicTee, in: Short.pair, from: closet, context: cool, rejected: [],
+            beside: [Short.thinPair]
+        )
+        #expect(beside.leftOut.first { $0.version.outfit.contains(Short.stripedTee) }?.reason
+            == .secondTeeOverLongSleeve)
         // Swapping a piece of the one already shown keeps it what it is.
         let own = generator.swaps(
             replacing: Short.graphicTee, in: Short.thinPair,
             from: [Short.graphicTee, Short.stripedTee, Short.thinLongTee, Worn.chinos, Worn.sneakers],
-            context: cool, beside: [open]
+            context: Worn.day(.casual, 17),
+            beside: [Outfit(items: [Worn.blueOxford, Worn.whiteTee, Worn.chinos, Worn.sneakers])]
         )
         #expect(own.map(\.outfit.topsAsWorn).contains("Navy striped tee over White long-sleeve tee"))
     }
 
     /// A swap that would make the outfit one already shown beside it isn't offered: the list would show it twice.
     @Test func aSwapDoesNotRepeatAnOutfitShown() throws {
-        let filedHenley = Short.top("Cream henley", type: "t-shirt", hex: "#EFE6D2")
-        let open = Outfit(items: [Worn.blueOxford, filedHenley, Worn.chinos, Worn.sneakers])
-        let chambray = Outfit(items: [Worn.chambray, filedHenley, Worn.chinos, Worn.sneakers])
-        let closet = [Worn.blueOxford, Worn.chambray, filedHenley, Short.graphicTee, Worn.chinos, Worn.sneakers]
+        let open = Outfit(items: [Worn.blueOxford, Worn.whiteTee, Worn.chinos, Worn.sneakers])
+        let chambray = Outfit(items: [Worn.chambray, Worn.whiteTee, Worn.chinos, Worn.sneakers])
+        let closet = [Worn.blueOxford, Worn.chambray, Worn.whiteTee, Short.graphicTee, Worn.chinos, Worn.sneakers]
         let swap = { (shown: [Outfit]) in
             generator.swaps(
                 replacing: Worn.blueOxford, in: open, from: closet, context: Worn.day(.casual, 17), beside: shown

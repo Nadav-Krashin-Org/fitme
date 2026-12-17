@@ -144,10 +144,11 @@ struct PulledOnKindTests {
         #expect(over("Navy top", owner: .long) == nil)
     }
 
-    /// A henley filed under the type "t-shirt" reads as short-sleeved by its type. It is still a henley: it goes
-    /// over a tee, and never under one.
+    /// A henley filed under the type "t-shirt" is still a henley: it goes over a tee, and never under one. Its
+    /// sleeve reads long, as it is worn (it read short by its type until 2026-12-17, when the rule against a short
+    /// sleeve over a short one needed one reading of a sleeve with how two tops layer).
     @Test func aHenleyTypedATShirtIsStillAHenley() {
-        #expect(Pulled.top("Navy henley", type: "t-shirt", hex: "#22304D").sleeve == .short)
+        #expect(Pulled.top("Navy henley", type: "t-shirt", hex: "#22304D").sleeve == .long)
         #expect(over("Navy henley", type: "t-shirt") == .pulledOn)
         #expect(under("White henley", type: "t-shirt") == nil)
         #expect(under("White short-sleeve henley", type: "t-shirt") == nil)

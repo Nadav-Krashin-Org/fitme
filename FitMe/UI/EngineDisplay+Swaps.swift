@@ -61,6 +61,7 @@ extension OutfitProblem {
     fileprivate func text(occasion: String, unit: TemperatureUnit) -> String {
         switch self {
         case .structure: "Doesn't make a whole outfit"
+        case .shortSleeveOverShortSleeve: "A short sleeve over a short sleeve"
         case .formalityClash: "Too far apart in how dressy they are"
         case let .tooWarm(celsius): "Too warm for \(unit.format(celsius))"
         case let .tooCold(celsius): "Too cold for \(unit.format(celsius))"

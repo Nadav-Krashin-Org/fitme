@@ -7,6 +7,10 @@ public enum OutfitProblem: Hashable, Sendable {
     /// Not a whole outfit: no top and bottom or one-piece, two tops that don't layer, a layer too many of a kind,
     /// no shoes, two extras of a kind. The string is the rule's own, as `Violation.structure` has it.
     case structure(String)
+    /// A short sleeve over a short sleeve (`Layering.wearsShortOverShort`): two tops, or a short-sleeve shirt filed
+    /// as a layer over a tee. Named apart from `structure` so a swap's "Not for today" can say so. Nadav,
+    /// 2026-12-17: "No short over short".
+    case shortSleeveOverShortSleeve
     /// Pieces from very different dress codes, e.g. a blazer with gym shorts.
     case formalityClash
     /// The pieces together are more casual than the occasion.
@@ -42,6 +46,7 @@ public enum OutfitProblem: Hashable, Sendable {
     public var violation: Violation {
         switch self {
         case let .structure(rule): .structure(rule)
+        case .shortSleeveOverShortSleeve: .structure("no short sleeve over a short sleeve")
         case .formalityClash: .formalityClash
         case .tooCasualOverall, .tooDressyOverall, .shoesTooCasualForFormal, .layeredTopsNotForOccasion,
              .needsTailoredJacket, .backNotForDressCode: .occasionMismatch

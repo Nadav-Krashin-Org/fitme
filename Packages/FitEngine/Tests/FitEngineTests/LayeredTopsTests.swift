@@ -124,10 +124,11 @@ struct LayeredRulesTests {
         #expect(!Layering.isAllowed(outer: heavyShirt, inner: Worn.whiteTee))
         #expect(!Layering.isAllowed(outer: checkShirt, inner: stripedTee))
         #expect(!Layering.isAllowed(outer: Worn.blueOxford, inner: Worn.blueOxford))
-        // One pattern is fine, and so is a statement shirt over a quiet tee.
+        // One pattern is fine, and so is a statement shirt over a quiet top: over a tank, since a short-sleeve camp
+        // shirt isn't worn over a tee (`ShortOverShortTests`).
         #expect(Layering.isAllowed(outer: Worn.blueOxford, inner: stripedTee))
         #expect(Layering.isAllowed(outer: checkShirt, inner: Worn.whiteTee))
-        #expect(Layering.isAllowed(outer: campShirt, inner: Worn.whiteTee))
+        #expect(Layering.isAllowed(outer: campShirt, inner: Worn.greyTank))
     }
 
     /// Under goes a tee or a tank by its words, not anything short-sleeved. Graphic and striped tees go under a

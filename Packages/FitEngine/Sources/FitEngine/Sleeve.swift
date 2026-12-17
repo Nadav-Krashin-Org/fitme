@@ -102,6 +102,11 @@ struct GarmentWords {
         has("button", "down") || has("button", "up") || has("button", "front") || has("buttonfront")
     }
 
+    /// "3/4-sleeve", "three-quarter sleeve", "¾ sleeve".
+    var saysThreeQuarterSleeve: Bool {
+        has("quarter", "sleeve") || (has("3", "4") && has("4", "sleeve")) || has("¾", "sleeve")
+    }
+
     var isCampShirt: Bool {
         has("camp") && (has("shirt") || has("collar"))
     }
@@ -116,6 +121,16 @@ struct GarmentWords {
             return .short
         }
         if has("long", "sleeve") || has("longsleeve") {
+            return .long
+        }
+        // Three-quarter sleeves are neither long nor short where two tops layer (`Layering`), so a piece that says so
+        // has no known length here either, a tee or a henley alike.
+        if saysThreeQuarterSleeve {
+            return nil
+        }
+        // A henley typed "t-shirt" is still long-sleeved: that is how a shop files it, not its sleeve. How two tops
+        // layer reads it so, and the rule against a short sleeve over a short one must agree.
+        if has("henley") {
             return .long
         }
         // A polo sweater is a knit with a polo collar, long-sleeved; a knit polo is still a polo shirt.

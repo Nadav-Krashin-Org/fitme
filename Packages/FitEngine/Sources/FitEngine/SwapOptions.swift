@@ -80,9 +80,11 @@ public struct LeftOut: Hashable, Sendable {
     public let version: ScoredOutfit
     public let reason: SwapReason
 
-    /// Whether it can be swapped in anyway: not when it would repeat a card on screen or collide with one.
+    /// Whether it can be swapped in anyway: not when it would repeat a card on screen or collide with one, and not
+    /// when it would wear a short sleeve over a short sleeve, whatever reason the row shows (Nadav: "No short over
+    /// short").
     public var isTappable: Bool {
-        !reason.isOnScreen
+        !reason.isOnScreen && !Layering.wearsShortOverShort(version.outfit)
     }
 
     public init(version: ScoredOutfit, reason: SwapReason) {

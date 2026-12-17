@@ -360,17 +360,22 @@ struct PurchaseCheckTests {
     /// b04, 112 with s01): six more of the fixture's tees, all casual, can now go over the olive henley. The
     /// search keeps four pairs as before, now chosen among seven tees, and the four it keeps bring 14 looks
     /// where the Breton tee's brought 26.
+    ///
+    /// They fell on 2026-12-17, when a short sleeve stopped being worn over a short sleeve (1659 before, 97 with
+    /// b04, 114 with s01; coatless 1621): the fixture's floral camp shirt is short-sleeved, and open over a tee it
+    /// had found looks no search for one top kept. With its sleeve set long the counts are the old ones exactly;
+    /// the gaps and their examples are the same as before.
     @Test func analyzeGivesWhatItGaveBefore() {
         let full = analyzer.analyze(Fixtures.closet)
-        #expect(full.totalLooks == 1659)
-        #expect(full.looksByItem["b04"] == 97)
+        #expect(full.totalLooks == 1638)
+        #expect(full.looksByItem["b04"] == 93)
         #expect(full.looksByItem["t12"] == 18)
         #expect(full.looksByItem["d04"] == 2)
-        #expect(full.looksByItem["s01"] == 114)
+        #expect(full.looksByItem["s01"] == 112)
         #expect(full.gaps.isEmpty)
 
         let coatless = analyzer.analyze(Fixtures.closet.filter { $0.category != .outerwear })
-        #expect(coatless.totalLooks == 1621)
+        #expect(coatless.totalLooks == 1594)
         #expect(coatless.gaps.map(\.item.id) == ["gap-camel-overcoat", "gap-rain-jacket", "gap-denim-jacket"])
         #expect(coatless.gaps.map(\.newOutfits) == [61, 15, 3])
         let examples = coatless.gaps.first?.examples ?? []

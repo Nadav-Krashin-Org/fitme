@@ -202,6 +202,25 @@ struct TodaySwapReasonsTests {
         #expect(SwapReason.tooWarm(19).text(occasion: .casual, unit: .fahrenheit) == "Too warm for 66°")
         #expect(SwapReason.tooDressy.text(occasion: nil, unit: .celsius) == "Too dressy for the occasion")
     }
+
+    /// Nadav, 2026-12-17: "No short over short". A short-sleeve camp shirt open over a tee says so; any other outfit
+    /// that isn't whole keeps its own line.
+    @Test func aShortSleeveOverAShortSleeveSaysSo() throws {
+        let piece = { (name: String, category: ItemCategory) in
+            Item(id: name, name: name, category: category, colors: [ItemColor(hex: "#5B6140")], formality: 2, warmth: 1)
+        }
+        let (jeans, sneakers) = (piece("Dark jeans", .bottom), piece("White sneakers", .shoes))
+        let shortOverShort = Outfit(items: [
+            piece("Olive short-sleeve camp-collar shirt", .top), piece("Striped crewneck tee", .top), jeans, sneakers,
+        ])
+        let context = OutfitContext(occasion: .casual, weather: Weather(feelsLikeC: 20))
+        let problem = try #require(Rules.problems(of: shortOverShort, context: context).first)
+        let say = { (problem: OutfitProblem) in SwapReason.outfit(problem).text(occasion: .casual, unit: .celsius) }
+        #expect(say(problem) == "A short sleeve over a short sleeve")
+        let withoutShoes = Outfit(items: [piece("White tee", .top), jeans])
+        let noShoes = try #require(Rules.problems(of: withoutShoes, context: context).first)
+        #expect(say(noShoes) == "Doesn't make a whole outfit")
+    }
 }
 
 private extension TodayModel {

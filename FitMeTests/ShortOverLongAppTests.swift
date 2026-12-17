@@ -101,41 +101,33 @@ struct ShortOverLongAppTests {
     }
 
     /// Today shows one tee over a long sleeve at most. A swap lands in the list in place, so it is offered beside
-    /// the outfits there now: swapping the shirt of another suggestion for a tee would make a second.
+    /// the outfits there now: no swap of another suggestion makes a second.
+    ///
+    /// Until 2026-12-17 this was shown with a henley a shop filed as a t-shirt, which went under an open shirt and
+    /// under a tee both, so swapping the shirt over it for a tee made a second. Read as long-sleeved since (one
+    /// reading of a sleeve for "No short over short" and for how two tops layer), it goes under no open shirt, and
+    /// no swap of a piece of another outfit can make a tee over a long sleeve: what is checked is that none does.
     @Test func aSwapOnTodayIsOfferedBesideTheOutfitsShownNow() async throws {
-        // A henley a shop filed as a t-shirt goes under an open shirt, and under a tee.
-        let filedHenley = Self.top("Cream henley", hex: "#EFE6D2", type: "t-shirt")
         let oxford = Self.piece("Blue oxford shirt", .top, "#A9C4E4", formality: 2)
+        let whiteTee = Self.top("White crew tee", hex: "#F5F5F2")
         let small = [
-            oxford, filedHenley, Self.graphicTee, Self.stripedTee, Self.longTee, Self.chinos, Self.sneakers,
+            oxford, whiteTee, Self.graphicTee, Self.stripedTee, Self.waffleHenley, Self.longTee, Self.chinos,
+            Self.sneakers,
         ]
-        // The engine ranks equal outfits differently from day to day, and which five are shown follows: on a day
-        // of its own choosing the shirt over the henley isn't among them. A fixed day, so the list is the same
-        // whenever this runs.
         let day = try Date("2026-12-16T12:00:00Z", strategy: .iso8601)
         let model = makeTodayModel(now: { day })
         model.occasion = .casual
-        model.feelsLikeC = 17
+        model.feelsLikeC = 15
         await model.refresh(closet: small, profile: StyleProfile())
-        let shirtOverHenley = try #require(model.suggestions.map(\.outfit).first {
-            $0.top == oxford && $0.innerTop == filedHenley
-        })
-        try #require(model.suggestions.contains { $0.outfit.layering == .shortOverLong })
-        // Offered beside nothing, the tee takes the shirt's place over the henley.
-        let anywhere = OutfitGenerator().swaps(
-            replacing: oxford, in: shirtOverHenley, from: small, context: model.context(profile: StyleProfile())
-        )
-        try #require(anywhere.contains { $0.outfit.layering == .shortOverLong })
-
-        // A second open shirt, which no outfit on screen wears: the henley alone is already one of them, and a swap
-        // never repeats an outfit shown.
-        let chambray = Self.piece("Chambray shirt", .top, "#7C93B0", formality: 2)
-        let offered = model.swaps(
-            replacing: oxford, in: shirtOverHenley, closet: small + [chambray], profile: StyleProfile()
-        )
-
-        #expect(!offered.isEmpty)
-        #expect(!offered.contains { $0.outfit.layering == .shortOverLong })
+        try #require(model.suggestions.count { $0.outfit.layering == .shortOverLong } == 1)
+        let others = model.suggestions.map(\.outfit).filter { $0.layering != .shortOverLong }
+        try #require(!others.isEmpty)
+        for outfit in others {
+            for piece in outfit.items {
+                let offered = model.swaps(replacing: piece, in: outfit, closet: small, profile: StyleProfile())
+                #expect(!offered.contains { $0.outfit.layering == .shortOverLong }, "\(outfit.id) \(piece.id)")
+            }
+        }
         // The one already shown can still change a piece and stay what it is: its tee for the other tee.
         let teeOver = try #require(model.suggestions.map(\.outfit).first { $0.layering == .shortOverLong })
         let over = try #require(teeOver.top)
@@ -145,6 +137,40 @@ struct ShortOverLongAppTests {
         #expect(own.contains {
             $0.outfit.layering == .shortOverLong && $0.outfit.top == otherTee && $0.outfit.innerTop == under
         })
+    }
+
+    /// Today passes the outfits on screen to the engine with a swap: one that would make another card shown isn't
+    /// offered, though the engine alone, told of no other card, offers it.
+    @Test func aSwapOnTodayDoesNotMakeAnotherCardShown() async throws {
+        let oxford = Self.piece("Blue oxford shirt", .top, "#A9C4E4", formality: 2)
+        let chambray = Self.piece("Chambray shirt", .top, "#7C93B0", formality: 2)
+        let whiteTee = Self.top("White crew tee", hex: "#F5F5F2")
+        let small = [oxford, chambray, whiteTee, Self.chinos, Self.sneakers]
+        let day = try Date("2026-12-16T12:00:00Z", strategy: .iso8601)
+        let model = makeTodayModel(now: { day })
+        model.occasion = .casual
+        model.feelsLikeC = 18
+        await model.refresh(closet: small, profile: StyleProfile())
+        let shown = model.suggestions.map(\.outfit)
+        // A card, a piece of it, and the piece that turns it into another card on screen.
+        let ids = Set(shown.map(\.id))
+        let found = shown.lazy.flatMap { outfit in
+            outfit.items.lazy.flatMap { piece in
+                small.lazy
+                    .filter { $0.category == piece.category && !outfit.items.contains($0) }
+                    .filter { ids.contains(Outfit(items: outfit.clothes(replacing: piece, with: $0)).id) }
+                    .map { (outfit, piece, $0) }
+            }
+        }.first
+        let (outfit, piece, replacement) = try #require(found)
+        let other = Outfit(items: outfit.clothes(replacing: piece, with: replacement)).id
+
+        let alone = OutfitGenerator().swaps(
+            replacing: piece, in: outfit, from: small, context: model.context(profile: StyleProfile())
+        )
+        try #require(alone.contains { $0.outfit.id == other })
+        let onToday = model.swaps(replacing: piece, in: outfit, closet: small, profile: StyleProfile())
+        #expect(!onToday.contains { $0.outfit.id == other })
     }
 
     /// Hiding the tee over a long sleeve makes room for another, which a refresh then shows. Undo used to put the
