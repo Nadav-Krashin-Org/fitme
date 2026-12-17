@@ -24,11 +24,11 @@ _Last updated: 2026-12-17._
   runs (reset: bump `CACHE_GENERATION`), coverage is off in CI, and the deploy jobs install only xcodegen (and
   xcbeautify if missing). Details: RELEASE_PROCESS.md, "The Mac mini runner".
 - **The proxy** (`server/claude-proxy`, a Cloudflare Worker) is deployed by hand, never by CI.
-  - Staging: https://fitme-claude-proxy-staging.krashin23.workers.dev, version `96839d12` (batch 3b's proxy: logs each piece's fit), **try-on ON**.
+  - Staging: https://fitme-claude-proxy-staging.krashin23.workers.dev, version `7975b106` (main at 639f258: `/v1/usage`), **try-on ON**.
     Deploy it with `npx wrangler deploy --env staging --var TRYON_ENABLED:true` to keep try-on on: a plain
     `npm run deploy:staging` turns it off. Check with `curl -X POST …/v1/tryon`: 400 means on, 404 off.
-  - Production: https://fitme-claude-proxy.krashin23.workers.dev, version `8af525e4` (main at 3f6546c, fit;
-    deployed 2026-12-17 on Nadav's "Deploy"), try-on off. A production deploy needs Nadav's yes each time.
+  - Production: https://fitme-claude-proxy.krashin23.workers.dev, version `95aaebc1` (fit and `/v1/usage`, main at 639f258;
+    deployed 2026-12-18 on Nadav's "Deploy" of 2026-12-17), try-on off. A production deploy needs Nadav's yes each time.
   - `make usage ENV=staging|production` prints totals. Live logs: `npx wrangler tail --env staging --format json`
     (no worker name: with `--env` the name gets "-staging" twice). Stop the tail when done.
 
@@ -90,7 +90,7 @@ month per phone, 40 a day on staging. Decisions: DECISIONS.md, the 2026-12-16 an
      rebuilds its list); a repeat of a card on screen shown but not tappable; extras' reasons in a later step.
      Not the small fixes batch. The brief is in the session's scratchpad (swaps-brief.md).
 2. **AI quotas in Settings: pushed** (2026-12-18, "Your AI this month"), with "No short over short". Staging proxy
-   `7975b106` has `/v1/usage`; production gets it on his yes of 2026-12-17. Nadav: the screen never reaches the proxy with AI not
+   `7975b106` and production `95aaebc1` have `/v1/usage`. Nadav: the screen never reaches the proxy with AI not
    allowed ("Yes"), and yes to its production deploy ("Deploy"), with the month-boundary refund fix. Oversized
    wording: no change, the quarter zip came out right on 221+ ("It came out fine for now").
 3. **CI speed, the warm run:** run 50073039934 (23bedd0) reused the build folder ("App tests build in
