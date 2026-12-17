@@ -70,8 +70,8 @@ struct OutfitDetailView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     OutfitLook(outfit: outfit, image: { recordsByID[$0]?.cutout }, height: 280)
                     if let tryOn {
-                        // Right under the collage and never over it, so no piece is hidden: "See it on me", then the
-                        // wait, the picture or the failure in its place.
+                        // Right under the collage and never over it, so no piece is hidden: the line about feet while
+                        // "See it on me" is offered on the tag's row below, then the wait, the picture or the failure.
                         TryOnSection(
                             model: tryOn,
                             inputs: TryOnInputs(outfit: outfit, records: recordsByID),
@@ -80,9 +80,7 @@ struct OutfitDetailView: View {
                         )
                     }
                     VStack(alignment: .leading, spacing: 8) {
-                        if let occasion {
-                            Badge(text: occasion.title, tint: Theme.tint(for: occasion))
-                        }
+                        OccasionTryOnRow(occasion: occasion, tryOn: tryOn)
                         Text(OutfitCard.title(for: outfit))
                             .font(Theme.title(22))
                             .foregroundStyle(Theme.ink)

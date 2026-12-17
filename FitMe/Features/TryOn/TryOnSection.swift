@@ -1,8 +1,8 @@
 import FitEngine
 import SwiftUI
 
-/// Try-on in the outfit's page, right under the collage: "See it on me" (with the line about feet beside it when it
-/// applies), then the wait, the picture, or why there is none, in the same place.
+/// Try-on in the outfit's page, right under the collage: the line about feet while "See it on me" is offered on the
+/// occasion tag's row (`OccasionTryOnRow`), then the wait, the picture, or why there is none, in the same place.
 struct TryOnSection: View {
     let model: TryOnModel
     /// The outfit and its pieces' pictures as the page shows them now: a picture kept over a failure shows only for
@@ -15,13 +15,10 @@ struct TryOnSection: View {
     let close: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// How far the offer's row rises into the page's gap above it: less than the gap plus the collage's bottom
-    /// margin (18 + `OutfitCollage.verticalPadding`), so 10 points stay between the button and the pieces.
-    static let offerPullUp: CGFloat = 20
-
     static let feetNote = "Your feet are cut off in your photo, so the shoes will be guessed."
 
-    /// Whether "See it on me" shows under the collage: for the first try-on of an outfit alone. Once there's a wait, a
+    /// Whether "See it on me" shows, on the occasion tag's row: for the first try-on of an outfit alone. Once there's a
+    /// wait, a
     /// picture or a failure it's gone: "Try again" is on the picture and in the failure's card, beside what it's
     /// about.
     static func showsButton(for state: TryOnModel.State) -> Bool {
@@ -40,7 +37,8 @@ struct TryOnSection: View {
     }
 
     /// The line about feet, wherever a try-on can be sent from and the shoes will be guessed
-    /// (`TryOnModel.guessesShoes`): beside "See it on me", under the picture, in the failure's card.
+    /// (`TryOnModel.guessesShoes`): under the collage while "See it on me" is offered, under the picture, in the
+    /// failure's card.
     static func note(for state: TryOnModel.State, guessesShoes: Bool) -> String? {
         guessesShoes && sends(state) ? feetNote : nil
     }
@@ -138,28 +136,10 @@ struct TryOnSection: View {
     @ViewBuilder private var offerOrWait: some View {
         switch model.state {
         case .offer:
-            // One row under the collage, never over it (Nadav: the capsule "seems like it hides some dress
-            // items"): the line about feet on the left when it applies, the button on the right. No row at all
-            // while another screen's try-on of the outfit is on its way.
-            // When the line and the button don't fit side by side (a narrow phone, a large text size), the line
-            // takes the whole width and the button goes under it, rather than the line squeezed to a few letters.
+            // The button is on the occasion tag's row (`OccasionTryOnRow`), never over the collage: here, only the line
+            // about feet when it applies. Nothing while another screen's try-on of the outfit is on its way.
             if model.offersButton {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 12) {
-                        TryOnFeetNote(model: model, alignment: .leading)
-                        Spacer(minLength: 0)
-                        SeeItOnMeButton(model: model)
-                    }
-                    VStack(alignment: .trailing, spacing: 8) {
-                        TryOnFeetNote(model: model, alignment: .leading)
-                        SeeItOnMeButton(model: model)
-                    }
-                }
-                // Closer to the collage and to what's under it (Nadav: too much space between them). Up into the
-                // collage's own bottom margin only: its pieces end `OutfitCollage.verticalPadding` above its edge,
-                // so the button stays clear of them.
-                .padding(.top, -Self.offerPullUp)
-                .padding(.bottom, -8)
+                TryOnFeetNote(model: model, alignment: .leading)
             }
         case .waiting:
             TryOnWait()
@@ -172,27 +152,10 @@ struct TryOnSection: View {
     }
 }
 
-/// "See it on me", small: a capsule at its own size under the collage, shown while there's a try-on to offer
-/// (`TryOnModel.offersButton`).
-struct SeeItOnMeButton: View {
-    let model: TryOnModel
-
-    var body: some View {
-        Button(action: model.send) {
-            Label("See it on me", systemImage: "sparkles")
-                // With the pill's own padding, the 44 points a finger needs.
-                .frame(minHeight: 22)
-        }
-        .buttonStyle(.pill(.accent))
-        .fixedSize()
-        .accessibilityLabel("See it on me")
-    }
-}
-
 /// The line about feet cut off in the photo, when it applies to what's on screen (`TryOnSection.note`).
 struct TryOnFeetNote: View {
     let model: TryOnModel
-    /// Centered under a picture or in a card; leading beside "See it on me".
+    /// Centered under a picture or in a card; leading under the collage while "See it on me" is offered.
     var alignment = HorizontalAlignment.center
     /// Whether it's said, when not from what's on screen: under a redraw, as it was when the redraw began, for its
     /// room (`TryOnModel.redrawingSaysFeet`).

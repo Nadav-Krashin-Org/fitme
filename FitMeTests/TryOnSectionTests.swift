@@ -3,7 +3,7 @@ import Foundation
 import Testing
 @testable import FitMe
 
-/// "See it on me" under the collage, "Try again" on the picture, and the line about feet.
+/// "See it on me" on the occasion tag's row, "Try again" on the picture, and the line about feet.
 @MainActor
 struct TryOnSectionTests {
     private let picture = Data([1])
@@ -13,7 +13,7 @@ struct TryOnSectionTests {
     // MARK: See it on me
 
     /// "See it on me" (`SeeItOnMeButton`) is for the first try-on alone: once there's a wait, a picture or a failure,
-    /// what can be done next is said in its place under the collage, and the button is gone.
+    /// what can be done next is said under the collage, and the button is gone from the tag's row.
     @Test func theButtonShowsOnlyWhileThereIsATryOnToOffer() {
         #expect(TryOnSection.showsButton(for: .offer))
         #expect(!TryOnSection.showsButton(for: .waiting))

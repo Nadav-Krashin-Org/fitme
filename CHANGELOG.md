@@ -5,6 +5,8 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **"See it on me" moved beside the occasion tag (FitMe β only).** A smaller button on the tag's row, no longer pulled
+  into the bottom of the collage. With large text it goes under the tag.
 - **"Not for today" for extras too.** Swapping or adding a bag, belt, watch or jewelry lists the ones left out, with
   why: in the laundry, too dressy or too casual, not the dress code or the occasion, not for rain, too warm or too cold,
   or what's off with these clothes (bottoms that take no belt, a second bold pattern or statement piece, the shoes'

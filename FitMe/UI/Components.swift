@@ -113,9 +113,12 @@ struct PillButtonStyle: ButtonStyle {
     }
 
     var kind: Kind = .primary
+    /// Smaller, to sit beside a tag (`Badge`), e.g. "See it on me": the capsule drawn is shorter, but the button is
+    /// still as tall as a finger needs (44 points).
+    var isCompact = false
 
     func makeBody(configuration: Configuration) -> some View {
-        PillButton(configuration: configuration, foreground: foreground, background: background)
+        PillButton(configuration: configuration, foreground: foreground, background: background, isCompact: isCompact)
     }
 
     private var foreground: Color {
@@ -136,8 +139,8 @@ struct PillButtonStyle: ButtonStyle {
 }
 
 extension ButtonStyle where Self == PillButtonStyle {
-    static func pill(_ kind: PillButtonStyle.Kind = .primary) -> PillButtonStyle {
-        PillButtonStyle(kind: kind)
+    static func pill(_ kind: PillButtonStyle.Kind = .primary, compact: Bool = false) -> PillButtonStyle {
+        PillButtonStyle(kind: kind, isCompact: compact)
     }
 }
 
@@ -147,18 +150,22 @@ private struct PillButton: View {
     let configuration: ButtonStyleConfiguration
     let foreground: Color
     let background: Color
+    let isCompact: Bool
 
     var body: some View {
         configuration.label
             .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 18)
-            .padding(.vertical, 11)
+            .padding(.horizontal, isCompact ? 12 : 18)
+            .padding(.vertical, isCompact ? 7 : 11)
             .foregroundStyle(foreground)
             .background(background, in: .capsule)
             // A disabled pill must look it; otherwise taps seem to do nothing.
             .opacity(isEnabled ? 1 : 0.4)
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
             .animation(.spring(duration: 0.25), value: configuration.isPressed)
+            // A compact pill's capsule is shorter than a finger: the button around it isn't.
+            .frame(minHeight: isCompact ? 44 : nil)
+            .contentShape(isCompact ? AnyShape(.rect) : AnyShape(.capsule))
     }
 }
 

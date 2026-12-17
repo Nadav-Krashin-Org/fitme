@@ -5,6 +5,7 @@ entries (supersede them instead).
 
 ## Index
 
+- 2026-12-17: ["See it on me" on the occasion tag's row](#2026-12-17-see-it-on-me-on-the-occasion-tags-row)
 - 2026-12-17: ["Not for today" for extras](#2026-12-17-not-for-today-for-extras)
 - 2026-12-17: [A failed Try again keeps the old picture](#2026-12-17-a-failed-try-again-keeps-the-old-picture)
 - 2026-12-17: ["Not for today": what a swap leaves out, and why](#2026-12-17-not-for-today-what-a-swap-leaves-out-and-why)
@@ -149,6 +150,18 @@ entries (supersede them instead).
 - 2026-11-05: [Personal tool, native iOS, local-first](#2026-11-05-personal-tool-native-ios-local-first)
 
 ---
+
+## 2026-12-17: "See it on me" on the occasion tag's row
+
+Nadav, of the button under the collage in build 221: "First of all the button placement is terrible". Of three
+Simulator options he picked 2.
+
+- A compact accent pill (`.pill(.accent, compact: true)`: smaller capsule, 44pt tap area) on the occasion tag's row
+  (`OccasionTryOnRow`), tag on the left, button on the right. When the two don't fit side by side, the button goes
+  under the tag and each wraps to the page's width (`OccasionTryOnLayout`). The 20pt pull into the collage's margin is
+  gone. Shown exactly when it was before (`offersButton`); the picture, its wait and failure line stay under the
+  collage.
+- Not done (Codex asked): with no occasion, putting the button on the title row. It takes the tag's place instead.
 
 ## 2026-12-17: "Not for today" for extras
 
