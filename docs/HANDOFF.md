@@ -16,8 +16,8 @@ _Last updated: 2026-12-17._
   `v1.0.2` (`bd0602a`). Only cut a release when Nadav asks.
 - **FitMe β** (the Staging build) goes to TestFlight on every push to `main` that starts a run, once the checks and
   the proxy's tests pass. Pushes that only touch `docs/**`, `.md`, `site/**` or `marketing/**` start no run; a newer
-  push cancels an older run before it uploads. The newest: build 216 (`0234084`); build 217 (`19e9907`, brief 6) was
-  running when this was written, not confirmed.
+  push cancels an older run before it uploads. The newest: build 217 (`19e9907`, brief 6), uploaded 2026-12-17 (run #217:
+  checks, proxy and Deploy Staging all passed).
 - **CI:** the repo is `Nadav-Krashin-Org/fitme` (public). Lint & test runs on the Mac mini's self-hosted runner
   (user `ci-runner`), about 9 minutes; the deploy jobs still run on GitHub's `xcode-27` Macs.
 - **The proxy** (`server/claude-proxy`, a Cloudflare Worker) is deployed by hand, never by CI.
@@ -54,7 +54,7 @@ month per phone, 40 a day on staging. Decisions: DECISIONS.md, the 2026-12-16 an
 
 ## Not verified yet
 
-- Build 217 (`19e9907`) reaching TestFlight; brief 6 on Nadav's phone (the note line, a hidden try-on surviving a
+- Brief 6 on Nadav's phone (the note line, a hidden try-on surviving a
   reopen).
 - The try-on screens on a small iPhone; VoiceOver on the picture.
 - The App Attest fix ("Apple couldn't verify this iPhone" on some rows of a batch): on `main` and in FitMe β since
