@@ -11,7 +11,9 @@ DERIVED    := DerivedData
 # Newest available iPhone simulator; override with `make test SIMULATOR="iPhone 17 Pro"`.
 SIMULATOR  ?= $(shell xcrun simctl list devices available | grep -oE 'iPhone [0-9]+( Pro)?( Max)?' | sort -V | tail -1)
 DESTINATION = platform=iOS Simulator,name=$(SIMULATOR)
-XCODEBUILD := xcodebuild -project $(PROJECT) -derivedDataPath $(DERIVED)
+# CI turns it off with COVERAGE=NO: nothing there reads the coverage, and collecting it slows the app tests.
+COVERAGE   ?= YES
+XCODEBUILD := xcodebuild -project $(PROJECT) -derivedDataPath "$(DERIVED)"
 
 .PHONY: help bootstrap project open format lint test test-engine test-app test-proxy build-runner ingestion-run \
 	build-tryon-runner tryon-run build-replay test-replay closet-replay verify-release screenshots icons release usage clean print-simulator
@@ -45,7 +47,8 @@ test-proxy: ## Claude proxy (server/claude-proxy): typecheck and tests, no Cloud
 	cd server/claude-proxy && npm ci --no-audit --no-fund && npm run typecheck && npm test
 
 test-app: project ## App tests on the iOS Simulator
-	$(PIPEFAIL) $(XCODEBUILD) -scheme $(SCHEME) -destination '$(DESTINATION)' test | xcbeautify
+	$(PIPEFAIL) $(XCODEBUILD) -scheme $(SCHEME) -destination '$(DESTINATION)' -enableCodeCoverage $(COVERAGE) test \
+		| xcbeautify
 
 print-simulator: ## The simulator `make test-app` picks (CI boots it early)
 	@echo "$(SIMULATOR)"

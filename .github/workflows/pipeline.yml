@@ -38,6 +38,10 @@ jobs:
     # 60, not 45: on 2026-12-15 GitHub's Macs ran the same tests 5 minutes slower each and twice cut a passing run
     # off in its last step (Nadav's yes, 2026-12-15).
     timeout-minutes: 60
+    env:
+      # Part of the name of the app tests' build folder kept on the Mac mini. Bump it in a commit to throw that folder
+      # away, e.g. when a run fails from build state an earlier run left.
+      CACHE_GENERATION: 1
     steps:
       # Pinned to a commit, and the token isn't saved in the checkout: on the Mac mini the checkout stays on disk
       # between runs, and nothing in this job pushes.
@@ -79,6 +83,55 @@ jobs:
           echo "swiftformat: $(swiftformat --version)"
           echo "xcbeautify: $(xcbeautify --version)"
           echo "jq: $(jq --version) ($(command -v jq))"
+
+      # The app tests build Debug again on every run (about a minute) because the checkout's DerivedData is wiped. On
+      # the Mac mini they get a folder outside the checkout that stays between runs, named for the Xcode and xcodegen
+      # that built it, so a new version of either starts from a fresh one. verify-release and the Mac tools keep the
+      # in-checkout DerivedData, so the Release build is still fresh every run. Best effort: if this step fails or the
+      # name looks wrong, the app tests build in the checkout as before.
+      - name: Reuse the app tests' build folder
+        if: runner.environment == 'self-hosted'
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          set -uo pipefail
+          # Actions runs this with bash -e: a failed lookup leaves the part empty, and the check below falls back.
+          xcode_build=$(xcodebuild -version | awk '/^Build version/ {print $3}') || xcode_build=""
+          xcodegen_version=$(xcodegen --version | awk '{print $2}') || xcodegen_version=""
+          if [[ ! "$xcode_build" =~ ^[0-9A-Za-z]+$ || ! "$xcodegen_version" =~ ^[0-9]+(\.[0-9]+)*$ \
+                || ! "$CACHE_GENERATION" =~ ^[0-9]+$ || "$HOME" != /* ]]; then
+            echo "::warning title=Build folder not reused::Unexpected Xcode build \"$xcode_build\", xcodegen \"$xcodegen_version\", generation \"$CACHE_GENERATION\" or home \"$HOME\"; the app tests build in the checkout."
+            exit 0
+          fi
+          parent="$HOME/Library/Caches/FitMe-CI"
+          name="DerivedData-$xcode_build-$xcodegen_version-g$CACHE_GENERATION"
+          folder="$parent/$name"
+          # Folders from another Xcode, xcodegen or generation are never used again.
+          shopt -s nullglob
+          for old in "$parent"/DerivedData-*; do
+            [[ "$(basename "$old")" == "$name" ]] && continue
+            echo "Deleting an old build folder: $old"
+            timeout -k 10 120 rm -rf "$old" || echo "::warning title=Old build folder not deleted::$old is still there."
+          done
+          # Each run adds a test result bundle here; nothing reads them after the run.
+          timeout -k 10 60 rm -rf "$folder/Logs/Test" || true
+          if [[ -d "$folder" ]]; then
+            size_kb=$(timeout -k 10 60 du -sk "$folder" | awk '{print $1}') || size_kb=""
+            if [[ "$size_kb" =~ ^[0-9]+$ ]] && (( size_kb > 15 * 1024 * 1024 )); then
+              echo "::notice title=Build folder reset::$folder had grown to $((size_kb / 1024 / 1024)) GB; the app tests build from scratch."
+              timeout -k 10 120 rm -rf "$folder" \
+                || echo "::warning title=Build folder not deleted::$folder is still there."
+            fi
+          fi
+          # An unwritable folder, or a file at its path, would fail the app tests and hold up Staging.
+          probe="$folder/.write-test-$GITHUB_RUN_ID"
+          if ! timeout -k 10 30 mkdir -p "$folder" || ! timeout -k 10 30 touch "$probe" \
+              || ! timeout -k 10 30 rm -f "$probe"; then
+            echo "::warning title=Build folder not reused::$folder can't be written; the app tests build in the checkout."
+            exit 0
+          fi
+          echo "App tests build in $folder"
+          echo "CI_DERIVED=$folder" >> "$GITHUB_ENV"
 
       # The Simulator boots while tools install, lint and the engine tests run, instead of inside the app tests, where
       # xcodebuild has stalled for minutes on it ("unable to connect … timed out after 120 seconds"). On GitHub's Macs
@@ -175,28 +228,62 @@ jobs:
         run: make lint
 
       - name: Engine tests
+        if: runner.environment == 'github-hosted'
         run: make test-engine
 
+      # On the Mac mini the engine and app tests step waits for it instead, after starting the engine tests.
       - name: Wait for the Simulator
-        if: env.SIM_UDID != ''
+        if: runner.environment == 'github-hosted' && env.SIM_UDID != ''
         continue-on-error: true
         timeout-minutes: 3
         run: |
           xcrun simctl bootstatus "$SIM_UDID" -b
           echo "SIM_READY=true" >> "$GITHUB_ENV"
 
-      # On the Mac mini, always the run's own Simulator, ready or not: a pick by name finds nothing there. And 25
-      # minutes there: a failing app test has hung xcodebuild on it for 18 minutes and more. 60 on GitHub's Macs is the
-      # job's own limit, so nothing changes there.
+      # Coverage is off in CI (COVERAGE=NO): nothing reads it there. On GitHub's Macs the job's own 60 minutes is the
+      # limit.
       - name: App tests
-        timeout-minutes: ${{ runner.environment == 'self-hosted' && 25 || 60 }}
-        env:
-          RUNNER_KIND: ${{ runner.environment }}
+        if: runner.environment == 'github-hosted'
         run: |
-          if [[ "$RUNNER_KIND" == self-hosted || "$SIM_READY" == true ]]; then
-            make test-app DESTINATION="platform=iOS Simulator,id=$SIM_UDID"
+          if [[ "$SIM_READY" == true ]]; then
+            make test-app DESTINATION="platform=iOS Simulator,id=$SIM_UDID" COVERAGE=NO
           else
-            make test-app
+            make test-app COVERAGE=NO
+          fi
+
+      # On the Mac mini the engine tests start first and run while the Simulator finishes booting and the app tests
+      # run, instead of waiting for both. They stay a child of this shell, so cancelling the run stops them too. The
+      # app tests use the run's own Simulator, ready or not: a pick by name finds nothing there. 25 minutes, for both:
+      # a failing app test has hung xcodebuild on it for 18 minutes and more.
+      - name: Engine and app tests
+        if: runner.environment == 'self-hosted'
+        timeout-minutes: 25
+        run: |
+          engine_log="$RUNNER_TEMP/engine-tests.log"
+          make test-engine > "$engine_log" 2>&1 &
+          engine_pid=$!
+          timeout -k 10 180 xcrun simctl bootstatus "$SIM_UDID" -b \
+            || echo "::warning title=Simulator not ready::$SIM_UDID didn't finish booting in 3 minutes; the app tests use it anyway."
+          app_args=(DESTINATION="platform=iOS Simulator,id=$SIM_UDID" COVERAGE=NO)
+          if [[ -n "${CI_DERIVED:-}" ]]; then
+            app_args+=(DERIVED="$CI_DERIVED")
+          fi
+          # Actions runs this with bash -e: the status is caught so the engine tests are still waited for and shown.
+          app_status=0
+          make test-app "${app_args[@]}" || app_status=$?
+          engine_status=0
+          wait "$engine_pid" || engine_status=$?
+          echo "::group::Engine tests"
+          cat "$engine_log"
+          echo "::endgroup::"
+          if (( engine_status != 0 )); then
+            echo "::error title=Engine tests failed::make test-engine exited with $engine_status; its output is in the Engine tests group."
+          fi
+          if (( app_status != 0 )); then
+            echo "::error title=App tests failed::make test-app exited with $app_status."
+          fi
+          if (( engine_status != 0 || app_status != 0 )); then
+            exit 1
           fi
 
       - name: Release build contains no demo data
@@ -210,7 +297,8 @@ jobs:
       - name: Closet replay check
         run: make test-replay
 
-      # The Mac mini keeps its disk between runs: delete this run's Simulator and the build folders.
+      # The Mac mini keeps its disk between runs: delete this run's Simulator and the build folders in the checkout
+      # (the app tests' folder outside it stays on purpose; see "Reuse the app tests' build folder").
       # Cleanup only, so it never fails the job; each command is time-limited so it can't hold the job up.
       - name: Clean up the Mac
         if: always() && runner.environment == 'self-hosted'
@@ -284,9 +372,13 @@ jobs:
         with:
           xcode-version: latest-stable
 
+      # deploy.sh needs only xcodegen and xcbeautify, and GitHub's Macs ship xcbeautify: the whole Brewfile took about
+      # half a minute more.
       - name: Install tools
         if: steps.signing.outputs.ready == 'true'
-        run: brew bundle --file=Brewfile
+        run: |
+          brew install xcodegen
+          command -v xcbeautify > /dev/null || brew install xcbeautify
 
       - name: Archive and upload to TestFlight
         if: steps.signing.outputs.ready == 'true'
@@ -326,9 +418,13 @@ jobs:
         with:
           xcode-version: latest-stable
 
+      # deploy.sh needs only xcodegen and xcbeautify, and GitHub's Macs ship xcbeautify: the whole Brewfile took about
+      # half a minute more.
       - name: Install tools
         if: steps.signing.outputs.ready == 'true'
-        run: brew bundle --file=Brewfile
+        run: |
+          brew install xcodegen
+          command -v xcbeautify > /dev/null || brew install xcbeautify
 
       - name: Archive and upload to TestFlight
         if: steps.signing.outputs.ready == 'true'
