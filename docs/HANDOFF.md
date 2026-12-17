@@ -16,10 +16,13 @@ _Last updated: 2026-12-17._
   `v1.0.2` (`bd0602a`). Only cut a release when Nadav asks.
 - **FitMe β** (the Staging build) goes to TestFlight on every push to `main` that starts a run, once the checks and
   the proxy's tests pass. Pushes that only touch `docs/**`, `.md`, `site/**` or `marketing/**` start no run; a newer
-  push cancels an older run before it uploads. The newest: build 217 (`19e9907`, brief 6), uploaded 2026-12-17 (run #217:
-  checks, proxy and Deploy Staging all passed).
+  push cancels an older run before it uploads. The newest: build 218 (`e7d2c93`, the CI speed-ups; the app is the same as
+  build 217, brief 6), uploaded 2026-12-17 (run #218: checks, proxy and Deploy Staging all passed).
 - **CI:** the repo is `Nadav-Krashin-Org/fitme` (public). Lint & test runs on the Mac mini's self-hosted runner
-  (user `ci-runner`), about 9 minutes; the deploy jobs still run on GitHub's `xcode-27` Macs.
+  (user `ci-runner`), about 7.5 minutes; the deploy jobs still run on GitHub's `xcode-27` Macs. Since `e7d2c93`
+  (2026-12-17) the engine and app tests run side by side there, the app tests' Debug build folder is kept between
+  runs (reset: bump `CACHE_GENERATION`), coverage is off in CI, and the deploy jobs install only xcodegen (and
+  xcbeautify if missing). Details: RELEASE_PROCESS.md, "The Mac mini runner".
 - **The proxy** (`server/claude-proxy`, a Cloudflare Worker) is deployed by hand, never by CI.
   - Staging: https://fitme-claude-proxy-staging.krashin23.workers.dev, version `3d9f6897` (brief 6), **try-on ON**.
     Deploy it with `npx wrangler deploy --env staging --var TRYON_ENABLED:true` to keep try-on on: a plain
@@ -60,18 +63,18 @@ month per phone, 40 a day on staging. Decisions: DECISIONS.md, the 2026-12-16 an
 - The App Attest fix ("Apple couldn't verify this iPhone" on some rows of a batch): on `main` and in FitMe β since
   2026-12-12, not confirmed on a real iPhone (it can't be tried in the Simulator). See history/2026-12.md,
   "Apple couldn't verify this iPhone (2026-12-12)".
+- On the Mac mini runner: that cancelling a run stops the background engine tests, and memory use with both test
+  suites at once (run #218 passed; nothing was measured).
 - Other `TodayModel` tests weren't audited for depending on today's date (one was fixed on 2026-12-17).
 - Why the builder ran on Fable on 2026-12-17 although its definition says `model: opus`. Start it with
   `model: "opus"` to be sure.
 
 ## Next steps
 
-1. **CI speed: Nadav approved "1 to 3 plus R1"** (2026-12-17, 14:05 Israel time), which is his yes for these
-   pipeline changes. Build them through the usual routine (plan with Codex, builder, review), using the audit's
-   numbers below: 1, run engine and app tests at the same time; 2, keep Debug build output between runs outside the
-   checkout, with `verify-release` still building fresh; 3, turn code coverage off in CI; R1, the deploy jobs
-   install only xcodegen. **Not R2:** the staging build and upload stay on GitHub's Macs.
-2. **Brief 6 on his phone** once build 217 is up.
+1. **CI speed, the warm run:** the first run with a kept build folder is the next code push after `e7d2c93`. Note
+   its "Engine and app tests" step (run #218, cold: 5.2 minutes; the builder measured about 35 s saved locally) and
+   check it says "App tests build in …/DerivedData-27B52-2.49.1-g1" with no warning.
+2. **Brief 6 on his phone** (build 217 or 218).
 3. **The ad** ([AD_PLAN.md](AD_PLAN.md)), last known 2026-12-12: his pick of music, a render at 1440x2560, a look on
    an iPhone in Reels and Stories, then budget and countries.
 4. Confirm the App Attest fix on a real iPhone, then decide with him whether it goes out as 1.0.3.
@@ -81,7 +84,7 @@ month per phone, 40 a day on staging. Decisions: DECISIONS.md, the 2026-12-16 an
 7. Not in the notes cleanup, waiting on his yes: hooks (block `.xcodeproj` edits, swiftformat on edit) and a CI
    check that `STAGING` stays where it's allowed (a pipeline change).
 
-## CI speed audit (2026-12-17, read-only, nothing changed)
+## CI speed audit (2026-12-17; items 1 to 3 and R1 built in `e7d2c93`, see DECISIONS.md)
 
 Medians from 9 runs on main on the Mac mini runner (49745447203 to 50026594768):
 - Lint & test 8.6 min (was 43.8 on GitHub's Macs): app tests 3.7, engine tests 2.5 (one test,

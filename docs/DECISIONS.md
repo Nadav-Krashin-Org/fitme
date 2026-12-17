@@ -5,6 +5,7 @@ entries (supersede them instead).
 
 ## Index
 
+- 2026-12-17: [CI speed-ups: tests side by side, a kept Debug build, no coverage, a lighter deploy install](#2026-12-17-ci-speed-ups-tests-side-by-side-a-kept-debug-build-no-coverage-a-lighter-deploy-install)
 - 2026-12-17: [A try-on with a wrong piece is shown; a hidden one stays with the outfit](#2026-12-17-a-try-on-with-a-wrong-piece-is-shown-a-hidden-one-stays-with-the-outfit)
 - 2026-12-17: [A refused try-on is explained and given back](#2026-12-17-a-refused-try-on-is-explained-and-given-back)
 - 2026-12-17: [Try-on as built: what the plan didn't settle](#2026-12-17-try-on-as-built-what-the-plan-didnt-settle)
@@ -138,6 +139,25 @@ entries (supersede them instead).
 - 2026-11-05: [Hybrid outfit engine (rules + scoring locally, LLM as judge)](#2026-11-05-hybrid-outfit-engine-rules--scoring-locally-llm-as-judge)
 - 2026-11-05: [Packing as optimization, not a merged list](#2026-11-05-packing-as-optimization-not-a-merged-list)
 - 2026-11-05: [Personal tool, native iOS, local-first](#2026-11-05-personal-tool-native-ios-local-first)
+
+---
+
+### 2026-12-17: CI speed-ups: tests side by side, a kept Debug build, no coverage, a lighter deploy install
+
+- **Decision:** from the CI speed audit, Nadav picked "1 to 3 plus R1" (2026-12-17, 14:05 Israel time). On the Mac
+  mini the engine tests start in the background before the Simulator wait and run alongside the app tests, in one
+  step. The app tests' Debug DerivedData stays between runs in ci-runner's `~/Library/Caches/FitMe-CI`, in a folder
+  named for the Xcode build, the xcodegen version and `CACHE_GENERATION`; `verify-release` and the Mac tools still
+  build in the checkout, fresh. Coverage is off in CI (`COVERAGE=NO`; local `make test` still collects it). The
+  deploy jobs install xcodegen, and xcbeautify only if missing (deploy.sh pipes into it), not the Brewfile.
+- **Why:** checks were about 8.6 minutes and a β build about 16.5 after a push. Run #218 against #217: the tests
+  5.2 minutes side by side (cold build folder) against 6.3 one after the other, checks 7.6 against 8.8, the deploy
+  install 7 s against 44 s, 12.8 minutes from push to upload against 21.4 (most of that difference was GitHub's
+  queue and a faster archive on its Mac, not this change).
+- **Rejected:** R2, Deploy Staging on the Mac mini (signing and the App Store Connect key would reach a development
+  Mac); running the tests side by side on GitHub's Macs too (tags and pull requests keep today's steps).
+- **Consequences:** stale build state is possible; the reset is a bump of `CACHE_GENERATION` in a commit. A build
+  folder that can't be written falls back to the checkout with a warning.
 
 ---
 
