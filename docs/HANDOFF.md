@@ -128,9 +128,12 @@ Try-on as built".
 - **On `main`:** the proxy route `/v1/tryon` (`30c9fd1`), off until `TRYON_ENABLED` is set; the app's services and
   the staging runner (`312c577`); try-on's own permission, the photo screen and the Settings switch (`8de0653`);
   "See it on me" on the outfit screen, the kept last picture per outfit, and the store of unfinished attempts
-  (batch 3b, this session's last commit).
-- **Where it shows:** FitMe β only (`AppEnvironment.offersTryOn`), and only with try-on's own permission. The
-  proxy route is off on staging and production; staging was turned on only for the 16-try-on run.
+  (`c00f571`).
+- **Where it shows:** FitMe β only (`AppEnvironment.offersTryOn`), and only with try-on's own permission.
+- **Staging is ON since 2026-12-17 07:05 UTC** for Nadav's check on his phone (his "Turn it on"): version
+  `e0dacc4b`, deployed by hand with `--var TRYON_ENABLED:true`, cap 40 a day and 30 a month per phone. FitMe β
+  build 213 (`c00f571`) is the first with the button. Turn it back off after his check (`npm run deploy:staging`
+  restores the committed "false"), and any staging deploy turns it off. Production is off.
 - **Staging run (2026-12-16):** 16 real try-ons, $1.17 by `make usage ENV=staging`, inside Nadav's $3: 13 shown,
   3 refused by Claude for a piece drawn wrong. Results and pictures stay outside the repo in
   `~/FitMe-tryon-test/staging/`.
