@@ -24,7 +24,7 @@ _Last updated: 2026-12-17._
   runs (reset: bump `CACHE_GENERATION`), coverage is off in CI, and the deploy jobs install only xcodegen (and
   xcbeautify if missing). Details: RELEASE_PROCESS.md, "The Mac mini runner".
 - **The proxy** (`server/claude-proxy`, a Cloudflare Worker) is deployed by hand, never by CI.
-  - Staging: https://fitme-claude-proxy-staging.krashin23.workers.dev, version `57788de4 (batch 3, fit-aware; try-on on)` (main's proxy, redeployed after the fit test), **try-on ON**.
+  - Staging: https://fitme-claude-proxy-staging.krashin23.workers.dev, version `57788de4` (batch 3's proxy, b04b841, fit-aware), **try-on ON**.
     Deploy it with `npx wrangler deploy --env staging --var TRYON_ENABLED:true` to keep try-on on: a plain
     `npm run deploy:staging` turns it off. Check with `curl -X POST …/v1/tryon`: 400 means on, 404 off.
   - Production: https://fitme-claude-proxy.krashin23.workers.dev, version `b67a8fbe`, try-on off, and without the
