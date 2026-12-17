@@ -78,6 +78,8 @@ struct TryOnModelFixture {
     let activity = FakeAppActivity()
     /// The app's one store of attempts: every model of a test shares it, as every outfit screen does.
     let attempts = TryOnAttempts()
+    /// The app's one record of outfits with a try-on on its way: shared the same way.
+    let inFlight = TryOnInFlight()
     let faces = FaceCheck()
 
     init(claude: AIConsent = .allowed, tryOn: AIConsent = .allowed, photo: Bool = true) throws {
@@ -122,7 +124,8 @@ struct TryOnModelFixture {
         _ service: ScriptedTryOn,
         keptRead: @escaping TryOnModel.KeptRead = TryOnKeptRead.onDisk,
         pause: @escaping @Sendable () async throws -> Void = {},
-        now: Date = .now
+        now: Date = .now,
+        inFlight: TryOnInFlight? = nil
     ) async -> TryOnModel {
         let model = TryOnModel(
             renderer: service,
@@ -131,6 +134,7 @@ struct TryOnModelFixture {
             activity: activity,
             isFaceFree: faces.isFaceFree,
             attempts: attempts,
+            inFlight: inFlight ?? self.inFlight,
             keptRead: keptRead,
             pause: pause,
             now: { now },

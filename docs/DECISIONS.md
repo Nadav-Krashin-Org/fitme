@@ -5,6 +5,7 @@ entries (supersede them instead).
 
 ## Index
 
+- 2026-12-17: ["See it on me" as a small button under the collage, one try-on per outfit, zoom and Save to Photos](#2026-12-17-see-it-on-me-as-a-small-button-under-the-collage-one-try-on-per-outfit-zoom-and-save-to-photos)
 - 2026-12-17: [CI speed-ups: tests side by side, a kept Debug build, no coverage, a lighter deploy install](#2026-12-17-ci-speed-ups-tests-side-by-side-a-kept-debug-build-no-coverage-a-lighter-deploy-install)
 - 2026-12-17: [A try-on with a wrong piece is shown; a hidden one stays with the outfit](#2026-12-17-a-try-on-with-a-wrong-piece-is-shown-a-hidden-one-stays-with-the-outfit)
 - 2026-12-17: [A refused try-on is explained and given back](#2026-12-17-a-refused-try-on-is-explained-and-given-back)
@@ -139,6 +140,38 @@ entries (supersede them instead).
 - 2026-11-05: [Hybrid outfit engine (rules + scoring locally, LLM as judge)](#2026-11-05-hybrid-outfit-engine-rules--scoring-locally-llm-as-judge)
 - 2026-11-05: [Packing as optimization, not a merged list](#2026-11-05-packing-as-optimization-not-a-merged-list)
 - 2026-11-05: [Personal tool, native iOS, local-first](#2026-11-05-personal-tool-native-ios-local-first)
+
+---
+
+### 2026-12-17: "See it on me" as a small button under the collage, one try-on per outfit, zoom and Save to Photos
+
+- **Decision:** from Nadav's three points on try-on (2026-12-17): "I dont like the see it on me button at the
+  footer, it should be near the collage"; "When i press see it on me, and then exist the outfit and come back, it
+  just looks normal like it wasnt pressed … until then the user can press again"; "The picture of the user with the
+  outfit doesnt allow to zoom in, and i would also like to be able to save it to gallery".
+  - "See it on me" is a small capsule with a sparkle, right-aligned in its own row directly under the collage,
+    never over it, and the wait, the picture or the failure take that row's place. The feet note shares the row (it
+    stacks above the button when they don't fit side by side). Built first as a full-width button under the collage
+    (Nadav: "I dont like the long button, it should be an icon or a smaller button"), then as a capsule on the
+    collage's corner (Nadav: "The capsule seems like it hides some dress items so make sure it doesnt"). This
+    supersedes "pinned at the bottom of the outfit screen" in "A refused try-on is explained and given back".
+  - One try-on per outfit in the whole app (`TryOnInFlight`), held from the tap to its end. Another screen of that
+    outfit, or the outfit opened again, shows the wait and no capsule; a tap there sends nothing and asks nothing.
+    It reads what's kept when the try-on ends.
+  - A try-on whose ask has gone out goes on after its screen closes: it keeps asking the same attempt, keeps the
+    picture or the refusal and sends the receipt. This replaces "nothing is asked once the screen is closed". Closing
+    before anything is sent still stops it and sends nothing.
+  - Tapped, the picture opens a viewer of its own (`TryOnViewer`; `PhotoViewer` is unchanged): pinch from fit to 4x,
+    double tap to 2.5x, and "Save to Photos" with add-only access (`NSPhotoLibraryAddUsageDescription`: "FitMe saves
+    a try-on picture to your photo library when you tap Save to Photos. It never sees the photos already there.").
+    The picture's own bytes are saved. Denied gives an alert with Open Settings.
+- **Why:** a closed screen used to stop asking, so a picture the proxy had already drawn and counted arrived only
+  on the next tap, and the button was back meanwhile. The proxy counts an attempt once however often it's asked, so
+  going on costs nothing more.
+- **Rejected:** the footer, a full-width button under the collage and a capsule over the collage's corner (Nadav);
+  reusing `PhotoViewer` (it is shared and has no save).
+- **Consequences:** the reservation lives in memory only; after the app is killed the outfit offers the button
+  again, and Try again picks up the held attempt as before.
 
 ---
 

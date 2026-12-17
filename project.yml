@@ -67,6 +67,9 @@ targets:
           FitMe uses the camera to photograph your clothes and add them to your closet, or a piece in a shop to see how
           it goes with them, and to take a photo of you in an outfit: to keep with what you wore, or to send to the
           stylist chat when you attach it there.
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: >-
+          FitMe saves a try-on picture to your photo library when you tap Save to Photos. It never sees the photos
+          already there.
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: >-
           FitMe reads today's event titles on your iPhone to suggest what to dress for. They never leave the device.
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor

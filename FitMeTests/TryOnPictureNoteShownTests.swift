@@ -92,50 +92,39 @@ struct TryOnPictureNoteShownTests {
         #expect(reopened.state == .picture(TryOnModelFixture.drawn.image, remaining: nil))
     }
 
-    /// The second screen's ask is answered "gone" because the first kept the picture: it shows that picture, note
-    /// and all.
+    /// The outfit opened again while the first screen's ask is out: it waits and sends nothing, then shows the
+    /// picture the first kept, note and all. (Before, the second asked too and was answered "gone".)
     @Test func thePictureAnotherScreenKeptComesWithItsNote() async throws {
         let stage = stage
         let box = TryOnModelBox()
-        let secondAsked = AsyncStream<Void>.makeStream()
-        let receipted = AsyncStream<Void>.makeStream()
-        let service = stage.service(
-            [.picture(wrongFirst), .failure(.gone)],
-            beforeAnswer: { @MainActor ask in
-                guard ask == 1, let service = box.service else {
-                    secondAsked.continuation.finish()
-                    for await _ in receipted.stream {
-                        break
-                    }
-                    return
-                }
-                box.model?.close()
-                let reopened = await stage.model(service)
-                box.reopened = reopened
-                box.reading = Task { await reopened.seeItOnMe() }
-                for await _ in secondAsked.stream {
-                    break
-                }
-            },
-            atReceipt: { receipted.continuation.finish() }
-        )
+        let service = stage.service([.picture(wrongFirst)], beforeAnswer: { @MainActor _ in
+            guard let service = box.service else { return }
+            box.model?.close()
+            let reopened = await stage.model(service)
+            await reopened.seeItOnMe()
+            box.seen.append(reopened.state)
+            box.reopened = reopened
+        })
         box.service = service
         let model = await stage.model(service)
         box.model = model
 
         let task = try #require(model.run { await $0.seeItOnMe() })
         await task.value
-        await box.reading?.value
+        let reopened = try #require(box.reopened)
+        await reopened.show(stage.inputs)
 
-        #expect(await service.asked.count == 2)
-        #expect(box.reopened?.state == .picture(wrongFirst.image, remaining: nil, note: note))
+        #expect(box.seen == [.waiting])
+        #expect(await service.asked.count == 1)
+        #expect(reopened.state == .picture(wrongFirst.image, remaining: nil, note: note))
     }
 
     /// The count and "Try again" on the picture behave as on any picture.
     @Test func aPictureWithANoteSendsAsAnyPicture() {
         let image = TryOnModelFixture.drawn.image
-        #expect(TryOnBar.sends(.picture(image, remaining: 3, note: note)))
-        #expect(!TryOnBar.sends(.picture(image, remaining: 0, note: note)))
-        #expect(TryOnBar.note(for: .picture(image, remaining: 3, note: note), guessesShoes: true) == TryOnBar.feetNote)
+        #expect(TryOnSection.sends(.picture(image, remaining: 3, note: note)))
+        #expect(!TryOnSection.sends(.picture(image, remaining: 0, note: note)))
+        #expect(TryOnSection.note(for: .picture(image, remaining: 3, note: note), guessesShoes: true) == TryOnSection
+            .feetNote)
     }
 }

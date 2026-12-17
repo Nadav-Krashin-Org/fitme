@@ -103,13 +103,15 @@ struct TryOnKeptRefusalTests {
 
     /// The screen closed on a try-on, a piece got a new picture and a try-on of it was kept; then the first one's
     /// refusal came. It's of pictures no longer shown: the newer picture stays, and the refusal isn't kept.
+    /// In the app the outfit's reservation (`TryOnInFlight`) keeps a second try-on of it from starting during the
+    /// wait; the other screen here has a record of its own, so this checks the model's own guard behind that.
     @Test func aLateRefusalLeavesAPictureOfOtherPictures() async throws {
         let stage = stage
         let (drawn, otherPictures) = (drawn, otherPictures)
         let box = TryOnModelBox()
         let service = stage.service([.failure(someoneElse)], beforeAnswer: { @MainActor _ in
             box.model?.close()
-            let other = await stage.model(stage.service([.picture(drawn)]))
+            let other = await stage.model(stage.service([.picture(drawn)]), inFlight: TryOnInFlight())
             await other.show(TryOnInputs(outfit: stage.outfit, pictures: otherPictures))
             await other.seeItOnMe()
         })
@@ -162,13 +164,14 @@ struct TryOnKeptRefusalTests {
 
     /// The screen closed on a try-on, the outfit was opened again and tried on, and its picture kept; then the first
     /// one's refusal came. The picture is the newer.
+    /// As above: the reservation keeps this from the app, and this checks the guard behind it.
     @Test func aPictureKeptDuringTheWaitSurvivesALateRefusal() async throws {
         let stage = stage
         let drawn = drawn
         let box = TryOnModelBox()
         let service = stage.service([.failure(someoneElse)], beforeAnswer: { @MainActor _ in
             box.model?.close()
-            await stage.model(stage.service([.picture(drawn)])).seeItOnMe()
+            await stage.model(stage.service([.picture(drawn)]), inFlight: TryOnInFlight()).seeItOnMe()
         })
         let model = await stage.model(service)
         box.model = model

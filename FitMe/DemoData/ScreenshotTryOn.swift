@@ -2,7 +2,8 @@
 import UIKit
 
 /// Try-ons for looking at "See it on me" in the Simulator, with no network and no photo of anyone: started with
-/// `-FitMeScreenshots -FitMeTryOn <outcome>`, it answers every try-on with that outcome after two seconds.
+/// `-FitMeScreenshots -FitMeTryOn <outcome>`, it answers every try-on with that outcome after two seconds (twelve for
+/// `slowPicture`).
 struct ScreenshotTryOn: TryOnRendering {
     enum Outcome: String, Sendable {
         case picture, monthUsed, busyToday, noConnection
@@ -19,6 +20,9 @@ struct ScreenshotTryOn: TryOnRendering {
         case differentPerson
         /// Still being made, every time it's asked.
         case slow
+        /// A picture, after about twelve seconds instead of two: long enough to close the outfit during the wait and
+        /// open it again.
+        case slowPicture
         /// Try-on allowed, and no photo of the user yet.
         case noPhoto
     }
@@ -37,9 +41,9 @@ struct ScreenshotTryOn: TryOnRendering {
 
     func render(_: TryOnAttempt, sending: @escaping @Sendable () throws -> Void) async throws -> TryOnPicture {
         try sending()
-        try await Task.sleep(for: .seconds(2))
+        try await Task.sleep(for: .seconds(outcome == .slowPicture ? 12 : 2))
         switch outcome {
-        case .picture, .noPhoto, .feetCutOff:
+        case .picture, .noPhoto, .feetCutOff, .slowPicture:
             return TryOnPicture(image: Self.figure(), problems: [], remaining: 27)
         case .lastOne:
             return TryOnPicture(image: Self.figure(), problems: [], remaining: 0)

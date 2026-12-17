@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The try-on's picture in the page: across it above the pieces, in no card, up to about 70% of the screen tall,
+/// The try-on's picture in the page: across it under the collage, in no card, up to about 70% of the screen tall,
 /// with what's left of the month and "Try again" on its corners.
 struct TryOnInPage: View {
     let picture: Data

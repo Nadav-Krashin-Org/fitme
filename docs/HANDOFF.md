@@ -24,7 +24,7 @@ _Last updated: 2026-12-17._
   runs (reset: bump `CACHE_GENERATION`), coverage is off in CI, and the deploy jobs install only xcodegen (and
   xcbeautify if missing). Details: RELEASE_PROCESS.md, "The Mac mini runner".
 - **The proxy** (`server/claude-proxy`, a Cloudflare Worker) is deployed by hand, never by CI.
-  - Staging: https://fitme-claude-proxy-staging.krashin23.workers.dev, version `3d9f6897` (brief 6), **try-on ON**.
+  - Staging: https://fitme-claude-proxy-staging.krashin23.workers.dev, version `fe49b7ce` (main's proxy, redeployed after the fit test), **try-on ON**.
     Deploy it with `npx wrangler deploy --env staging --var TRYON_ENABLED:true` to keep try-on on: a plain
     `npm run deploy:staging` turns it off. Check with `curl -X POST …/v1/tryon`: 400 means on, 404 off.
   - Production: https://fitme-claude-proxy.krashin23.workers.dev, version `b67a8fbe`, try-on off, and without the
@@ -57,6 +57,8 @@ month per phone, 40 a day on staging. Decisions: DECISIONS.md, the 2026-12-16 an
 
 ## Not verified yet
 
+- Save to Photos on a real iPhone. Known and older than this batch: on reopening an outfit with a kept picture,
+  "See it on me" can show for a moment before the picture is read (Codex, 2026-12-17, low).
 - Brief 6 on Nadav's phone (the note line, a hidden try-on surviving a
   reopen).
 - The try-on screens on a small iPhone; VoiceOver on the picture.
@@ -71,17 +73,23 @@ month per phone, 40 a day on staging. Decisions: DECISIONS.md, the 2026-12-16 an
 
 ## Next steps
 
-1. **CI speed, the warm run:** the first run with a kept build folder is the next code push after `e7d2c93`. Note
+1. **Batch 3 (Nadav, 2026-12-17), brief ready, next for the builder:** send each piece's fit with a try-on (the
+   staging test drew oversized visibly looser; see DECISIONS when built), the outfit screen opened from Saved, Worn
+   or chat refreshing a piece's tags after an edit, and the studio note not telling a piece with a studio photo to
+   "make" one. Then deploy staging. Production's proxy must be deployed before any build sends fit to it.
+2. **AI quotas in Settings: planned, not built** (Codex-reviewed). Needs a signed read on the proxy (`/v1/usage`),
+   a production deploy (his yes) and his answer on whether the screen may reach the proxy with AI not allowed.
+3. **CI speed, the warm run:** the first run with a kept build folder is the next code push after `e7d2c93`. Note
    its "Engine and app tests" step (run #218, cold: 5.2 minutes; the builder measured about 35 s saved locally) and
    check it says "App tests build in …/DerivedData-27B52-2.49.1-g1" with no warning.
-2. **Brief 6 on his phone** (build 217 or 218).
-3. **The ad** ([AD_PLAN.md](AD_PLAN.md)), last known 2026-12-12: his pick of music, a render at 1440x2560, a look on
+4. **Brief 6 on his phone** (build 217 or 218).
+5. **The ad** ([AD_PLAN.md](AD_PLAN.md)), last known 2026-12-12: his pick of music, a render at 1440x2560, a look on
    an iPhone in Reels and Stories, then budget and countries.
-4. Confirm the App Attest fix on a real iPhone, then decide with him whether it goes out as 1.0.3.
-5. Colors for worn pieces that have no studio photo, and shoes photographed from above.
-6. Small: `StudioAttemptTests` line 229 uses `#require` where `#expect` would do; a stray `FitMe 2.xcodeproj` in the
+6. Confirm the App Attest fix on a real iPhone, then decide with him whether it goes out as 1.0.3.
+7. Colors for worn pieces that have no studio photo, and shoes photographed from above.
+8. Small: `StudioAttemptTests` line 229 uses `#require` where `#expect` would do; a stray `FitMe 2.xcodeproj` in the
    folder (untracked; ask before deleting); the EU trader status in App Store Connect is Nadav's.
-7. Not in the notes cleanup, waiting on his yes: hooks (block `.xcodeproj` edits, swiftformat on edit) and a CI
+9. Not in the notes cleanup, waiting on his yes: hooks (block `.xcodeproj` edits, swiftformat on edit) and a CI
    check that `STAGING` stays where it's allowed (a pipeline change).
 
 ## CI speed audit (2026-12-17; items 1 to 3 and R1 built in `e7d2c93`, see DECISIONS.md)

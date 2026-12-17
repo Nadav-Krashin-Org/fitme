@@ -80,6 +80,15 @@ struct OutfitDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     OutfitLook(outfit: outfit, image: { recordsByID[$0]?.cutout }, height: 280)
+                    if let tryOn {
+                        // Right under the collage and never over it, so no piece is hidden: "See it on me", then the
+                        // wait, the picture or the failure in its place.
+                        TryOnSection(
+                            model: tryOn,
+                            room: CGSize(width: room.width - 2 * Theme.gutter, height: room.height),
+                            close: { dismiss() }
+                        )
+                    }
                     VStack(alignment: .leading, spacing: 8) {
                         if let occasion {
                             Badge(text: occasion.title, tint: Theme.tint(for: occasion))
@@ -105,14 +114,6 @@ struct OutfitDetailView: View {
                                 .foregroundStyle(Theme.ink)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                    }
-                    if let tryOn {
-                        // Above the pieces: under eight rows of them nobody finds it.
-                        TryOnSection(
-                            model: tryOn,
-                            room: CGSize(width: room.width - 2 * Theme.gutter, height: room.height),
-                            close: { dismiss() }
-                        )
                     }
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(outfit.wearingOrder) { item in
@@ -179,12 +180,14 @@ struct OutfitDetailView: View {
                     consent: consent,
                     activity: dependencies.appActivity,
                     isFaceFree: dependencies.tryOnFaceCheck,
-                    attempts: dependencies.tryOnAttempts
+                    attempts: dependencies.tryOnAttempts,
+                    inFlight: dependencies.tryOnInFlight
                 )
             }
         }
         // On the whole screen, not the section: looking at a piece pushes over the section without closing the
-        // outfit, and a try-on on its way must survive that. Closed, nothing more is asked.
+        // outfit, and a try-on on its way must survive that. Closed, a try-on that has sent nothing yet is stopped;
+        // one already sent goes on to its end (`TryOnModel.close`).
         .onDisappear { tryOn?.close() }
     }
 

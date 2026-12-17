@@ -4,38 +4,11 @@ import Observation
 import os
 
 /// "See it on me" on an outfit: asks for the try-on, waits for it, keeps the picture and says plainly why there is
-/// none. One try-on at a time; nothing is asked once the screen is closed.
+/// none. One try-on at a time per outfit in the whole app (`TryOnInFlight`): another screen of an outfit whose
+/// try-on is on its way shows the wait. A try-on whose ask has gone out goes on to its end after the screen closes.
 @MainActor
 @Observable
 final class TryOnModel {
-    /// Reads the picture kept for an outfit; nil when it was last read for the very same thing. Injected so a test
-    /// can hold a read back.
-    typealias KeptRead = @Sendable (TryOnInputs, BodyPhoto, TryOnKeptRead.Asked?) async -> TryOnKeptRead?
-
-    enum State: Equatable {
-        /// The button.
-        case offer
-        case waiting
-        /// The picture, with how many try-ons are left this month when the reply said (a kept one has no count), and
-        /// the line under it when the check found a piece drawn wrong or left out (`TryOnPictureNote`).
-        case picture(Data, remaining: Int?, note: String? = nil)
-        case failed(TryOnFailure)
-    }
-
-    /// How many try-ons a phone has a month (`TRYON_MONTHLY` on the proxy), as the screen says it.
-    nonisolated static let monthly = 30
-
-    /// Whether "Try again" is offered, on a picture or in a failure's card. Not once the month's try-ons are used:
-    /// it could only end in "This month's try-ons are used". Without a count (a kept picture, or an answer that
-    /// didn't say) it is; the proxy says if the month is used.
-    nonisolated static func offersTryAgain(remaining: Int?) -> Bool {
-        remaining != 0
-    }
-
-    /// How many times one attempt is asked while the proxy says it's still being made, and the wait between asks.
-    nonisolated static let mostAsks = 8
-    nonisolated static let betweenAsks = Duration.seconds(3)
-
     private(set) var state: State = .offer
     /// Try-on's own question is up.
     private(set) var isAskingPermission = false
@@ -52,6 +25,7 @@ final class TryOnModel {
     private let locale: Locale
 
     private let attempts: TryOnAttempts
+    private let inFlight: TryOnInFlight
     private let keptRead: KeptRead
 
     private var inputs: TryOnInputs?
@@ -67,14 +41,16 @@ final class TryOnModel {
     private var keptWhenAsked: String?
     private var isBusy = false
     private var task: Task<Void, Never>?
-    /// The ask on its way, and whether it has gone out.
+    /// The try-on's first ask while it's on its way, and whether it has gone out: what closing the screen can still
+    /// stop. Later asks are of an attempt already sent, so closing never stops them.
     private var going: (departure: TryOnDeparture, task: Task<Bool, Never>)?
     /// Counts closings, and what the count was when the try-on on its way started: once they differ the screen is
-    /// gone. An ask already sent runs in a task of its own, where the screen's cancellation can't be seen.
+    /// gone. The asks run in a task of their own, where the screen's cancellation can't be seen.
     private var closings = 0
     private var startedAt = 0
 
-    /// The screen closed on the try-on that's on its way: nothing more is asked and the screen isn't touched.
+    /// The screen closed on the try-on that's on its way: the screen isn't touched, and nothing is sent if nothing
+    /// has been yet.
     private var isCalledOff: Bool {
         closings != startedAt
     }
@@ -86,6 +62,7 @@ final class TryOnModel {
         activity: any AppActivity,
         isFaceFree: @escaping @Sendable (Data) async -> Bool,
         attempts: TryOnAttempts,
+        inFlight: TryOnInFlight,
         keptRead: @escaping KeptRead = TryOnKeptRead.onDisk,
         pause: @escaping @Sendable () async throws -> Void = { try await Task.sleep(for: TryOnModel.betweenAsks) },
         now: @escaping @Sendable () -> Date = { .now },
@@ -97,6 +74,7 @@ final class TryOnModel {
         self.activity = activity
         self.isFaceFree = isFaceFree
         self.attempts = attempts
+        self.inFlight = inFlight
         self.keptRead = keptRead
         self.pause = pause
         self.now = now
@@ -129,12 +107,15 @@ final class TryOnModel {
         return started
     }
 
-    /// The outfit screen closed: no wait is left showing and nothing new is asked. An ask that hasn't gone out yet
-    /// (it's being signed, or waiting for the app to come to the foreground) is stopped. One already sent is let
-    /// finish, since the proxy draws and counts its picture either way: the picture is kept and the proxy told, so
-    /// opening the outfit again shows it instead of paying for another.
+    /// The outfit screen closed: no wait is left showing. A try-on with nothing sent yet (it's being prepared,
+    /// signed, or waiting for the app to come to the foreground) is stopped and sends nothing. One whose ask has gone
+    /// out goes on to its end, since the proxy draws and counts its picture either way: it asks the same attempt
+    /// while the picture is still being made (which the proxy counts once), keeps the picture and tells the proxy,
+    /// so opening the outfit again shows it instead of paying for another.
     func close() {
         closings += 1
+        // A read of the kept picture still on its way is about a screen that's gone: it's discarded when it ends.
+        showing += 1
         task?.cancel()
         if let going, going.departure.callOff() {
             going.task.cancel()
@@ -144,21 +125,35 @@ final class TryOnModel {
         }
     }
 
-    /// The outfit shown now, or the same again when the screen comes back into view. Shows the picture kept for it, or
-    /// the refusal, or the button. Unchanged input is skipped, and a try-on on its way keeps the screen until it ends.
+    /// The outfit shown now, or the same again when the screen comes back into view or another screen's try-on of it
+    /// starts or ends. Shows the picture kept for it, or the refusal, or the button; the wait while another screen's
+    /// try-on of the outfit is on its way. Unchanged input is skipped, and this screen's own try-on keeps the screen
+    /// until it ends.
     func show(_ shown: TryOnInputs) async {
         inputs = shown
         showing += 1
         let mine = showing
-        // A spinner with no try-on behind it (its picture was for an outfit no longer shown) is replaced even when
-        // this outfit was read before: that read came during the try-on and changed nothing on screen.
+        if !isBusy, isOnItsWay(shown) {
+            state = .waiting
+            return
+        }
+        // A spinner with no try-on of this screen's behind it is replaced even when this outfit was read before: it
+        // waited for another screen's try-on, which has just ended, or its picture was for an outfit no longer
+        // shown. Either way the read it had came before the picture. This screen's own picture or failure isn't
+        // re-read, so the count and the live card stay.
         let last = state == .waiting && !isBusy ? nil : lastRead
         // The photo's revision, the key and the picture are all read off the main actor: none waits on the lock here.
         guard let read = await keptRead(shown, photo, last), mine == showing else { return }
         took(read)
         if !isBusy {
-            state = state(for: read, pieces: shown.pieceNames)
+            state = isOnItsWay(shown) ? .waiting : state(for: read, pieces: shown.pieceNames)
         }
+    }
+
+    /// A try-on of the outfit is on its way, this screen's or another's (`TryOnInFlight`). The screen reads again
+    /// when it starts and ends (`TryOnHost`): while it's another's, this screen waits and its tap sends nothing.
+    func isOnItsWay(_ shown: TryOnInputs) -> Bool {
+        inFlight.isReserved(shown.outfit.compositionID)
     }
 
     /// "See it on me" and "Try again". An attempt for this very outfit and these pictures that ended unclearly is
@@ -166,16 +161,24 @@ final class TryOnModel {
     func seeItOnMe() async {
         // Closed before this even started: the tap is dropped.
         guard !isBusy, !Task.isCancelled else { return }
+        // Another screen's try-on of the outfit is on its way: nothing could be sent, so not even the question is
+        // asked. Read only; the outfit is reserved below.
+        if let inputs, isOnItsWay(inputs) {
+            return
+        }
         guard consent.tryOnMaySend else {
             isAskingPermission = true
             return
         }
+        // Taken before anything is awaited, so two taps on two screens of the outfit can't both start one. Another
+        // screen's try-on of it is on its way: this screen shows its wait, and the tap sends nothing.
+        guard let outfit = inputs?.outfit.compositionID, inFlight.reserve(outfit) else { return }
+        defer { inFlight.release(outfit) }
         isBusy = true
         startedAt = closings
         // Held until the picture is kept and the proxy told, so leaving the app during the wait doesn't cut the
         // request off and end in "No connection".
         let hold = BackgroundHold(activity, name: "Try-on")
-        let outfit = inputs?.outfit.compositionID
         await start()
         hold.end()
         isBusy = false
@@ -184,10 +187,17 @@ final class TryOnModel {
             if state == .waiting {
                 state = .offer
             }
-        } else if outfit != inputs?.outfit.compositionID {
-            // Another outfit is on screen than the one this was for: show what there is for that one. The same
+        } else if let shown = inputs, outfit != shown.outfit.compositionID {
+            // Another outfit is on screen than the one this was for: show what there is for that one, or the wait
+            // when another screen's try-on of it is on its way (its end makes the screen read again). The same
             // outfit with a new picture of a piece keeps what just arrived.
-            await showKept()
+            if isOnItsWay(shown) {
+                // A read started before is of the time before the other's picture: it's discarded when it ends.
+                showing += 1
+                state = .waiting
+            } else {
+                await showKept()
+            }
         }
     }
 
@@ -224,21 +234,27 @@ final class TryOnModel {
         attempts.dropAll(butOf: prepared.attempt.request.personRevision)
         TryOnKept(photo: photo).forgetRefusal(outfit: prepared.outfit, key: prepared.key)
         keptWhenAsked = await Self.mark(of: prepared.outfit, in: photo)
-        await ask(attempts.attempt(outfit: prepared.outfit, key: prepared.key) ?? prepared, known: known)
+        let attempt = attempts.attempt(outfit: prepared.outfit, key: prepared.key) ?? prepared
+        // In a task of its own, which closing the screen doesn't cancel: once an ask has gone out, the pauses between
+        // asks and the asks after them go on to the end. Before that, closing stops the ask itself (`close`).
+        await Task { await self.ask(attempt, known: known) }.value
     }
 
     /// `known` is the kept picture this screen had seen when the button was pressed.
     private func ask(_ prepared: TryOnPrepared, known: Data?) async {
         attempts.hold(prepared)
         for asked in 1 ... Self.mostAsks {
-            // Before each send: the outfit's other screen (closed mid-wait, its ask still finishing) may have kept
-            // the picture and told the proxy. Asking then is answered "gone", or pays for a second picture.
-            guard await !showsKept(for: prepared, otherThan: known), !isCalledOff else { return }
+            // Before each send: another screen of the outfit may have kept the picture and told the proxy (its
+            // try-on ended before this one began). Asking then is answered "gone", or pays for a second picture.
+            guard await !showsKept(for: prepared, otherThan: known) else { return }
+            // Closed before the first ask: nothing has been sent, so nothing is. Later asks are of an attempt
+            // already sent, which the proxy counts once however often it's asked.
+            guard asked > 1 || !isCalledOff else { return }
             // A task of its own, not a child: closing the screen cancels this one, and a request that's been sent
             // must still be read, its picture kept and the proxy told. The proxy counts it either way.
             let departure = TryOnDeparture()
             let inner = Task { await self.askOnce(prepared, known: known, departure: departure) }
-            going = (departure, inner)
+            going = asked == 1 ? (departure, inner) : nil
             let stillMaking = await inner.value
             going = nil
             guard stillMaking else { return }
@@ -270,14 +286,9 @@ final class TryOnModel {
         return false
     }
 
-    /// False when the wait was called off.
+    /// False when the wait was cut short: it's then not asked again.
     private func waited() async -> Bool {
-        do {
-            try await pause()
-        } catch {
-            return false
-        }
-        return !isCalledOff
+        await (try? pause()) != nil
     }
 
     /// Kept, then shown, then the proxy told. Kept first, with what the check found, under what it was drawn from,
@@ -419,10 +430,15 @@ final class TryOnModel {
         }
         return read.refusal.map { .failed(TryOnFailure($0.error, now: now(), locale: locale)) } ?? .offer
     }
+}
 
-    /// A kept picture as shown, with no count. `pieces` are those of a request with the key it was kept under, in the
-    /// same wearing order: the findings number them.
-    private static func picture(_ kept: TryOnKept.Picture, pieces: [TryOnPieceName]) -> State {
-        .picture(kept.image, remaining: nil, note: TryOnPictureNote.text(kept.findings, pieces: pieces))
+extension TryOnModel {
+    /// Whether "See it on me" shows under the collage: while there's a try-on to offer (`TryOnSection.showsButton`)
+    /// and the outfit isn't reserved by another screen's try-on. The reservation is checked here too because the
+    /// state is still `.offer` until the screen reads again (a screen just opened, or one already open as another's
+    /// try-on starts). Not before the first read either: the outfit may have a kept picture.
+    var offersButton: Bool {
+        guard let inputs, TryOnSection.showsButton(for: state) else { return false }
+        return !isOnItsWay(inputs)
     }
 }

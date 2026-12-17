@@ -5,10 +5,14 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **Try-on is easier to find, zoom and keep (FitMe β only).** "See it on me" is now a small button right under the
+  outfit's collage, where the picture then appears. Leave the outfit while you're being dressed and come back: it shows the
+  wait, not the button, and the picture arrives by itself. Tap the picture to pinch or double-tap in, and "Save to
+  Photos" puts it in your photo library (FitMe asks only to add photos, never to see yours).
 - **Try-on says why (FitMe β only).** A picture with a piece drawn wrong or left out is shown, with a short line
   under it naming the piece, e.g. "The graphic tee didn't come out quite right." A picture that doesn't look like
   you, or isn't a try-on, isn't shown: FitMe says why and what helps, and it doesn't count against your 30 a month
-  (up to 10 a month). Either stays with the outfit when you leave it and come back. "See it on me" sits at the bottom of the outfit screen. "Your photo" shows real examples
+  (up to 10 a month). Either stays with the outfit when you leave it and come back. "Your photo" shows real examples
   of a good photo and five common mistakes, and keeps the photo check's warnings under your photo.
 - **See an outfit on you (FitMe β only).** Add a photo of yourself in Settings, under AI and privacy, then tap
   "See it on me" on an outfit: about 15 seconds later FitMe shows you wearing it, drawn by Google from your photo

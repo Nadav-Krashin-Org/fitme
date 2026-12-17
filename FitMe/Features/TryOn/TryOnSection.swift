@@ -1,8 +1,8 @@
 import FitEngine
 import SwiftUI
 
-/// What a try-on has to show in the outfit's page, above the pieces: the wait, the picture, or why there is none.
-/// Nothing while there's only "See it on me", which is pinned at the bottom of the screen (`TryOnBar`).
+/// Try-on in the outfit's page, right under the collage: "See it on me" (with the line about feet beside it when it
+/// applies), then the wait, the picture, or why there is none, in the same place.
 struct TryOnSection: View {
     let model: TryOnModel
     /// The width the page's content has, and the height of the screen's scrolling area: the picture is sized from
@@ -11,31 +11,105 @@ struct TryOnSection: View {
     /// Closes the outfit screen, a sheet over the tabs, before going to Settings.
     let close: () -> Void
 
+    static let feetNote = "Your feet are cut off in your photo, so the shoes will be guessed."
+
+    /// Whether "See it on me" shows under the collage: for the first try-on of an outfit alone. Once there's a wait, a
+    /// picture or a failure it's gone: "Try again" is on the picture and in the failure's card, beside what it's
+    /// about.
+    static func showsButton(for state: TryOnModel.State) -> Bool {
+        state == .offer
+    }
+
+    /// Whether a try-on can be sent from what's on screen: "See it on me", the picture's "Try again" or the failure
+    /// card's.
+    static func sends(_ state: TryOnModel.State) -> Bool {
+        switch state {
+        case .offer: true
+        case .waiting: false
+        case let .picture(_, remaining, _): TryOnModel.offersTryAgain(remaining: remaining)
+        case let .failed(failure): failure.canTryAgain
+        }
+    }
+
+    /// The line about feet, wherever a try-on can be sent from and the shoes will be guessed
+    /// (`TryOnModel.guessesShoes`): beside "See it on me", under the picture, in the failure's card.
+    static func note(for state: TryOnModel.State, guessesShoes: Bool) -> String? {
+        guessesShoes && sends(state) ? feetNote : nil
+    }
+
     var body: some View {
         switch model.state {
         case .offer:
-            EmptyView()
+            // One row under the collage, never over it (Nadav: the capsule "seems like it hides some dress
+            // items"): the line about feet on the left when it applies, the button on the right. No row at all
+            // while another screen's try-on of the outfit is on its way.
+            // When the line and the button don't fit side by side (a narrow phone, a large text size), the line
+            // takes the whole width and the button goes under it, rather than the line squeezed to a few letters.
+            if model.offersButton {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        TryOnFeetNote(model: model, alignment: .leading)
+                        Spacer(minLength: 0)
+                        SeeItOnMeButton(model: model)
+                    }
+                    VStack(alignment: .trailing, spacing: 8) {
+                        TryOnFeetNote(model: model, alignment: .leading)
+                        SeeItOnMeButton(model: model)
+                    }
+                }
+            }
         case .waiting:
             TryOnWait()
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .card()
         case let .picture(picture, remaining, note):
             VStack(spacing: 8) {
-                TryOnInPage(picture: picture, remaining: remaining, room: room, tryAgain: tryAgain)
+                TryOnInPage(picture: picture, remaining: remaining, room: room, tryAgain: model.send)
                 if let note {
                     TryOnPieceNote(text: note)
                 }
                 TryOnFeetNote(model: model)
             }
         case let .failed(failure):
-            TryOnFailureCard(failure: failure, tryAgain: tryAgain, close: close) {
+            TryOnFailureCard(failure: failure, tryAgain: model.send, close: close) {
                 TryOnFeetNote(model: model)
             }
         }
     }
+}
 
-    private func tryAgain() {
-        model.run { await $0.seeItOnMe() }
+/// "See it on me", small: a capsule at its own size under the collage, shown while there's a try-on to offer
+/// (`TryOnModel.offersButton`).
+struct SeeItOnMeButton: View {
+    let model: TryOnModel
+
+    var body: some View {
+        Button(action: model.send) {
+            Label("See it on me", systemImage: "sparkles")
+                // With the pill's own padding, the 44 points a finger needs.
+                .frame(minHeight: 22)
+        }
+        .buttonStyle(.pill(.accent))
+        .fixedSize()
+        .accessibilityLabel("See it on me")
+    }
+}
+
+/// The line about feet cut off in the photo, when it applies to what's on screen (`TryOnSection.note`).
+struct TryOnFeetNote: View {
+    let model: TryOnModel
+    /// Centered under a picture or in a card; leading beside "See it on me".
+    var alignment = HorizontalAlignment.center
+
+    var body: some View {
+        if let note = TryOnSection.note(for: model.state, guessesShoes: model.guessesShoes) {
+            Text(note)
+                .font(.footnote)
+                .foregroundStyle(Theme.inkMuted)
+                .multilineTextAlignment(alignment == .leading ? .leading : .center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: Alignment(horizontal: alignment, vertical: .center))
+        }
     }
 }
 
@@ -71,8 +145,8 @@ struct TryOnWait: View {
     }
 }
 
-/// A try-on's picture, as large as it fits: tapped, it opens full screen. On its bottom corners, what's left of the
-/// month and "Try again".
+/// A try-on's picture, as large as it fits: tapped, it opens full screen to zoom in and save (`TryOnViewer`). On its
+/// bottom corners, what's left of the month and "Try again".
 struct TryOnPictureView: View {
     let picture: Data
     /// The most room it may take. Its size is worked out here, not left to the layout: a scroll view offers any
@@ -81,6 +155,7 @@ struct TryOnPictureView: View {
     /// How many try-ons are left this month, when the reply said: a kept picture has no count.
     var remaining: Int?
     let tryAgain: () -> Void
+    @Environment(\.dependencies) private var dependencies
     @State private var isViewing = false
 
     static func left(_ remaining: Int) -> String {
@@ -104,14 +179,14 @@ struct TryOnPictureView: View {
                     .clipShape(.rect(cornerRadius: Theme.cardRadius))
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("You, wearing this outfit")
+            .accessibilityLabel(TryOnViewer.caption)
             .accessibilityValue(remaining.map(Self.left) ?? "")
             .accessibilityHint("Opens the picture full screen")
             // Over the picture and not in its label: a button inside a button would open the picture too.
             .overlay(alignment: .bottom) { corners }
             .frame(maxWidth: .infinity)
             .fullScreenCover(isPresented: $isViewing) {
-                PhotoViewer(picture: image, caption: "You, wearing this outfit")
+                TryOnViewer(picture: picture, saver: dependencies.photoSaver)
             }
         }
     }

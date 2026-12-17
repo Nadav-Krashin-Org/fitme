@@ -3,23 +3,23 @@ import Foundation
 import Testing
 @testable import FitMe
 
-/// The pinned button, "Try again" on the picture, and the line about feet.
+/// "See it on me" under the collage, "Try again" on the picture, and the line about feet.
 @MainActor
-struct TryOnBarTests {
+struct TryOnSectionTests {
     private let picture = Data([1])
     private let retry = TryOnFailure(.noConnection, now: .now, locale: .current)
     private let noRetry = TryOnFailure(.busyToday, now: .now, locale: .current)
 
-    // MARK: The pinned button
+    // MARK: See it on me
 
-    /// The bar is for "See it on me" alone: once there's a wait, a picture or a failure, what can be done next is
-    /// said there, and the bar is gone.
-    @Test func theBarShowsOnlyWhileThereIsATryOnToOffer() {
-        #expect(TryOnBar.showsButton(for: .offer))
-        #expect(!TryOnBar.showsButton(for: .waiting))
-        #expect(!TryOnBar.showsButton(for: .picture(picture, remaining: 28)))
-        #expect(!TryOnBar.showsButton(for: .failed(retry)))
-        #expect(!TryOnBar.showsButton(for: .failed(noRetry)))
+    /// "See it on me" (`SeeItOnMeButton`) is for the first try-on alone: once there's a wait, a picture or a failure,
+    /// what can be done next is said in its place under the collage, and the button is gone.
+    @Test func theButtonShowsOnlyWhileThereIsATryOnToOffer() {
+        #expect(TryOnSection.showsButton(for: .offer))
+        #expect(!TryOnSection.showsButton(for: .waiting))
+        #expect(!TryOnSection.showsButton(for: .picture(picture, remaining: 28)))
+        #expect(!TryOnSection.showsButton(for: .failed(retry)))
+        #expect(!TryOnSection.showsButton(for: .failed(noRetry)))
     }
 
     // MARK: Try again, on the picture
@@ -32,10 +32,10 @@ struct TryOnBarTests {
         #expect(!TryOnModel.offersTryAgain(remaining: 0))
     }
 
-    /// The line about feet is said wherever a try-on can be sent from: the bar, the picture, a failure's card. Not
+    /// The line about feet is said wherever a try-on can be sent from: the button, the picture, a failure's card. Not
     /// during the wait, with nothing to press, or with a picture the month has no try-on left for.
     @Test func theFeetLineIsSaidWhereverATryOnCanBeSentFrom() {
-        let note = { (state: TryOnModel.State, guesses: Bool) in TryOnBar.note(for: state, guessesShoes: guesses) }
+        let note = { (state: TryOnModel.State, guesses: Bool) in TryOnSection.note(for: state, guessesShoes: guesses) }
         let line = "Your feet are cut off in your photo, so the shoes will be guessed."
         #expect(note(.offer, true) == line)
         #expect(note(.picture(picture, remaining: 3), true) == line)
@@ -72,7 +72,7 @@ struct TryOnBarTests {
         let model = await stage.model(stage.service([.picture(TryOnModelFixture.drawn)]))
 
         #expect(model.guessesShoes)
-        #expect(TryOnBar.feetNote == "Your feet are cut off in your photo, so the shoes will be guessed.")
+        #expect(TryOnSection.feetNote == "Your feet are cut off in your photo, so the shoes will be guessed.")
     }
 
     @Test func withoutShoesInTheOutfitOrWithFeetInThePhotoNothingIsGuessed() async throws {

@@ -281,6 +281,7 @@ struct TryOnKeptTests {
         #expect(ScreenshotTryOn.outcome(in: ["FitMe", "-FitMeScreenshots", "-FitMeTryOn", "rejected"]) == .rejected)
         #expect(ScreenshotTryOn.outcome(in: ["FitMe", "-FitMeTryOn", "noPhoto"]) == .noPhoto)
         #expect(ScreenshotTryOn.outcome(in: ["FitMe", "-FitMeTryOn", "pieceWrong"]) == .pieceWrong)
+        #expect(ScreenshotTryOn.outcome(in: ["FitMe", "-FitMeTryOn", "slowPicture"]) == .slowPicture)
         #expect(ScreenshotTryOn.outcome(in: ["FitMe", "-FitMeScreenshots"]) == nil)
         #expect(ScreenshotTryOn.outcome(in: ["FitMe", "-FitMeTryOn", "something else"]) == nil)
         #expect(ScreenshotTryOn.outcome(in: ["FitMe", "-FitMeTryOn"]) == nil)

@@ -25,8 +25,12 @@ struct AppDependencies: Sendable {
     /// Whether a piece's picture may go to a try-on: no face in it (`PhotoProcessing.isFaceFree`). Its own slot so
     /// the screenshot stage, whose canned try-on sends nothing, can pass every demo piece whatever Vision answers.
     var tryOnFaceCheck: @Sendable (Data) async -> Bool
+    /// "Save to Photos" on a try-on's picture.
+    var photoSaver: any PhotoSaving
     /// Try-on attempts that haven't ended clearly, shared by every outfit screen (`TryOnAttempts`).
     let tryOnAttempts = TryOnAttempts()
+    /// The outfits a try-on is on its way for, shared by every outfit screen (`TryOnInFlight`).
+    let tryOnInFlight = TryOnInFlight()
     /// The photo of the user that try-ons are drawn from: the app's own folder, a temporary one in previews, tests
     /// and the screenshot stage.
     var bodyPhoto: BodyPhoto
@@ -93,6 +97,7 @@ struct AppDependencies: Sendable {
             studio: studio,
             tryOn: tryOn,
             tryOnFaceCheck: photoProcessor.isFaceFree(crop:),
+            photoSaver: PhotoLibrarySaver(),
             bodyPhoto: bodyPhoto,
             appActivity: activity,
             weather: OpenMeteoWeatherService(locator: CoreLocationLocator(), transport: URLSession.shared),
@@ -215,6 +220,7 @@ struct AppDependencies: Sendable {
             studio: nil,
             tryOn: nil,
             tryOnFaceCheck: photoProcessor.isFaceFree(crop:),
+            photoSaver: FakePhotoSaver(),
             bodyPhoto: BodyPhoto(root: .temporaryDirectory.appending(path: "Preview")),
             appActivity: UIKitAppActivity(),
             weather: PreviewWeatherService(),
