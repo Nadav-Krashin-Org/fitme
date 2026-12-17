@@ -274,4 +274,33 @@ struct OutfitExtrasTests {
         let back = model.additions(of: .bag, to: without.outfit, closet: closet, profile: StyleProfile())
         #expect(back.first?.outfit == suggestion.outfit, "the bag it came with is offered first")
     }
+
+    /// Today's swaps offer every version that passes, not the best 8 (Nadav, 2026-12-17): twelve copies of the
+    /// worn top and bag, under other ids, are each one version more.
+    @Test func todaysSwapsOfferEveryOption() async throws {
+        let demo = try DemoCloset.items()
+        let model = makeTodayModel()
+        await model.refresh(closet: demo, profile: StyleProfile())
+        let suggestion = try #require(model.suggestions.first { $0.outfit.extras.contains { $0.category == .bag } })
+        let top = try #require(suggestion.outfit.top)
+        let bag = try #require(suggestion.outfit.extras.first { $0.category == .bag })
+        let copies = (0 ..< 12).flatMap { index in
+            [top, bag].map { piece in
+                var copy = piece
+                copy.id = "\(piece.id) copy \(index)"
+                return copy
+            }
+        }
+        let closet = demo + copies
+
+        let tops = model.swaps(replacing: top, in: suggestion.outfit, closet: closet, profile: StyleProfile())
+        let bags = model.swaps(replacing: bag, in: suggestion.outfit, closet: closet, profile: StyleProfile())
+        let without = Outfit(items: suggestion.outfit.allItems.filter { $0 != bag })
+        let added = model.additions(of: .bag, to: without, closet: closet, profile: StyleProfile())
+
+        #expect(tops.count(where: { $0.outfit.top?.id.hasPrefix("\(top.id) copy") == true }) == 12)
+        #expect(bags.count(where: { $0.outfit.extras.contains { $0.id.hasPrefix("\(bag.id) copy") } }) == 12)
+        #expect(added.count(where: { $0.outfit.extras.contains { $0.id.hasPrefix("\(bag.id) copy") } }) == 12)
+        #expect(added.contains { $0.outfit == suggestion.outfit })
+    }
 }

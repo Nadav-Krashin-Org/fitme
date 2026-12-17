@@ -182,11 +182,11 @@ public struct OutfitGenerator: Sendable {
             .map { $0.wearing(Finishing.finish($0.outfit, from: pool, context: context)) }
     }
 
-    /// The same outfit with one piece replaced by another from the closet, best first. For a layer, an extra or either
-    /// of two tops, going without it is offered too when the outfit still works. After a clothes swap
-    /// the outfit's extras are refitted (`Finishing.refit`): new shoes get the belt that follows them. `builtAround`
-    /// is the piece the outfit was asked to include: every version wears it, and keeps what it was allowed
-    /// (`Rules.violations`).
+    /// The same outfit with one piece replaced by another from the closet, best first: every version that passes, or
+    /// the best `limit` when one is given. For a layer, an extra or either of two tops, going without it is offered
+    /// too when the outfit still works. After a clothes swap the outfit's extras are refitted (`Finishing.refit`):
+    /// new shoes get the belt that follows them. `builtAround` is the piece the outfit was asked to include: every
+    /// version wears it, and keeps what it was allowed (`Rules.violations`).
     /// `coldCause` is why the outfit is offered though it's too cold, if it is: a version that only changes an extra
     /// is too cold for the same reason. `shown` are the other outfits on the screen the swapped version will take
     /// its place on: a version that can't be shown beside one of them (`cannotBeShown`) isn't offered. `standIn` is
@@ -197,13 +197,13 @@ public struct OutfitGenerator: Sendable {
         in outfit: Outfit,
         from closet: [Item],
         context: OutfitContext,
-        limit: Int = 8,
+        limit: Int? = nil,
         builtAround asked: Item? = nil,
         coldCause: ColdCause? = nil,
         standIn: Occasion? = nil,
         beside shown: [Outfit] = []
     ) -> [ScoredOutfit] {
-        guard limit > 0 else { return [] }
+        guard limit.map({ $0 > 0 }) ?? true else { return [] }
         guard !piece.category.isExtra else {
             let rest = Outfit(items: outfit.allItems.filter { $0 != piece })
             let others = closet.filter { $0 != piece }
@@ -212,7 +212,7 @@ public struct OutfitGenerator: Sendable {
                 to: rest,
                 from: others,
                 context: context,
-                limit: limit - 1,
+                limit: limit.map { $0 - 1 },
                 coldCause: coldCause,
                 standIn: standIn
             )
@@ -240,13 +240,24 @@ public struct OutfitGenerator: Sendable {
                 standIn: standIn
             ) }
             .sorted(by: Self.ranking(on: context.date))
-        // Refitted only as far as the limit, which counts the versions that keep the piece asked for.
-        return Array(
-            ranked.lazy
-                .map { $0.wearing(Finishing.refit(outfit, onto: $0.outfit.items, from: closet, context: context)) }
-                .filter { keeps(asked, $0) }
-                .prefix(limit)
-        )
+        // Each version refitted once, and only as far as the limit if there is one, which counts the versions that keep
+        // the piece asked for. (A lazy filter's `prefix` walks it twice: every refit ran twice.)
+        var kept: [ScoredOutfit] = []
+        for version in ranked {
+            if let limit, kept.count == limit {
+                break
+            }
+            let refitted = version.wearing(Finishing.refit(
+                outfit,
+                onto: version.outfit.items,
+                from: closet,
+                context: context
+            ))
+            if keeps(asked, refitted) {
+                kept.append(refitted)
+            }
+        }
+        return kept
     }
 
     /// Whether a version still wears the piece its outfit was asked to include ("Outfits with this"), as every

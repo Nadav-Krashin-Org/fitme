@@ -5,6 +5,8 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **A swap shows every option that works, not just 8.** Best first, with the same Great/Good/Fair labels; the same
+  for adding a bag, belt, watch or jewelry.
 - **A smoother Try again (FitMe β only).** The picture stays where it is, dimmed, with "Dressing you…" over it, and
   the new picture fades in in its place; nothing under it jumps.
 - **Try-on pictures made before fit stay (FitMe β only).** An outfit's picture from before FitMe sent each piece's

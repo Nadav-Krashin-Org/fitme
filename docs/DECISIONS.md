@@ -5,6 +5,7 @@ entries (supersede them instead).
 
 ## Index
 
+- 2026-12-17: [A swap offers every option that passes](#2026-12-17-a-swap-offers-every-option-that-passes)
 - 2026-12-17: [Try again keeps the picture in place under the wait](#2026-12-17-try-again-keeps-the-picture-in-place-under-the-wait)
 - 2026-12-17: [A try-on picture from before fits keeps showing](#2026-12-17-a-try-on-picture-from-before-fits-keeps-showing)
 - 2026-12-17: [A try-on draws each piece's fit; the advice knows which photo a piece shows](#2026-12-17-a-try-on-draws-each-pieces-fit-the-advice-knows-which-photo-a-piece-shows)
@@ -145,6 +146,18 @@ entries (supersede them instead).
 - 2026-11-05: [Personal tool, native iOS, local-first](#2026-11-05-personal-tool-native-ios-local-first)
 
 ---
+
+## 2026-12-17: A swap offers every option that passes
+
+Nadav: "Why does a swap only offer a few items?"; he chose every option plus a list of what was left out ("A and
+B"), then approved the plan. Step 1 of 3:
+
+- `OutfitGenerator.swaps` and `additions` take `limit: Int? = nil`: nil (what the app asks for) gives every version
+  that passes, in the same ranking with the same labels; a number still gives the best N (engine tests only).
+- Each version is refitted once (a lazy filter's `prefix` had run every refit twice). Measured on the largest
+  fixture closet with 65 extras: opening a swap group under 0.5 ms at p95 in a release build, so nothing is deferred.
+- Trips keep their own six-option limit. Next: "Not for today", with a reason for each left-out piece (clothes and
+  shoes, then extras).
 
 ## 2026-12-17: Try again keeps the picture in place under the wait
 

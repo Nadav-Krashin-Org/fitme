@@ -1,22 +1,23 @@
 import Foundation
 
 public extension OutfitGenerator {
-    /// The outfit with each extra of a kind it doesn't wear that suits it, best fit first: what "Add a bag" offers,
-    /// and what a bag can be swapped for. Empty when it already wears one of that kind. `coldCause` is why the outfit
-    /// is offered though it's too cold, if it is; `standIn` the occasion it was found as, if it's a stand-in.
+    /// The outfit with each extra of a kind it doesn't wear that suits it, best fit first: all of them, or the best
+    /// `limit` when one is given. What "Add a bag" offers, and what a bag can be swapped for. Empty when it already
+    /// wears one of that kind. `coldCause` is why the outfit is offered though it's too cold, if it is; `standIn` the
+    /// occasion it was found as, if it's a stand-in.
     func additions(
         of category: ItemCategory,
         to outfit: Outfit,
         from closet: [Item],
         context: OutfitContext,
-        limit: Int = 8,
+        limit: Int? = nil,
         coldCause: ColdCause? = nil,
         standIn: Occasion? = nil
     ) -> [ScoredOutfit] {
         guard !outfit.extras.contains(where: { $0.category == category }) else { return [] }
         let asWorn = scoredAsWorn(outfit, context: context, coldCause: coldCause, standIn: standIn)
-        return Finishing.options(category, for: outfit, from: closet, context: context)
-            .prefix(max(limit, 0))
+        let options = Finishing.options(category, for: outfit, from: closet, context: context)
+        return options.prefix(limit.map { max($0, 0) } ?? options.count)
             .map { asWorn.wearing(Outfit(items: outfit.allItems + [$0])) }
     }
 

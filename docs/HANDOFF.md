@@ -81,9 +81,10 @@ month per phone, 40 a day on staging. Decisions: DECISIONS.md, the 2026-12-16 an
      still processing at Apple at 16:20 UTC (219 and 220 took about 70 minutes). Production's proxy must be
      deployed (his yes) before any production build sends fit; today try-on is staging only.
    - Batch 3b, pictures from before fits keep showing: pushed as 5ff0717, CI passed, build 222.
-   - Smooth Try again: pushed with this HANDOFF (DECISIONS, same day). Open question to Nadav: should a failed Try
+   - Smooth Try again: pushed as 0f6d523 (DECISIONS, same day). Open question to Nadav: should a failed Try
      again keep the old picture with the failure under it, so nothing moves? Today the shorter card replaces it.
-   - Next, the swaps, approved ("Just the swap plan", 2026-12-17): no cap of 8, every option that passes best first;
+   - Swaps step 1 (no cap): pushed with this HANDOFF. Next step 2, "Not for today" for clothes and shoes; then 3,
+     extras. The swaps, approved ("Just the swap plan", 2026-12-17): no cap of 8, every option that passes best first;
      a "Not for today" list of the left-out pieces with one reason each, tappable (a forced pick stays until Today
      rebuilds its list); a repeat of a card on screen shown but not tappable; extras' reasons in a later step.
      Not the small fixes batch. The brief is in the session's scratchpad (swaps-brief.md).
