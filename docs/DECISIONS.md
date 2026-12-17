@@ -5,6 +5,7 @@ entries (supersede them instead).
 
 ## Index
 
+- 2026-12-17: [A try-on picture from before fits keeps showing](#2026-12-17-a-try-on-picture-from-before-fits-keeps-showing)
 - 2026-12-17: [A try-on draws each piece's fit; the advice knows which photo a piece shows](#2026-12-17-a-try-on-draws-each-pieces-fit-the-advice-knows-which-photo-a-piece-shows)
 - 2026-12-17: ["See it on me" as a small button under the collage, one try-on per outfit, zoom and Save to Photos](#2026-12-17-see-it-on-me-as-a-small-button-under-the-collage-one-try-on-per-outfit-zoom-and-save-to-photos)
 - 2026-12-17: [CI speed-ups: tests side by side, a kept Debug build, no coverage, a lighter deploy install](#2026-12-17-ci-speed-ups-tests-side-by-side-a-kept-debug-build-no-coverage-a-lighter-deploy-install)
@@ -144,7 +145,23 @@ entries (supersede them instead).
 
 ---
 
-### 2026-12-17: A try-on draws each piece's fit; the advice knows which photo a piece shows
+## 2026-12-17: A try-on picture from before fits keeps showing
+
+Nadav (after build 221): pictures made before fit was sent should keep showing ("Keep showing them"), with no line
+about it ("I dont want a note made before fit").
+
+- A picture is saved from now on marked as drawn with each piece's fit ("fit1:" before its key). An unmarked picture
+  kept under the key the outfit had before fits (every piece as if regular) is shown for the outfit in any fit, with
+  the usual Try again, until a new try-on replaces it. A marked one shows only for the fits it was drawn in.
+- For display only: the check that skips sending when a picture is already kept looks at the exact key, so an old
+  picture never stops a try-on asked for. A refused Try again doesn't remove the old picture.
+- Accepted: a picture saved by build 221 for an outfit all in a regular fit has no mark, so it also shows once a piece
+  gets another fit. An older FitMe leaves a marked file alone (it checks the head first) but may write over it.
+- Not taken (Codex): an unseen pre-fit picture stopping a send when every piece is regular. Its key is then the exact
+  key: it's a picture of exactly that outfit, and showing it is the existing behavior.
+- The staging proxy's try-on log now says each piece's fit (null for none), so whether fit went out can be checked.
+
+## 2026-12-17: A try-on draws each piece's fit; the advice knows which photo a piece shows
 
 **Asked (Nadav):** "Does a fit of an item change how the image looks? I tried changing from normal fit to oversize and
 it didnt change the fit image with me at all." Also: "I got a message that the picture didnt look quite right

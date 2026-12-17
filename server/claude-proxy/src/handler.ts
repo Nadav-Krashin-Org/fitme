@@ -67,6 +67,7 @@ import { usageOf, type ModelUsage, type TokenLine, type TotalsEvent } from "./to
 import {
   maxTryOnBytes,
   validateTryOn,
+  type TryOnFit,
   type TryOnRatio,
   type TryOnReply,
   type TryOnRequest,
@@ -925,6 +926,8 @@ type TryOnOutcome =
 interface TryOnDetails {
   pieces?: number;
   roles?: TryOnRole[];
+  /** Each piece's fit in the pieces' order, null for one sent without: whether fit went out with a request. */
+  fits?: (TryOnFit | null)[];
   ratio?: TryOnRatio;
   google_ms?: number;
   judge_ms?: number;
@@ -1002,6 +1005,7 @@ async function tryOnResult(
   const about: TryOnDetails = {
     pieces: asked.pieces.length,
     roles: asked.pieces.map((piece) => piece.role),
+    fits: asked.pieces.map((piece) => piece.fit ?? null),
     ratio: asked.ratio,
   };
   const who = identify(request, bytes, deps);

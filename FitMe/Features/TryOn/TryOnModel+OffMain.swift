@@ -3,6 +3,7 @@ import Foundation
 
 /// The model's work off the main actor: reading the kept picture and preparing a request.
 extension TryOnModel {
+    /// The picture kept under the attempt's own key: one kept before fits is no reason not to draw one with them.
     @concurrent
     static func kept(for prepared: TryOnPrepared, in photo: BodyPhoto) async -> TryOnKept.Picture? {
         TryOnKept(photo: photo).load(outfit: prepared.outfit, key: prepared.key)
@@ -34,6 +35,11 @@ extension TryOnModel {
             attempt: TryOnAttempt(for: request),
             outfit: inputs.outfit.compositionID,
             key: TryOnKept.key(personRevision: person.revision, outfit: inputs.outfit, pictures: inputs.pictures),
+            legacyKey: TryOnKept.legacyKey(
+                personRevision: person.revision,
+                outfit: inputs.outfit,
+                pictures: inputs.pictures
+            ),
             pieces: inputs.pieceNames
         )
     }

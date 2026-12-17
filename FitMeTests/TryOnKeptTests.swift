@@ -204,15 +204,15 @@ struct TryOnKeptTests {
         #expect(kept.load(outfit: "outfit", key: "key-2") == nil)
     }
 
-    /// An older FitMe reads everything after the key as the picture, and removes a file that isn't one: the
-    /// picture's own file stays exactly as it was, and the findings go beside it.
+    /// The picture's own file is its head (marked as drawn with fits, then the key) and the picture, whatever was
+    /// found: the findings go beside it. An older FitMe finds no key it knows at its start, and leaves it be.
     @Test func thePicturesOwnFileIsAsItWasWhateverWasFound() throws {
         let revision = try #require(stage.store.revision)
 
         try TryOnKept(photo: stage.store)
             .save(drawn.image, findings: findings, outfit: "outfit", key: "key-1", personRevision: revision)
 
-        #expect(try Data(contentsOf: pictureFile) == Data("key-1\n".utf8) + drawn.image)
+        #expect(try Data(contentsOf: pictureFile) == Data("fit1:key-1\n".utf8) + drawn.image)
     }
 
     /// Kept before findings were: there's no file of them, and no note.

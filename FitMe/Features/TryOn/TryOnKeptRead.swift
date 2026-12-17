@@ -31,7 +31,9 @@ struct TryOnKeptRead: Sendable {
         let kept = TryOnKept(photo: photo)
         let outfit = inputs.outfit.compositionID
         let key = TryOnKept.key(personRevision: revision, outfit: inputs.outfit, pictures: inputs.pictures)
-        let picture = kept.load(outfit: outfit, key: key)
+        // A picture kept before fits is shown too: for the screen only, never to stop a try-on (`TryOnModel.kept`).
+        let legacyKey = TryOnKept.legacyKey(personRevision: revision, outfit: inputs.outfit, pictures: inputs.pictures)
+        let picture = kept.load(outfit: outfit, key: key, legacyKey: legacyKey)
         let refusal = picture == nil ? kept.refusal(outfit: outfit, key: key) : nil
         return TryOnKeptRead(asked: asked, picture: picture, refusal: refusal, warnings: marks.warnings)
     }

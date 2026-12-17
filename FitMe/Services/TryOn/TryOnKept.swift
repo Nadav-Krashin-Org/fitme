@@ -8,8 +8,9 @@ import os
 /// replaced, and share its lock.
 ///
 /// What the check found of a picture's pieces is kept beside it, for the note under it, in a file of its own that
-/// names the picture's key. The picture's file stays as it was: an older FitMe reads everything after the key as the
-/// picture, and removes a file it can't read as one.
+/// names the picture's key. A picture kept from now on is marked as drawn with each piece's fit (`drawnWithFits`,
+/// before its key in both files). A FitMe from before that mark finds no key it knows there and leaves the file be;
+/// it may still keep a picture or a refusal in its place (on β only, and going back a version is rare: accepted).
 ///
 /// A try-on that drew a picture FitMe didn't show (the check refused it, or couldn't check it) is kept the same way, in
 /// a third file under the same name, in the picture's place: the newer of the two is the outfit's last try-on.
@@ -35,13 +36,29 @@ struct TryOnKept: Sendable {
     /// photo, another fit or a swap gives another key, so the button shows again instead of a picture of something
     /// else.
     static func key(personRevision: String, outfit: Outfit, pictures: [String: Data]) -> String {
+        key(personRevision: personRevision, outfit: outfit, pictures: pictures, withFits: true)
+    }
+
+    /// The key a FitMe from before fits kept the outfit's picture under: every piece as if in a regular fit. Its
+    /// picture is still shown for the outfit in any fit (Nadav, 2026-12-17: "Keep showing them"), until a new try-on
+    /// replaces it. For an outfit all in a regular fit it's `key`.
+    static func legacyKey(personRevision: String, outfit: Outfit, pictures: [String: Data]) -> String {
+        key(personRevision: personRevision, outfit: outfit, pictures: pictures, withFits: false)
+    }
+
+    private static func key(
+        personRevision: String,
+        outfit: Outfit,
+        pictures: [String: Data],
+        withFits: Bool
+    ) -> String {
         var hash = SHA256()
         hash.update(data: Data(personRevision.utf8))
         for item in outfit.wearingOrder {
             // A fit other than regular follows the role, after a "/" neither a role nor a fit has: a regular fit, or
             // none, hashes as it did before fits, so a picture kept then is still found.
-            let fit = TryOnPiece.fit(of: item).flatMap { $0 == .regular ? nil : "/\($0.rawValue)" } ?? ""
-            hash.update(data: Data("|\(TryOnRole(of: item, in: outfit).rawValue)\(fit):".utf8))
+            let fit = withFits ? TryOnPiece.fit(of: item).flatMap { $0 == .regular ? nil : "/\($0.rawValue)" } : nil
+            hash.update(data: Data("|\(TryOnRole(of: item, in: outfit).rawValue)\(fit ?? ""):".utf8))
             hash.update(data: Data(SHA256.hash(data: pictures[item.id] ?? Data())))
         }
         return hex(hash.finalize())
@@ -71,10 +88,11 @@ struct TryOnKept: Sendable {
             try photo.removeIfThere(findingsFile(for: outfit))
             // The newer try-on is the outfit's last.
             try photo.removeIfThere(refusalFile(for: outfit))
-            try (Data(key.utf8) + Self.separator + picture).write(to: file(for: outfit), options: BodyPhoto.writing)
+            let head = Self.drawnWithFits + Data(key.utf8) + Self.separator
+            try (head + picture).write(to: file(for: outfit), options: BodyPhoto.writing)
             if !findings.isEmpty {
                 let found = try JSONEncoder().encode(findings)
-                try (Data(key.utf8) + Self.separator + found).write(
+                try (head + found).write(
                     to: findingsFile(for: outfit),
                     options: BodyPhoto.writing
                 )
@@ -83,15 +101,16 @@ struct TryOnKept: Sendable {
         }
     }
 
-    /// The outfit's kept picture and its findings, when it was drawn from what `key` says. One drawn from anything
-    /// else isn't shown. One that can't be read as a picture (a file cut short, say) is removed with its findings: the
-    /// screen would have nothing to show and no button, and would load it again every time the outfit is opened.
-    func load(outfit: String, key: String) -> Picture? {
+    /// The outfit's kept picture and its findings, when it was drawn from what `key` says, or kept before fits under
+    /// `legacyKey` (`TryOnKept.legacyKey`; for the screen only). One drawn from anything else isn't shown. One that
+    /// can't be read as a picture (a file cut short, say) is removed with its findings: the screen would have nothing
+    /// to show and no button, and would load it again every time the outfit is opened.
+    func load(outfit: String, key: String, legacyKey: String? = nil) -> Picture? {
         BodyPhoto.lock.withLock {
             let file = file(for: outfit)
             guard let stored = try? Data(contentsOf: file) else { return nil }
-            let head = Data(key.utf8) + Self.separator
-            guard stored.starts(with: head) else { return nil }
+            let heads = Self.heads(key: key, legacyKey: legacyKey)
+            guard let head = heads.first(where: { stored.starts(with: $0) }) else { return nil }
             let picture = Data(stored.dropFirst(head.count))
             // Absent is the meaning: whatever the decoder's reason, there's no picture in it.
             guard (try? ImagePipeline.decode(picture)) != nil else {
@@ -115,12 +134,14 @@ struct TryOnKept: Sendable {
     ///   unchecked Try again (unchecked is only Claude being down) mustn't take it away;
     /// - it isn't the one there when this try-on began: another screen, or a later try-on, kept it since.
     /// Otherwise the refusal takes its place: a picture of other pieces' pictures (before a studio photo, say) no
-    /// longer shows anyway.
+    /// longer shows anyway. A picture kept before fits under `legacyKey` counts as the same pieces': the outfit shows
+    /// it, and only a new picture replaces it. The refusal itself is kept, found and forgotten under `key` alone.
     @discardableResult
     func keep(
         _ refusal: TryOnKeptRefusal,
         outfit: String,
         key: String,
+        legacyKey: String? = nil,
         personRevision: String,
         over seen: String?
     ) throws -> Saved? {
@@ -133,7 +154,9 @@ struct TryOnKept: Sendable {
             let head = Data(key.utf8) + Self.separator
             // Absent is the meaning: no picture kept is none in the way.
             let picture = try? Data(contentsOf: file(for: outfit), options: .alwaysMapped)
-            if let picture, picture.starts(with: head) || Self.hex(SHA256.hash(data: picture)) != seen {
+            let heads = Self.heads(key: key, legacyKey: legacyKey)
+            if let picture, heads.contains(where: { picture.starts(with: $0) }) ||
+                Self.hex(SHA256.hash(data: picture)) != seen {
                 return nil
             }
             try FileManager.default.createDirectory(at: photo.keptFolder, withIntermediateDirectories: true)
@@ -143,6 +166,23 @@ struct TryOnKept: Sendable {
             let kept = try JSONEncoder().encode(refusal)
             try (head + kept).write(to: refusalFile(for: outfit), options: BodyPhoto.writing)
             return .kept
+        }
+    }
+
+    /// `keep` for a try-on's refusal, under what it was prepared from. Nothing to say when it can't be kept: opening
+    /// the outfit again then offers the button.
+    func keep(_ refusal: TryOnKeptRefusal, for prepared: TryOnPrepared, over seen: String?) {
+        do {
+            try keep(
+                refusal,
+                outfit: prepared.outfit,
+                key: prepared.key,
+                legacyKey: prepared.legacyKey,
+                personRevision: prepared.attempt.request.personRevision,
+                over: seen
+            )
+        } catch {
+            Logger.tryOn.error("A refused try-on couldn't be kept: \(String(describing: error))")
         }
     }
 
@@ -212,6 +252,23 @@ struct TryOnKept: Sendable {
 
     /// Between the key and the picture in a file.
     private static let separator = Data("\n".utf8)
+
+    /// Before the key of a picture drawn with each piece's fit. A key is hex, so no key starts with it. Without it, a
+    /// picture of an outfit all in a regular fit, whose key is the one it had before fits, would be taken for one
+    /// kept before fits once a piece is in another fit, and shown for that fit.
+    private static let drawnWithFits = Data("fit1:".utf8)
+
+    /// The heads a picture of what `key` says can have, the first matching one being its: drawn with fits, kept
+    /// under the same key before the mark (before fits, all in a regular fit, or by the first FitMe to send fits),
+    /// then kept before fits under `legacyKey`. Accepted: a picture the first FitMe to send fits kept for an outfit
+    /// all in a regular fit is shown, as one kept before fits, once a piece is in another fit.
+    private static func heads(key: String, legacyKey: String?) -> [Data] {
+        var heads = [drawnWithFits + Data(key.utf8) + separator, Data(key.utf8) + separator]
+        if let legacyKey, legacyKey != key {
+            heads.append(Data(legacyKey.utf8) + separator)
+        }
+        return heads
+    }
 
     /// Named by a hash of the outfit's pieces (`Outfit.compositionID`): item ids aren't file names.
     private func file(for outfit: String) -> URL {

@@ -192,12 +192,13 @@ final class TryOnModel {
             if state == .waiting {
                 state = .offer
             }
-        } else if let shown = inputs, outfit != shown.outfit.compositionID || shown.worn != drawnAs {
+        } else if let shown = inputs,
+                  outfit != shown.outfit.compositionID || shown.worn != drawnAs || state == .waiting {
             // Another outfit is on screen than the one this was for, or a piece of it is worn another way now (in
-            // another fit, say): show what there is for it, or the wait when another screen's try-on of another
-            // outfit is on its way (its end makes the screen read again). The same outfit with a new picture of a
-            // piece keeps what just arrived.
-            if outfit != shown.outfit.compositionID, isOnItsWay(shown) {
+            // another fit, say), or the wait is still up (a read for the screen was dropped for a later edit): show
+            // what there is for it, or the wait when another screen's try-on of another outfit is on its way (its end
+            // makes the screen read again). The same outfit with a new picture of a piece keeps what just arrived.
+            if waitsForAnother(shown, than: outfit) {
                 // A read started before is of the time before the other's picture: it's discarded when it ends.
                 showing += 1
                 state = .waiting
@@ -334,6 +335,11 @@ final class TryOnModel {
             attempts.drop(prepared)
             seenKept = picture.image
             show(.picture(picture.image, remaining: picture.remaining, note: note), of: prepared.outfit)
+            // Not shown, a piece being worn otherwise now: what's kept for it as it is, while the receipt goes too.
+            // Not while the screen waits for another screen's try-on of the outfit it now shows.
+            if state == .waiting, !isCalledOff, let shown = inputs, !waitsForAnother(shown, than: prepared.outfit) {
+                await showKept()
+            }
             await renderer.received(attempt: prepared.attempt.id)
             // Deleted or replaced while the receipt went: a picture of a photo taken back doesn't stay up.
             if photo.revisionState.isOther(than: revision), !isCalledOff {
@@ -391,7 +397,7 @@ final class TryOnModel {
         }
         // Kept like a picture, whether or not the screen is still there: opening the outfit again says it.
         if let refusal = TryOnKeptRefusal(error) {
-            keep(refusal, for: prepared)
+            TryOnKept(photo: photo).keep(refusal, for: prepared, over: keptWhenAsked)
         }
         guard !isCalledOff else { return }
         if error == .consentNeeded, consent.isAllowed {
@@ -401,21 +407,6 @@ final class TryOnModel {
             return
         }
         show(.failed(TryOnFailure(error, now: now(), locale: locale)))
-    }
-
-    private func keep(_ refusal: TryOnKeptRefusal, for prepared: TryOnPrepared) {
-        let (kept, revision) = (TryOnKept(photo: photo), prepared.attempt.request.personRevision)
-        do {
-            try kept.keep(
-                refusal,
-                outfit: prepared.outfit,
-                key: prepared.key,
-                personRevision: revision,
-                over: keptWhenAsked
-            )
-        } catch {
-            Logger.tryOn.error("A refused try-on couldn't be kept: \(String(describing: error))")
-        }
     }
 
     /// The picture kept for the outfit on screen, or the refusal, or the button.

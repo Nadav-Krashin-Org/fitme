@@ -5,6 +5,8 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **Try-on pictures made before fit stay (FitMe β only).** An outfit's picture from before FitMe sent each piece's
+  fit still shows when a piece is slim, relaxed or oversized, until a new try-on replaces it.
 - **Try-on draws each piece's fit (FitMe β only).** A piece set to slim, relaxed or oversized is drawn that way, not as
   it lies flat in its photo; a regular fit is drawn as before. Change a piece's fit and the outfit's old picture gives
   way to "See it on me" again; set it back and the old picture returns.

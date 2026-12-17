@@ -24,7 +24,7 @@ _Last updated: 2026-12-17._
   runs (reset: bump `CACHE_GENERATION`), coverage is off in CI, and the deploy jobs install only xcodegen (and
   xcbeautify if missing). Details: RELEASE_PROCESS.md, "The Mac mini runner".
 - **The proxy** (`server/claude-proxy`, a Cloudflare Worker) is deployed by hand, never by CI.
-  - Staging: https://fitme-claude-proxy-staging.krashin23.workers.dev, version `57788de4` (batch 3's proxy, b04b841, fit-aware), **try-on ON**.
+  - Staging: https://fitme-claude-proxy-staging.krashin23.workers.dev, version `96839d12` (batch 3b's proxy: logs each piece's fit), **try-on ON**.
     Deploy it with `npx wrangler deploy --env staging --var TRYON_ENABLED:true` to keep try-on on: a plain
     `npm run deploy:staging` turns it off. Check with `curl -X POST …/v1/tryon`: 400 means on, 404 off.
   - Production: https://fitme-claude-proxy.krashin23.workers.dev, version `b67a8fbe`, try-on off, and without the
@@ -76,9 +76,18 @@ month per phone, 40 a day on staging. Decisions: DECISIONS.md, the 2026-12-16 an
 
 ## Next steps
 
-1. **Batch 3 is built and on staging (2026-12-17):** fit sent with each try-on, the outfit screen following edits,
-   the studio advice by what each piece shows (DECISIONS, same day). Production's proxy must be deployed (his yes)
-   before any production build sends fit to it; today try-on is staging only.
+1. **Queue (2026-12-17), in order:**
+   - Batch 3 (fit sent with each try-on, the outfit screen following edits, studio advice) is in build 221. 221 was
+     still processing at Apple at 16:20 UTC (219 and 220 took about 70 minutes). Production's proxy must be
+     deployed (his yes) before any production build sends fit; today try-on is staging only.
+   - Batch 3b, pictures from before fits keep showing (DECISIONS, same day): pushed with this HANDOFF.
+   - Next: a smooth Try again (Nadav: it "suddenly drops and shows the loading of dressing you"). Plan, with Codex's
+     points, in the session's scratchpad; to be briefed to the builder: the old picture stays at its exact size,
+     dimmed, with the wait over it, then a crossfade; notes' space kept; cleared on any outfit or fit change.
+   - Then the swaps, approved ("Just the swap plan", 2026-12-17): no cap of 8, every option that passes best first;
+     a "Not for today" list of the left-out pieces with one reason each, tappable (a forced pick stays until Today
+     rebuilds its list); a repeat of a card on screen shown but not tappable; extras' reasons in a later step.
+     Not the small fixes batch.
 2. **AI quotas in Settings: planned, not built** (Codex-reviewed). Needs a signed read on the proxy (`/v1/usage`),
    a production deploy (his yes) and his answer on whether the screen may reach the proxy with AI not allowed.
 3. **CI speed, the warm run:** run 50073039934 (23bedd0) reused the build folder ("App tests build in

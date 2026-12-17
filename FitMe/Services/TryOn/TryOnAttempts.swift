@@ -25,6 +25,8 @@ struct TryOnPrepared: Sendable, Equatable {
     let attempt: TryOnAttempt
     let outfit: String
     let key: String
+    /// The key a picture of the same outfit kept before fits has (`TryOnKept.legacyKey`): a refusal doesn't replace it.
+    var legacyKey: String?
     /// The request's pieces in its own order, to say which one the check found wrong.
     var pieces: [TryOnPieceName] = []
 }

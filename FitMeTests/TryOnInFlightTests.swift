@@ -285,6 +285,41 @@ struct TryOnInFlightTests {
         #expect(model.state == .picture(drawn.image, remaining: nil))
     }
 
+    /// Swapped to an outfit another screen's try-on is drawing while this one's picture arrives: the picture isn't
+    /// shown, and the wait stays while this one's receipt goes and after, not the other outfit's button.
+    @Test func aSwapToAnOutfitOnItsWayKeepsTheWaitWhileTheReceiptGoes() async throws {
+        let barefoot = TryOnInputs(
+            outfit: Outfit(items: [TryOnModelFixture.item("tee", .top), TryOnModelFixture.item("jeans", .bottom)]),
+            pictures: stage.pictures
+        )
+        #expect(stage.inFlight.reserve(barefoot.outfit.compositionID), "another screen's try-on of it")
+        defer { stage.inFlight.release(barefoot.outfit.compositionID) }
+        let box = TryOnModelBox()
+        let reached = AsyncStream<Void>.makeStream()
+        let release = AsyncStream<Void>.makeStream()
+        let service = stage.service([.picture(drawn)], beforeAnswer: { @MainActor _ in
+            await box.model?.show(barefoot)
+        }, atReceipt: {
+            reached.continuation.yield()
+            for await _ in release.stream {
+                break
+            }
+        })
+        let model = await stage.model(service)
+        box.model = model
+        defer { release.continuation.finish() }
+
+        let task = try #require(model.run { await $0.seeItOnMe() })
+        var receipt = reached.stream.makeAsyncIterator()
+        await receipt.next()
+
+        #expect(model.state == .waiting)
+        release.continuation.finish()
+        await task.value
+        #expect(model.state == .waiting)
+        #expect(await service.receipts.count == 1)
+    }
+
     /// A screen still showing the button when another screen's try-on takes the outfit (before it reads again):
     /// the capsule is already gone, though the state is still `.offer`.
     @Test func noButtonWhileTheOutfitIsReservedElsewhere() async {

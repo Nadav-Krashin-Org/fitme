@@ -1390,7 +1390,7 @@ describe("a picture the check refuses", () => {
 });
 
 describe("the try-on record", () => {
-  it("is one per request: timings, the pieces' count and roles, the outcome and the check's codes", async () => {
+  it("is one per request: timings, the pieces' count, roles and fits, the outcome and the check's codes", async () => {
     const proxy = server(config(), { check: async () => checked(["background_changed"]) });
     await heldTryOn(proxy);
     await proxy.fetch(tryOn());
@@ -1403,7 +1403,7 @@ describe("the try-on record", () => {
         outcome: "shown",
         problems: ["background_changed"],
         pieces: 3,
-        roles: ["top", "bottom", "shoes"],
+        roles: ["top", "bottom", "shoes"], fits: [null, null, null],
         ratio: "3:4",
         google_ms: 0,
         judge_ms: 0,
@@ -1411,9 +1411,16 @@ describe("the try-on record", () => {
         total_ms: 0,
       },
       { event: "tryon_receipt", outcome: "stored", wait_ms: 0 },
-      { event: "tryon", outcome: "held", pieces: 3, roles: ["top", "bottom", "shoes"], ratio: "3:4", total_ms: 0 },
+      { event: "tryon", outcome: "held", pieces: 3, roles: ["top", "bottom", "shoes"], fits: [null, null, null], ratio: "3:4", total_ms: 0 },
       { event: "tryon_receipt", outcome: "received", wait_ms: 0 },
     ]);
+  });
+
+  it("says each piece's fit in the pieces' order, and null for one sent without a fit", async () => {
+    const proxy = server(config());
+    const pieces = [{ ...asked.pieces[0], fit: "oversized" }, { ...asked.pieces[1], fit: "slim" }, asked.pieces[2]];
+    await proxy.fetch(tryOn({ ...asked, pieces }));
+    expect(logged[0][0]).toMatchObject({ roles: ["top", "bottom", "shoes"], fits: ["oversized", "slim", null] });
   });
 
   it("says how Google failed, by its kind and status only", async () => {
@@ -1424,7 +1431,7 @@ describe("the try-on record", () => {
     });
     await proxy.fetch(tryOn());
     expect(logged).toStrictEqual([
-      [{ event: "tryon", outcome: "google_failed", google: "threw", pieces: 3, roles: ["top", "bottom", "shoes"], ratio: "3:4", google_ms: 0, total_ms: 0 }],
+      [{ event: "tryon", outcome: "google_failed", google: "threw", pieces: 3, roles: ["top", "bottom", "shoes"], fits: [null, null, null], ratio: "3:4", google_ms: 0, total_ms: 0 }],
     ]);
 
     logged = [];
@@ -1441,7 +1448,7 @@ describe("the try-on record", () => {
     logged = [];
     await server(config({ unattestedAllowance: null })).fetch(tryOn());
     expect(logged).toStrictEqual([
-      [{ event: "tryon", outcome: "refused", status: 401, type: "attestation_required", pieces: 3, roles: ["top", "bottom", "shoes"], ratio: "3:4", total_ms: 0 }],
+      [{ event: "tryon", outcome: "refused", status: 401, type: "attestation_required", pieces: 3, roles: ["top", "bottom", "shoes"], fits: [null, null, null], ratio: "3:4", total_ms: 0 }],
     ]);
   });
 

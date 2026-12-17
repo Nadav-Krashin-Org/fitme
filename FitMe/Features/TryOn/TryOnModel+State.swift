@@ -44,6 +44,12 @@ extension TryOnModel {
         .picture(kept.image, remaining: nil, note: TryOnPictureNote.text(kept.findings, pieces: pieces))
     }
 
+    /// The screen shows another outfit than `outfit`, the one its try-on was for, and another screen's try-on of
+    /// that one is on its way: it shows that one's wait (one try-on per outfit), whatever this one ends in.
+    func waitsForAnother(_ shown: TryOnInputs, than outfit: String) -> Bool {
+        outfit != shown.outfit.compositionID && isOnItsWay(shown)
+    }
+
     /// "See it on me" and every "Try again": started through `run`, so closing the screen can call it off.
     func send() {
         run { await $0.seeItOnMe() }
