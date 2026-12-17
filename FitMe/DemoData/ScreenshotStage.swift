@@ -14,7 +14,9 @@ enum ScreenshotStage {
     }
 
     /// The app's services with steady weather, an empty calendar, Claude already allowed, a canned stylist chat,
-    /// canned readings for "Before you buy" and for a back photo, canned studio photos and temperatures in Celsius.
+    /// canned readings for "Before you buy" and for a back photo, canned studio photos, canned AI usage and
+    /// temperatures
+    /// in Celsius.
     /// Adding clothes keeps the live tagger. Studio photos ask their question as in the app, so it can be seen.
     static func dependencies(_ live: AppDependencies) -> AppDependencies {
         var stage = live
@@ -29,6 +31,7 @@ enum ScreenshotStage {
             access: live.claudeAccess
         )
         stage.calendar = EmptyCalendar()
+        stage.aiUsage = live.aiUsage.map(ScreenshotAIUsage.source)
         // Try-on as asked for at launch (`-FitMeTryOn`): its permission already given, since the Simulator check
         // can't give it, and a canned renderer. Without the argument there is no renderer at all, never the live one.
         let tryOn = ScreenshotTryOn.outcome()

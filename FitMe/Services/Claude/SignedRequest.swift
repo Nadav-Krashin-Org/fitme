@@ -8,15 +8,28 @@ struct SignedRequest {
     /// Runs right before each send, after the (possibly slow) signing: a permission withdrawn, or a photo discarded,
     /// meanwhile stops it.
     var mayPost: @Sendable () async throws -> Void = {}
+    /// Asked by the access before each step of signing that contacts the proxy or signs (`ClaudeAccess`). Nothing by
+    /// default: only "Your AI this month" stops part-way.
+    var maySign: @Sendable () throws -> Void = {}
 
     /// The response body of a 2xx answer; otherwise throws the API's or the proxy's error (`ClaudeError.api`).
     func post(_ body: Data, to url: URL, feature: String, timeout: TimeInterval) async throws -> Data {
-        let headers = try await access.headers(for: body)
+        try await postSigned(body, to: url, feature: feature, timeout: timeout).data
+    }
+
+    /// As `post`, with the headers of the send that was answered: the second signature's when it was signed again.
+    func postSigned(
+        _ body: Data,
+        to url: URL,
+        feature: String,
+        timeout: TimeInterval
+    ) async throws -> (data: Data, headers: [String: String]) {
+        let headers = try await access.headers(for: body, checking: maySign)
         // Authorizing can take a while (App Attest registering): a request cancelled meanwhile, such as a chat
         // message deleted with "New chat", is never posted.
         try Task.checkCancellation()
         do {
-            return try await send(body, to: url, headers: headers, feature: feature, timeout: timeout)
+            return try await (send(body, to: url, headers: headers, feature: feature, timeout: timeout), headers)
         } catch let error as ClaudeError {
             switch error {
             case .api(409, "assertion_replayed"?, _):
@@ -28,9 +41,12 @@ struct SignedRequest {
             default:
                 throw error
             }
-            let signedAgain = try await access.headers(for: body)
+            let signedAgain = try await access.headers(for: body, checking: maySign)
             try Task.checkCancellation()
-            return try await send(body, to: url, headers: signedAgain, feature: feature, timeout: timeout)
+            return try await (
+                send(body, to: url, headers: signedAgain, feature: feature, timeout: timeout),
+                signedAgain
+            )
         }
     }
 

@@ -106,6 +106,50 @@ export function usesLeft(record: DeviceRecord, feature: Feature, allowance: Allo
   return Math.max(0, usesAllowed(allowance, feature) - used);
 }
 
+/** The start of the month after `now`'s, in UTC: when every monthly allowance starts again. */
+function nextMonthStart(now: Date): Date {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+}
+
+/** Every feature a device has a monthly allowance for, in the order the usage route lists them. */
+export const monthlyFeatures: readonly Feature[] = ["tag", "stylist", "bag", "chat", "studio", "tryon"];
+
+export interface FeatureUsage {
+  used: number;
+  allowed: number;
+  /** Never below 0, also when the allowance was lowered below what was already used. */
+  remaining: number;
+}
+
+/** What a device has used this month, read without taking anything (the usage route). */
+export interface MonthlyUsage {
+  asOf: Date;
+  resetsAt: Date;
+  features: Record<Feature, FeatureUsage>;
+  refusals: { used: number; allowed: number };
+}
+
+/**
+ * The record's counts as they stand at `now`. A record from an earlier month counts as nothing used and nothing given
+ * back: the ledger moves to a new month only at its first use (`takeUse`), and a read mustn't wait for one.
+ */
+export function monthlyUsage(record: DeviceRecord, allowance: Allowance, now: Date): MonthlyUsage {
+  const isThisMonth = record.month === monthOf(now);
+  const features = Object.fromEntries(
+    monthlyFeatures.map((feature): [Feature, FeatureUsage] => {
+      const used = isThisMonth ? (record.used[feature] ?? 0) : 0;
+      const allowed = usesAllowed(allowance, feature);
+      return [feature, { used, allowed, remaining: Math.max(0, allowed - used) }];
+    }),
+  ) as Record<Feature, FeatureUsage>;
+  return {
+    asOf: now,
+    resetsAt: nextMonthStart(now),
+    features,
+    refusals: { used: isThisMonth ? (record.refusals ?? 0) : 0, allowed: refusalsGivenBack },
+  };
+}
+
 /**
  * A feature's monthly uses. The allowance is parsed from settings JSON, so a value can be missing (a feature added
  * to the app before the settings) or not a count at all: either gives 0 uses, never unlimited.

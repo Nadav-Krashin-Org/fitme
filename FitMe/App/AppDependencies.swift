@@ -34,6 +34,8 @@ struct AppDependencies: Sendable {
     /// The photo of the user that try-ons are drawn from: the app's own folder, a temporary one in previews, tests
     /// and the screenshot stage.
     var bodyPhoto: BodyPhoto
+    /// This phone's monthly allowances, for "Your AI this month"; nil without FitMe's proxy (own key, or none).
+    var aiUsage: AIUsageSource?
     /// Background time and the app's state, for studio photos in flight.
     let appActivity: any AppActivity
     var weather: any WeatherProviding
@@ -99,6 +101,7 @@ struct AppDependencies: Sendable {
             tryOnFaceCheck: photoProcessor.isFaceFree(crop:),
             photoSaver: PhotoLibrarySaver(),
             bodyPhoto: bodyPhoto,
+            aiUsage: proxy.flatMap { liveAIUsage(proxy: $0, consent: consent) },
             appActivity: activity,
             weather: OpenMeteoWeatherService(locator: CoreLocationLocator(), transport: URLSession.shared),
             stylist: ClaudeStylist(client: claude),
@@ -141,6 +144,11 @@ struct AppDependencies: Sendable {
                 untilForeground: { await activity.untilForeground() }
             )
         }
+    }
+
+    /// "Your AI this month" from FitMe's proxy; nil without a proxy URL.
+    private static func liveAIUsage(proxy: ProxyAccess, consent: any AIConsentStoring) -> AIUsageSource? {
+        AppEnvironment.proxyURL.map { AIUsageSource.live(proxy: proxy, base: $0, consent: consent) }
     }
 
     /// Try-ons through FitMe's proxy, for the photo kept in `photo`; nil without a proxy URL.

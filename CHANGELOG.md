@@ -5,6 +5,12 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **No short sleeve over a short sleeve.** A short-sleeve shirt is never worn open over a short-sleeve tee, in
+  suggestions, swaps, packing and the stylist's check; a swap that would make one is listed under "Not for today"
+  ("A short sleeve over a short sleeve") and can't be tapped. A henley counts as long-sleeved however a shop filed it.
+- **Your AI this month (Settings, AI and privacy).** Each monthly AI allowance on this device, used and left, with
+  the reset date. With AI off it asks nothing. The proxy has a signed `/v1/usage` read, and a refund at the turn of
+  the month no longer comes off the new month.
 - **"See it on me" moved beside the occasion tag (FitMe β only).** A smaller button on the tag's row, no longer pulled
   into the bottom of the collage. With large text it goes under the tag.
 - **"Not for today" for extras too.** Swapping or adding a bag, belt, watch or jewelry lists the ones left out, with

@@ -265,6 +265,12 @@ struct ConsentGatedAccess: ClaudeAccess {
         return try await inner.headers(for: body)
     }
 
+    func headers(for body: Data, checking mayGoOn: @escaping @Sendable () throws -> Void) async throws
+        -> [String: String] {
+        guard consent.read() == .allowed else { throw ClaudeError.consentNeeded }
+        return try await inner.headers(for: body, checking: mayGoOn)
+    }
+
     func forgetDevice(rejected: [String: String]) async -> Bool {
         await inner.forgetDevice(rejected: rejected)
     }

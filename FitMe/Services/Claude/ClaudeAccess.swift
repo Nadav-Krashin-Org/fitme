@@ -16,9 +16,22 @@ protocol ClaudeAccess: Sendable {
     var endpoint: URL { get }
     /// Headers that authorize this exact request body: an API key, or an App Attest assertion over the body.
     func headers(for body: Data) async throws -> [String: String]
+    /// The same, with `mayGoOn` asked before each step that contacts the proxy or signs (a throw stops there), not
+    /// only once at the start: registering and signing can wait a while.
+    func headers(for body: Data, checking mayGoOn: @escaping @Sendable () throws -> Void) async throws
+        -> [String: String]
     /// The proxy refused the device that signed `rejected` (headers from `headers(for:)`). Returns whether trying
     /// again, after attesting again if needed, can help.
     func forgetDevice(rejected: [String: String]) async -> Bool
+}
+
+extension ClaudeAccess {
+    /// Nothing between the check and the headers waits on the proxy or on a signature.
+    func headers(for body: Data, checking mayGoOn: @escaping @Sendable () throws -> Void) async throws
+        -> [String: String] {
+        try mayGoOn()
+        return try await headers(for: body)
+    }
 }
 
 /// Straight to Anthropic with the user's own key, entered in Settings.
@@ -75,6 +88,8 @@ actor ProxyAccess: ClaudeAccess {
     private let transport: any HTTPTransport
     private let wait: @Sendable (Duration) async throws -> Void
     private var registering: Task<String, Error>?
+    /// Requests waiting on `registering` that didn't start it. Read by tests, to know a request has joined.
+    private(set) var registrationWaiters = 0
     /// Whether a request is asking Apple for a signature now; the others wait in `line`, first come first served.
     private var isSigning = false
     private var line: [(id: UUID, turn: CheckedContinuation<Void, Error>)] = []
@@ -84,6 +99,7 @@ actor ProxyAccess: ClaudeAccess {
     /// request would make a new device on the proxy each time.
     private var hasReplacedKey = false
     private static let keyIDHeader = "x-fitme-key-id"
+    private static let installIDHeader = "x-fitme-install-id"
     /// The waits before the second and third try of an App Attest call that failed in passing.
     private static let retryWaits: [Duration] = [.milliseconds(400), .milliseconds(1200)]
     private static let triesPerKey = retryWaits.count + 1
@@ -109,14 +125,23 @@ actor ProxyAccess: ClaudeAccess {
     }
 
     func headers(for body: Data) async throws -> [String: String] {
-        guard attest.isSupported else { return try ["x-fitme-install-id": installID()] }
+        try await headers(for: body, checking: {})
+    }
+
+    /// `mayGoOn` is asked before the challenge is fetched, before Apple attests a new key, before the registration
+    /// is sent, and before each signature, once it's this request's turn. A registration this request didn't start
+    /// isn't stopped by it; its signature is.
+    func headers(for body: Data, checking mayGoOn: @escaping @Sendable () throws -> Void) async throws
+        -> [String: String] {
+        try mayGoOn()
+        guard attest.isSupported else { return try [Self.installIDHeader: installID()] }
         let hash = Self.hash(body)
         var keyChanges = 0
         var lastFailure: DCError?
         while true {
-            let keyID = try await registeredKey()
+            let keyID = try await registeredKey(checking: mayGoOn)
             do {
-                let assertion = try await sign(hash, with: keyID)
+                let assertion = try await sign(hash, with: keyID, checking: mayGoOn)
                 return [Self.keyIDHeader: keyID, "x-fitme-assertion": assertion.base64EncodedString()]
             } catch let SigningInterruption.keyChanged(failure) {
                 // Another request replaced or forgot the key while this one signed: sign with its successor.
@@ -133,6 +158,22 @@ actor ProxyAccess: ClaudeAccess {
                 try Task.checkCancellation()
                 try replaceKey(keyID)
             }
+        }
+    }
+
+    /// The key or install ID in headers from `headers(for:)`: the device the proxy counted that request against.
+    nonisolated static func device(signing headers: [String: String]) -> String? {
+        headers[keyIDHeader] ?? headers[installIDHeader]
+    }
+
+    /// The key or install ID requests are signed with now, read without registering or making one: nil before the
+    /// first request. "Your AI this month" keeps its numbers under it, since a new one is a new device on the proxy.
+    nonisolated func currentDevice() -> String? {
+        do {
+            return try secrets.read(attest.isSupported ? .appAttestKeyID : .installID)
+        } catch {
+            Logger.claude.error("Couldn't read this device's key or install ID: \(String(describing: error))")
+            return nil
         }
     }
 
@@ -155,13 +196,17 @@ actor ProxyAccess: ClaudeAccess {
 
     /// An assertion over `hash` with `keyID`, tried again after a short wait when Apple fails in passing. The wait
     /// is spent out of line, so the other requests sign meanwhile.
-    private func sign(_ hash: Data, with keyID: String) async throws -> Data {
+    private func sign(
+        _ hash: Data,
+        with keyID: String,
+        checking mayGoOn: @escaping @Sendable () throws -> Void
+    ) async throws -> Data {
         var invalidKeys = 0
         var signaturesAtFirstInvalidKey = 0
         var attempt = 1
         while true {
             do {
-                return try await signInTurn(hash, with: keyID, attempt: attempt)
+                return try await signInTurn(hash, with: keyID, attempt: attempt, checking: mayGoOn)
             } catch let error as DCError where Self.passingFailures.contains(error.code) {
                 if error.code == .invalidKey {
                     if invalidKeys == 0 {
@@ -186,11 +231,17 @@ actor ProxyAccess: ClaudeAccess {
     }
 
     /// One `generateAssertion`, once it's this request's turn.
-    private func signInTurn(_ hash: Data, with keyID: String, attempt: Int) async throws -> Data {
+    private func signInTurn(
+        _ hash: Data,
+        with keyID: String,
+        attempt: Int,
+        checking mayGoOn: @escaping @Sendable () throws -> Void
+    ) async throws -> Data {
         try await takeTurn()
         // Given back when Apple answers, also if this request was cancelled meanwhile: the next one is waiting.
         defer { giveBackTurn() }
         try Task.checkCancellation()
+        try mayGoOn()
         guard try secrets.read(.appAttestKeyID) == keyID else { throw SigningInterruption.keyChanged(nil) }
         do {
             let assertion = try await attest.generateAssertion(keyID, clientDataHash: hash)
@@ -244,16 +295,26 @@ actor ProxyAccess: ClaudeAccess {
 
     /// The registered key, registering one first if needed. Concurrent requests share one registration, and get the
     /// key only once it's stored; one of them cancelled doesn't cancel it for the others.
-    private func registeredKey() async throws -> String {
+    private func registeredKey(checking mayGoOn: @escaping @Sendable () throws -> Void) async throws -> String {
         if let stored = try secrets.read(.appAttestKeyID) {
             return stored
         }
         if let registering {
-            return try await registering.value
+            registrationWaiters += 1
+            defer { registrationWaiters -= 1 }
+            do {
+                return try await registering.value
+            } catch ClaudeError.consentNeeded {
+                // Stopped by the check of the request that started it, not this one's: this one asks its own and
+                // registers if that allows it, unless it was cancelled while it waited (nobody wants the key then).
+                try Task.checkCancellation()
+                try mayGoOn()
+                return try await registeredKey(checking: mayGoOn)
+            }
         }
         let task = Task {
             defer { registering = nil }
-            let keyID = try await register()
+            let keyID = try await register(checking: mayGoOn)
             try secrets.write(keyID, for: .appAttestKeyID)
             return keyID
         }
@@ -261,8 +322,10 @@ actor ProxyAccess: ClaudeAccess {
         return try await task.value
     }
 
-    private func register() async throws -> String {
+    private func register(checking mayGoOn: @Sendable () throws -> Void) async throws -> String {
+        try mayGoOn()
         let challenge = try await fetchChallenge()
+        try mayGoOn()
         let keyID: String
         do {
             keyID = try await attest.generateKey()
@@ -270,7 +333,8 @@ actor ProxyAccess: ClaudeAccess {
             Self.log(error, of: "generateKey", attempt: 1)
             throw error
         }
-        let attestation = try await attestKey(keyID, clientDataHash: Self.hash(challenge.bytes))
+        let attestation = try await attestKey(keyID, clientDataHash: Self.hash(challenge.bytes), checking: mayGoOn)
+        try mayGoOn()
         var request = URLRequest(url: base.appending(path: "v1/attest"))
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "content-type")
@@ -284,10 +348,16 @@ actor ProxyAccess: ClaudeAccess {
         return keyID
     }
 
-    /// Apple advises trying `attestKey` again, with the same key and hash, when its server is unavailable.
-    private func attestKey(_ keyID: String, clientDataHash: Data) async throws -> Data {
+    /// Apple advises trying `attestKey` again, with the same key and hash, when its server is unavailable. `mayGoOn`
+    /// is asked before each try: making the key, and each wait between tries, can take a while.
+    private func attestKey(
+        _ keyID: String,
+        clientDataHash: Data,
+        checking mayGoOn: @Sendable () throws -> Void
+    ) async throws -> Data {
         var attempt = 1
         while true {
+            try mayGoOn()
             do {
                 return try await attest.attestKey(keyID, clientDataHash: clientDataHash)
             } catch {

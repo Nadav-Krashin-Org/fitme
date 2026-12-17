@@ -19,6 +19,8 @@
 //                              and counted: whether the month's use stayed taken), or 502 tryon_unchecked. Held and
 //                              asked for again by its attempt as a studio photo is. Not found unless TRYON_ENABLED.
 //   POST /v1/tryon/received    { attempt }; headers prove the device -> 200: the phone has the attempt's picture
+//   POST /v1/usage             {} (exactly); headers prove the device -> this month's uses of each allowance (see
+//                              `usage`). Takes no use and calls no AI, so it answers while paused and past every cap.
 //
 // Errors use the Messages API's error shape, { type: "error", error: { type, message } }, so the app decodes them
 // the same way as Anthropic's.
@@ -38,7 +40,7 @@ import {
   type StudioHold,
 } from "./attempt";
 import { checkChallenge, makeChallenge } from "./challenge";
-import { dayOf, type Allowance } from "./ledger";
+import { dayOf, monthlyFeatures, type Allowance, type MonthlyUsage } from "./ledger";
 import {
   blockingTryOnFindings,
   blockingTryOnProblems,
@@ -98,7 +100,8 @@ export interface Config {
 }
 
 export type DeviceVerdict =
-  | { ok: true; remaining: number }
+  /** `month`: the UTC month the use was taken in, so a use given back goes to that month only. */
+  | { ok: true; remaining: number; month: string }
   | { ok: false; status: number; type: string; message: string };
 
 /** How a request proves its device: an App Attest assertion over the body, or (Staging) an install ID. */
@@ -125,7 +128,9 @@ export interface DeviceLedger {
   register(key: AttestedKey): Promise<boolean>;
   authorize(assertion: string, clientData: Uint8Array, feature: Feature, appIds: string[]): Promise<DeviceVerdict>;
   authorizeUnattested(feature: Feature): Promise<DeviceVerdict>;
-  returnUse(feature: Feature): Promise<void>;
+  returnUse(feature: Feature, month: string): Promise<void>;
+  /** This month's uses, with the proof checked and its counter kept, and nothing taken (`DeviceRules.usage`). */
+  usage(proof: Proof): Promise<{ ok: true; usage: MonthlyUsage } | Extract<DeviceVerdict, { ok: false }>>;
   beginStudio(proof: Proof, attempt: string, digest: string, mayDraw: boolean, kind: AttemptKind): Promise<StudioStart>;
   abandonStudio(attempt: string, claim: string, kind: AttemptKind): Promise<boolean>;
   settleStudio(
@@ -251,6 +256,7 @@ export async function handle(request: Request, deps: Dependencies): Promise<Resp
   if (request.method === "POST" && url.pathname === "/v1/studio") return studio(request, deps);
   if (request.method === "POST" && url.pathname === "/v1/studio/received") return received(request, deps, "studio");
   if (request.method === "POST" && url.pathname === "/v1/tryon") return tryOn(request, deps);
+  if (request.method === "POST" && url.pathname === "/v1/usage") return usage(request, deps);
   if (request.method === "POST" && url.pathname === "/v1/tryon/received") {
     // Off, the receipt route is as absent as the try-on route: hiding the app's button doesn't stop a direct call.
     return tryOnParts(deps) ? received(request, deps, "tryon") : notFound();
@@ -304,17 +310,17 @@ async function messages(request: Request, deps: Dependencies): Promise<Response>
   const verdict = await authorize(request, bytes, feature, deps);
   if (!verdict.ledger) return verdict.response;
   if (!(await deps.underDailyCap())) {
-    await verdict.ledger.returnUse(feature);
+    await verdict.ledger.returnUse(feature, verdict.month);
     return error(503, "daily_cap", "FitMe's AI is at capacity for today. Try again tomorrow.");
   }
 
   const reply = await deps.callClaude(checked.body).catch(() => null);
   if (!reply) {
-    await verdict.ledger.returnUse(feature);
+    await verdict.ledger.returnUse(feature, verdict.month);
     return error(502, "api_error", "Couldn't reach Claude.");
   }
   const givenBack = reply.status >= 500 || reply.status === 429;
-  if (givenBack) await verdict.ledger.returnUse(feature);
+  if (givenBack) await verdict.ledger.returnUse(feature, verdict.month);
   if (reply.tokens > 0) await deps.addTokens(reply.tokens);
   // A use given back isn't a request served; the tokens a reply reports were used either way.
   const served: TotalsEvent[] = givenBack ? [] : [{ kind: "request", feature }];
@@ -444,11 +450,11 @@ async function studioResult(
   }
   const imageDay = await deps.takeDailyImage();
   if (!imageDay) {
-    await verdict.ledger.returnUse("studio");
+    await verdict.ledger.returnUse("studio", verdict.month);
     const response = error(503, "daily_cap", "Studio photos are at capacity for today. Try again tomorrow.");
     return ended(response, { outcome: "image_cap", ...about });
   }
-  const giveBack = () => verdict.ledger.returnUse("studio");
+  const giveBack = () => verdict.ledger.returnUse("studio", verdict.month);
   const taken = { giveBack, remaining: verdict.remaining, day: imageDay, ledger: verdict.ledger, countDay: day };
   return draw(checked, taken, about, deps, started, note);
 }
@@ -1251,9 +1257,39 @@ async function drawTryOn(
   return { ...tryOnEnded(jsonResponse(picture, headers), { ...shown, ...measured }), picture };
 }
 
+/**
+ * This phone's monthly allowances, for Settings: each feature's uses this month, the try-ons refused and given back,
+ * and when they all start again. The device's own record only, read in one step with its proof; the day's caps
+ * across every device aren't a phone's and aren't listed. Try-on is listed only while its routes are on.
+ *
+ * The body is exactly `{}`: an assertion is over the body alone, so one made for another route can't be spent here.
+ */
+async function usage(request: Request, deps: Dependencies): Promise<Response> {
+  const bytes = (await readUpTo(request, usageBody.length)) ?? new Uint8Array();
+  if (new TextDecoder().decode(bytes) !== usageBody) {
+    return error(400, "invalid_request_error", "The body must be {}.");
+  }
+  const who = identify(request, bytes, deps);
+  if (!who.ledger) return who.response;
+  const read = await who.ledger.usage(who.proof);
+  if (!read.ok) return error(read.status, read.type, read.message);
+  const tryOnAvailable = tryOnParts(deps) !== null;
+  const listed = monthlyFeatures.filter((feature) => feature !== "tryon" || tryOnAvailable);
+  const body = {
+    asOf: read.usage.asOf.toISOString(),
+    resetsAt: read.usage.resetsAt.toISOString(),
+    features: Object.fromEntries(listed.map((feature) => [feature, read.usage.features[feature]])),
+    refusals: read.usage.refusals,
+    tryOnAvailable,
+  };
+  return Response.json(body, { headers: { "cache-control": "private, no-store" } });
+}
+
+const usageBody = "{}";
+
 /** A refusal carries its status and type apart from the response, for the log. */
 type Authorization =
-  | { ledger: DeviceLedger; remaining: number; response?: never }
+  | { ledger: DeviceLedger; remaining: number; month: string; response?: never }
   | { ledger?: never; remaining?: never; response: Response; status: number; type: string };
 
 /** Attested devices sign the body; on Staging, a device without App Attest may use an install ID instead. */
@@ -1270,7 +1306,7 @@ async function authorize(
       ? await who.ledger.authorize(who.proof.assertion, body, feature, deps.config.appIds)
       : await who.ledger.authorizeUnattested(feature);
   if (!verdict.ok) return refused(verdict.status, verdict.type, verdict.message);
-  return { ledger: who.ledger, remaining: verdict.remaining };
+  return { ledger: who.ledger, remaining: verdict.remaining, month: verdict.month };
 }
 
 /** The device a request names, and how it proves it; checked by the device's ledger. */

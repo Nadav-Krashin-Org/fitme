@@ -15,12 +15,14 @@ import type { DeviceLedger, DeviceVerdict, Proof, StudioStart } from "./handler"
 import {
   acceptCounter,
   giveBackRefusal,
+  monthlyUsage,
   newDevice,
   returnUse,
   takeUse,
   usesLeft,
   type Allowance,
   type DeviceRecord,
+  type MonthlyUsage,
 } from "./ledger";
 import type { Feature } from "./validate";
 
@@ -66,9 +68,21 @@ export class DeviceRules implements DeviceLedger {
     return this.take(proven.record, feature, proven.allowance);
   }
 
-  async returnUse(feature: Feature): Promise<void> {
+  /** Gives back a use taken in `month` (`DeviceVerdict.month`); after the month has turned, nothing. */
+  async returnUse(feature: Feature, month: string): Promise<void> {
     const record = await this.store.get();
-    if (record) await this.store.put(returnUse(record, feature));
+    if (record) await this.store.put(returnUse(record, feature, month));
+  }
+
+  /**
+   * This month's uses, read in one step with the proof's check: the counter is kept (a replay must be refused) and
+   * nothing is taken. A record from an earlier month is read as a new month's, and left as it is.
+   */
+  async usage(proof: Proof): Promise<{ ok: true; usage: MonthlyUsage } | Refusal> {
+    const proven = await this.prove(proof);
+    if ("ok" in proven) return proven;
+    if (proof.kind === "assertion") await this.store.put(proven.record);
+    return { ok: true, usage: monthlyUsage(proven.record, proven.allowance, this.now()) };
   }
 
   /**
@@ -285,7 +299,7 @@ export class DeviceRules implements DeviceLedger {
       return denied(429, "allowance_exceeded", "This month's AI allowance is used up. It resets on the 1st.");
     }
     await this.store.put(taken.record);
-    return { ok: true, remaining: taken.remaining };
+    return { ok: true, remaining: taken.remaining, month: taken.record.month };
   }
 }
 

@@ -89,7 +89,8 @@ month per phone, 40 a day on staging. Decisions: DECISIONS.md, the 2026-12-16 an
      a "Not for today" list of the left-out pieces with one reason each, tappable (a forced pick stays until Today
      rebuilds its list); a repeat of a card on screen shown but not tappable; extras' reasons in a later step.
      Not the small fixes batch. The brief is in the session's scratchpad (swaps-brief.md).
-2. **AI quotas in Settings: being built** (2026-12-17). Nadav: the screen never reaches the proxy with AI not
+2. **AI quotas in Settings: pushed** (2026-12-18, "Your AI this month"), with "No short over short". Staging proxy
+   `7975b106` has `/v1/usage`; production gets it on his yes of 2026-12-17. Nadav: the screen never reaches the proxy with AI not
    allowed ("Yes"), and yes to its production deploy ("Deploy"), with the month-boundary refund fix. Oversized
    wording: no change, the quarter zip came out right on 221+ ("It came out fine for now").
 3. **CI speed, the warm run:** run 50073039934 (23bedd0) reused the build folder ("App tests build in

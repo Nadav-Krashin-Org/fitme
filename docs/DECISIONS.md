@@ -5,6 +5,8 @@ entries (supersede them instead).
 
 ## Index
 
+- 2026-12-17: [No short sleeve over a short sleeve](#2026-12-17-no-short-sleeve-over-a-short-sleeve)
+- 2026-12-17: [Your AI this month](#2026-12-17-your-ai-this-month)
 - 2026-12-17: ["See it on me" on the occasion tag's row](#2026-12-17-see-it-on-me-on-the-occasion-tags-row)
 - 2026-12-17: ["Not for today" for extras](#2026-12-17-not-for-today-for-extras)
 - 2026-12-17: [A failed Try again keeps the old picture](#2026-12-17-a-failed-try-again-keeps-the-old-picture)
@@ -150,6 +152,47 @@ entries (supersede them instead).
 - 2026-11-05: [Personal tool, native iOS, local-first](#2026-11-05-personal-tool-native-ios-local-first)
 
 ---
+
+## 2026-12-17: No short sleeve over a short sleeve
+
+- **Decision:** no piece with short sleeves is worn over a piece with short sleeves (`Layering.wearsShortOverShort`):
+  a short-sleeve shirt (a camp-collar shirt) open over a short-sleeve tee is refused, whether the shirt is filed as a
+  top, a mid layer or a jacket. Two tops are checked in `Layering.kind`, and every outfit in `Rules`, so suggestions,
+  swaps, packing, the gap finder and the stylist's composition check all refuse it. A swap that would make it is
+  listed under "Not for today" with "A short sleeve over a short sleeve" (`OutfitProblem.shortSleeveOverShortSleeve`)
+  and can't be swapped in, whatever reason its row shows. An outfit saved before the rule offers no extras. A
+  long-sleeve shirt open over a tee, a long sleeve pulled on over a tee, a tee over a long sleeve, and a short-sleeve
+  shirt over a tank are unchanged. A top that opens but whose name and owner say no sleeve length ("Washed denim
+  shirt") counts as short-sleeved until its sleeve is set on the item screen; a mid layer or jacket with no known
+  length counts as long, since only a top's sleeve can be set. A henley is long-sleeved unless its words say
+  otherwise, however a shop filed it, and anything that says three-quarter sleeves has no known length, so the
+  Closet's groups, the rule and the ways two tops layer read one sleeve.
+- **Why:** Nadav (2026-12-17), of an olive short-sleeve camp-collar shirt open over a striped tee on β: "I actually
+  really didnt like the green button up shirt over the t shirt", and "No short over short". An unknown top's sleeve is
+  read the safe way: he can set it, and a denim shirt missed over a tee is better than the look he turned down.
+- **Also:** the fixture closet's analyzer counts fell (1659 → 1638 looks; coatless 1621 → 1594) and four demo replay
+  days changed, all from the floral camp shirts no longer pairing with tees (with their sleeve set long, both closets
+  give exactly what they gave before). The demo scores fixture was recorded again. Built by Opus (Fable's quota was
+  out), reviewed by Codex three times.
+
+## 2026-12-17: Your AI this month
+
+Nadav: "I would like to have a place in the setting with all of the users current quota". Plan reviewed by Codex.
+
+- **Decision:** Settings, AI and privacy, "Your AI this month": each monthly allowance of this device (reading photos,
+  studio photos, outfit advice, chat, trip review, and See it on me where offered), used of allowed with a bar,
+  terracotta under 10% left, and the reset in the phone's time zone. Numbers come from a signed `POST /v1/usage`
+  (body exactly `{}`): no use taken, no AI, answers while paused, `no-store`; the assertion's counter is saved in the
+  same Durable Object step as the read; install IDs only where staging allows them. A record from an earlier month
+  reads as nothing used, without a rollover written. The last good answer is kept per proxy and device (a hash) until
+  its reset, shown with "Last checked" when a check fails; Try again fetches once; no timers.
+- **AI off (Nadav: "Yes"):** with AI not allowed the screen says so and asks nothing: no challenge, no key, no
+  signature, no request, and nothing kept is shown. Consent is re-checked at every step that would reach the proxy or
+  sign (before the challenge, each attestation try, the registration POST, each signature, and the usage POST), so
+  turning AI off midway stops it too. Other AI features keep their up-front consent check.
+- **Refund fix:** a use given back (`/v1/messages`, studio without an attempt ID) carries the UTC month it was taken
+  in, and a refund after the month turned subtracts nothing (Codex found it while reviewing the plan).
+- **Left:** the try-on card's own hard-coded 30 a month (`TryOnModel+State.swift`).
 
 ## 2026-12-17: "See it on me" on the occasion tag's row
 

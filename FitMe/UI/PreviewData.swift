@@ -310,4 +310,28 @@ struct PreviewConsent: AIConsentStoring {
 
     func writeTryOn(_: AIConsent) {}
 }
+
+/// "Your AI this month" part-way through a month, with the chat nearly used up.
+struct PreviewAIUsage: AIUsageReading {
+    func read() async throws -> AIUsageRead {
+        AIUsageRead(snapshot: snapshot, device: nil)
+    }
+
+    private var snapshot: AIUsageSnapshot {
+        AIUsageSnapshot(
+            asOf: .now,
+            resetsAt: .now.addingTimeInterval(14 * 86400),
+            features: [
+                .tag: AIUsageCount(used: 12, allowed: 500, remaining: 488),
+                .studio: AIUsageCount(used: 40, allowed: 300, remaining: 260),
+                .stylist: AIUsageCount(used: 3, allowed: 60, remaining: 57),
+                .chat: AIUsageCount(used: 95, allowed: 100, remaining: 5),
+                .bag: AIUsageCount(used: 0, allowed: 20, remaining: 20),
+                .tryon: AIUsageCount(used: 5, allowed: 30, remaining: 25),
+            ],
+            refusals: AIUsageRefusals(used: 2, allowed: 10),
+            tryOnAvailable: true
+        )
+    }
+}
 #endif

@@ -46,6 +46,19 @@ struct AISettingsView: View {
                 if dependencies.showsTryOn {
                     tryOn
                 }
+                if let usage = dependencies.aiUsage {
+                    Section {
+                        NavigationLink {
+                            AIUsageView(model: AIUsageModel(
+                                source: usage,
+                                consent: dependencies.aiConsent,
+                                showsTryOn: dependencies.showsTryOn
+                            ))
+                        } label: {
+                            switchLabel("Your AI this month", "Usage on this device")
+                        }
+                    }
+                }
                 Section {
                     Link("Privacy policy", destination: PrivacyLinks.policy)
                 }

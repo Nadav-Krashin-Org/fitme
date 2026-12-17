@@ -232,8 +232,13 @@ export class DeviceLedgerObject extends DurableObject<Env> {
     return this.ctx.blockConcurrencyWhile(() => this.rules().authorizeUnattested(feature));
   }
 
-  returnUse(feature: Feature): Promise<void> {
-    return this.ctx.blockConcurrencyWhile(() => this.rules().returnUse(feature));
+  returnUse(feature: Feature, month: string): Promise<void> {
+    return this.ctx.blockConcurrencyWhile(() => this.rules().returnUse(feature, month));
+  }
+
+  usage(proof: Proof): ReturnType<DeviceRules["usage"]> {
+    // Serialized: the assertion's counter is checked and kept in the same step as the read.
+    return this.ctx.blockConcurrencyWhile(() => this.rules().usage(proof));
   }
 
   beginStudio(proof: Proof, attempt: string, digest: string, mayDraw: boolean, kind: AttemptKind): Promise<StudioStart> {
