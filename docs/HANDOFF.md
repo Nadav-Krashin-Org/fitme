@@ -66,8 +66,11 @@ month per phone, 40 a day on staging. Decisions: DECISIONS.md, the 2026-12-16 an
 
 ## Next steps
 
-1. **CI speed: waiting on Nadav's pick** (audit below). Items 1 to 3 change the checks only; R1 and R2 change the
-   release pipeline and need his yes.
+1. **CI speed: Nadav approved "1 to 3 plus R1"** (2026-12-17, 14:05 Israel time), which is his yes for these
+   pipeline changes. Build them through the usual routine (plan with Codex, builder, review), using the audit's
+   numbers below: 1, run engine and app tests at the same time; 2, keep Debug build output between runs outside the
+   checkout, with `verify-release` still building fresh; 3, turn code coverage off in CI; R1, the deploy jobs
+   install only xcodegen. **Not R2:** the staging build and upload stay on GitHub's Macs.
 2. **Brief 6 on his phone** once build 217 is up.
 3. **The ad** ([AD_PLAN.md](AD_PLAN.md)), last known 2026-12-12: his pick of music, a render at 1440x2560, a look on
    an iPhone in Reels and Stories, then budget and countries.
@@ -87,7 +90,7 @@ Medians from 9 runs on main on the Mac mini runner (49745447203 to 50026594768):
 - Deploy Staging (still on GitHub's Macs) 7.1 min, sometimes after a 5 to 10 min wait for a free Mac. Push to
   TestFlight about 16.5 min.
 
-Proposals, waiting on Nadav's pick (savings estimated):
+Proposals (savings estimated); Nadav picked 1 to 3 and R1:
 1. Run engine and app tests at the same time: about 2 min. Risk: memory contention on 16 GB.
 2. Keep Debug build output between runs, outside the checkout: about 1 min. Risk: stale state. `verify-release`
    keeps a fresh folder.
