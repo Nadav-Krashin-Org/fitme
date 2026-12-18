@@ -155,7 +155,11 @@ struct HeavyOuterwearTests {
         #expect(best.isWarmEnough)
     }
 
-    @Test func aTripOfCoolDaysIsCoveredWithOnlyAPuffer() {
+    /// A trip of cool days whose only jacket is a puffer is covered, every day warm enough. Until 2026-12-18 this
+    /// asked for the puffer to be packed, which it was over the navy long sleeve (2). Since a very warm coat needs a
+    /// medium (3) piece or heavier next to it (`Rules.isTooLightUnderCoat`), the tee under the long sleeve covers
+    /// these days without it; what's asked now is that no day wears the puffer over a piece lighter than 3.
+    @Test func aTripOfCoolDaysIsCoveredWithoutThePufferOverALightPiece() {
         let closet = Self.base + [
             Self.puffer,
             makeItem("grey tee", .top, ["#9A9A9A"]),
@@ -172,9 +176,12 @@ struct HeavyOuterwearTests {
         let result = PackingOptimizer().pack(closet: closet, trip: trip)
 
         #expect(result.uncovered.isEmpty, "\(result.summary)")
-        #expect(result.items.contains(Self.puffer), "\(result.summary)")
         for assignment in result.assignments {
             #expect(assignment.outfit?.isWarmEnough == true, "\(assignment.outfit?.id ?? "-")")
+            #expect(
+                assignment.outfit.map { Rules.isTooLightUnderCoat($0.outfit) } == false,
+                "\(assignment.outfit?.id ?? "-")"
+            )
         }
     }
 

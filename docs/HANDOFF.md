@@ -89,15 +89,17 @@ month per phone, 40 a day on staging. Decisions: DECISIONS.md, the 2026-12-16 an
      a "Not for today" list of the left-out pieces with one reason each, tappable (a forced pick stays until Today
      rebuilds its list); a repeat of a card on screen shown but not tappable; extras' reasons in a later step.
      Not the small fixes batch. The brief is in the session's scratchpad (swaps-brief.md).
-2. **AI quotas in Settings: pushed** (2026-12-18, "Your AI this month"), with "No short over short". Staging proxy
+2. **Warmth under a warm coat, and the Dec 16 small fixes: pushed** (2026-12-18, "Send both"). See DECISIONS
+   for both. Not changed: the olive shirt's "Dark grey" color tag (his yes needed).
+3. **AI quotas in Settings: pushed** (2026-12-18, "Your AI this month"), with "No short over short". Staging proxy
    `7975b106` and production `95aaebc1` have `/v1/usage`. Nadav: the screen never reaches the proxy with AI not
    allowed ("Yes"), and yes to its production deploy ("Deploy"), with the month-boundary refund fix. Oversized
    wording: no change, the quarter zip came out right on 221+ ("It came out fine for now").
-3. **CI speed, the warm run:** run 50073039934 (23bedd0) reused the build folder ("App tests build in
+4. **CI speed, the warm run:** run 50073039934 (23bedd0) reused the build folder ("App tests build in
    …/DerivedData-27B52-2.49.1-g1", no warning), but "Engine and app tests" took 5.6 minutes against 5.2 cold: that
    push changed many app files. Checks 7.9 minutes, push to upload 13.2. Judge it again on a push that changes little.
-4. **Brief 6 on his phone** (build 217 or 218).
-5. **The ad** ([AD_PLAN.md](AD_PLAN.md)), last known 2026-12-12: his pick of music, a render at 1440x2560, a look on
+5. **Brief 6 on his phone** (build 217 or 218).
+6. **The ad** ([AD_PLAN.md](AD_PLAN.md)), last known 2026-12-12: his pick of music, a render at 1440x2560, a look on
    an iPhone in Reels and Stories, then budget and countries.
 6. Confirm the App Attest fix on a real iPhone, then decide with him whether it goes out as 1.0.3.
 7. Colors for worn pieces that have no studio photo, and shoes photographed from above.

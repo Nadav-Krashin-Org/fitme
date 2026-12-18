@@ -71,8 +71,14 @@ extension OutfitProblem {
         case .bulkyUnderLayer: "Too bulky under its layer"
         case .tooMuchDenim: "Too much denim"
         case .warmTopWithShorts: "A warm top with shorts"
-        default: occasionText(occasion)
+        default: underCoatText ?? occasionText(occasion)
         }
+    }
+
+    /// A piece too light for the warm coat over it, which names how warm the coat is.
+    private var underCoatText: String? {
+        guard case let .tooLightUnderCoat(coatWarmth) = self else { return nil }
+        return "Too light under a \(coatWarmth >= 5 ? "very warm" : "warm") coat"
     }
 
     /// The problems about the occasion, which they name.

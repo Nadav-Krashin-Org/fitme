@@ -365,23 +365,28 @@ struct PurchaseCheckTests {
     /// b04, 114 with s01; coatless 1621): the fixture's floral camp shirt is short-sleeved, and open over a tee it
     /// had found looks no search for one top kept. With its sleeve set long the counts are the old ones exactly;
     /// the gaps and their examples are the same as before.
+    ///
+    /// They fell again on 2026-12-18, when a piece too light for its warm coat stopped being an outfit (1638 before,
+    /// 112 with s01): the fixture's overcoat had gone over tees and shirts of warmth 1 and 2. The coatless closet's
+    /// own count is the same, but a camel overcoat (5) now brings 6 new outfits, not 61: most of the looks it
+    /// added were a light top under it. So the rain jacket's gap leads, and its examples are shown.
     @Test func analyzeGivesWhatItGaveBefore() {
         let full = analyzer.analyze(Fixtures.closet)
-        #expect(full.totalLooks == 1638)
+        #expect(full.totalLooks == 1625)
         #expect(full.looksByItem["b04"] == 93)
         #expect(full.looksByItem["t12"] == 18)
         #expect(full.looksByItem["d04"] == 2)
-        #expect(full.looksByItem["s01"] == 112)
+        #expect(full.looksByItem["s01"] == 110)
         #expect(full.gaps.isEmpty)
 
         let coatless = analyzer.analyze(Fixtures.closet.filter { $0.category != .outerwear })
         #expect(coatless.totalLooks == 1594)
-        #expect(coatless.gaps.map(\.item.id) == ["gap-camel-overcoat", "gap-rain-jacket", "gap-denim-jacket"])
-        #expect(coatless.gaps.map(\.newOutfits) == [61, 15, 3])
+        #expect(coatless.gaps.map(\.item.id) == ["gap-rain-jacket", "gap-camel-overcoat", "gap-denim-jacket"])
+        #expect(coatless.gaps.map(\.newOutfits) == [15, 6, 3])
         let examples = coatless.gaps.first?.examples ?? []
-        #expect(examples.map { ClosetAnalyzer.lookKey($0.outfit) } == ["t17+b01+s01", "t07+b03+s02", "t11+b06+s06"])
-        #expect(examples.map(\.context.occasion) == [.casual, .smartCasual, .formal])
-        #expect(examples.allSatisfy { $0.context.weather.feelsLikeC == 4 })
+        #expect(examples.map { ClosetAnalyzer.lookKey($0.outfit) } == ["t04+b02+s07", "t17+b01+s03", "t23+b12+s04"])
+        #expect(examples.map(\.context.occasion) == [.casual, .casual, .sport])
+        #expect(examples.map(\.context.weather.feelsLikeC) == [13, 4, 4])
     }
 
     /// The fixture's grey hoodie, tagged sporty before the tag meant "made for exercise", with beige chinos and white

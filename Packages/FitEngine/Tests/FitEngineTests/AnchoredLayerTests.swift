@@ -85,14 +85,16 @@ struct AnchoredLayerTests {
     }
 
     /// With only a heavy coat to go over it, the half-zip isn't what keeps the outfit warm, and was dropped as a
-    /// layer the day doesn't call for: the same false note.
+    /// layer the day doesn't call for: the same false note. Since 2026-12-18 it has its place asked for or not: the
+    /// parka needs it, since the tee alone is too light for it (`Rules.hasUnneededLayer`).
     @Test func theLayerAskedForIsWornUnderAHeavyCoat() throws {
         let onlyTheParka = Self.closet.filter { $0 != Self.lightJacket }
         let found = OutfitGenerator().suggest(from: onlyTheParka, context: day(8), mustInclude: Self.halfZip)
         let first = try #require(found.first)
         #expect(first.isWarmEnough)
         #expect(first.outfit.outerwear == Self.parka)
-        #expect(Rules.violations(of: outfit(Self.halfZip, Self.parka), context: day(8)) == [.unneededLayer])
+        #expect(Rules.violations(of: outfit(Self.halfZip, Self.parka), context: day(8)).isEmpty)
+        #expect(Rules.isTooLightUnderCoat(outfit(Self.parka)))
     }
 
     /// Asking for a layer changes nothing for a jacket the day doesn't need: at 13° the half-zip is enough.

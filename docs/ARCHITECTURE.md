@@ -135,6 +135,10 @@ DraftReviewView ─► FindOnlineView (brand, item, style number, notes, or a pa
   - Every reaction publishes a `Toast`; ✕ includes an undo.
 - **Look:** every color, font and shape comes from `UI/Theme.swift`, and screens compose `UI/Components.swift`.
   Tabs: Today, Trips, Saved, Closet, Settings.
+- **When nothing passes every rule:** `Leniency` (`OutfitGenerator+Shown.swift`) names what a search may let go:
+  `.none`, `.warmUnderCoat` (a warm coat asked for), `.lightUnderCoat`, `.cold`, in that order, each only when the
+  ones before found nothing. Today, trip slots (`slotOutfits`) and packing (`warmestFallback`) share it; the replay
+  (`ReplayGrid.Excused`) excuses an outfit only when the earlier passes found nothing.
 - **Stylist:** `ClaudeStylist.pick` gets 12 diversified engine candidates as labeled text and returns up to 3
   label-constrained picks with reasons.
 - **Extras:** suggestions arrive finished (`OutfitGenerator.suggest`). `OutfitCollage` draws them in a third column

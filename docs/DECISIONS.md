@@ -5,6 +5,8 @@ entries (supersede them instead).
 
 ## Index
 
+- 2026-12-18: [A warm coat needs weight under it](#2026-12-18-a-warm-coat-needs-weight-under-it)
+- 2026-12-18: [Piece names inside a sentence; a time allowance for app tests](#2026-12-18-piece-names-inside-a-sentence-a-time-allowance-for-app-tests)
 - 2026-12-17: [No short sleeve over a short sleeve](#2026-12-17-no-short-sleeve-over-a-short-sleeve)
 - 2026-12-17: [Your AI this month](#2026-12-17-your-ai-this-month)
 - 2026-12-17: ["See it on me" on the occasion tag's row](#2026-12-17-see-it-on-me-on-the-occasion-tags-row)
@@ -152,6 +154,50 @@ entries (supersede them instead).
 - 2026-11-05: [Personal tool, native iOS, local-first](#2026-11-05-personal-tool-native-ios-local-first)
 
 ---
+
+## 2026-12-18: A warm coat needs weight under it
+
+- **Decision:** the piece next to a coat (the mid layer, else the top worn outside of two, else the one-piece; a
+  tailored jacket counts) must be at least warmth 2 ("Light") under a warmth-4 coat and 3 ("Medium") under a
+  warmth-5 one (`Rules.isTooLightUnderCoat`, `OutfitProblem.tooLightUnderCoat`). A one-piece directly under a 5 coat
+  may be 2. A mid layer that keeps a warm coat's pairing right is never "unneeded". A swap or extra that breaks it is
+  listed under "Not for today" ("Too light under a (very) warm coat") and stays tappable; an outfit already shown
+  that way keeps its accessory edits, and a stack a retagged piece made too light takes none.
+- **When nothing passes every rule** (`Leniency`, `OutfitGenerator+Shown.swift`), each pass runs only if the ones
+  before found nothing: strict; for a warm coat asked for, the coat over the mid layer it needs, up to 2 above the
+  day's warmth; a piece too light for its coat, warm enough; the cold search, warmest first, pairing only settling
+  exact ties. Today, trip slots (`slotOutfits`) and packing (`warmestFallback`, with its score threshold) share the
+  order; the gap finder, analyzer and purchase check stay strict. The replay excuses an outfit only when the earlier
+  passes found nothing. A bare mid layer below the floor isn't offered when the same clothes with a jacket are. A mid layer counts as needed
+  under a warm coat only when it fixes the pairing. A trip day only the fallback can dress gets a fresh top per day,
+  and a day the home closet could dress isn't redressed in the fallback. When only the fallback can
+  dress a rainy day and it wears the closet's waterproof coat, that coat is packed as rain gear (only when it fits the bag;
+  otherwise the day is dressed without cover, as before), with the waterproof shoes the day needs, and packing never leaves more days undressed than before; fallback days keep wear limits across a laundry cycle, counting what its properly dressed days wear;
+  for packing only, cold days keep every outfit within a point of the warmest, so each day can wear its own top.
+- **Why:** Nadav (2026-12-18), of an olive camp-collar shirt ("Very light") under a padded coat ("Very warm") on β:
+  layers far apart in warmth shouldn't be paired; a very warm coat gets a mid-weight piece under it; "Send both".
+- **Dresses:** without the exception every dress look under the women's test closet's camel coat was lost while
+  other outfits passed (replay grid 20 such looks to 7; with it 14; swing days 31 to 7, with it 17).
+- **Fewer outfits, by design:** when few outfits pass, Today shows fewer (women's formal at 3°: 5 to 3) rather than
+  filling the list with pairings he turned down (Codex suggested filling; declined).
+- **His closet replay:** before, a puffer asked for at 3° or 9° came over a graphic tee, and a 3° hike put a padded
+  coat over a running tank; after, each puffer goes over a fleece or quarter-zip, nothing is too light under a coat,
+  and no mid layer goes out without the jacket it needs. Fixture counts fell (analyzer 1638 looks to 1625; the camel
+  coat's coatless gaps 61 to 6, since most were light tops under it); both score fixtures were recorded again. Built
+  by Opus, plan and change reviewed by Codex twice each.
+
+## 2026-12-18: Piece names inside a sentence; a time allowance for app tests
+
+- **Names:** `String.inSentence` lowercases each plain capitalised word of a piece's name ("the black leather
+  jacket", "a training tee") and keeps a word with a digit, a mark inside it or another capital ("501",
+  "Arc'teryx", "APC"), a single capital ("T-shirt", "V-neck") and a short list of proper words (Breton, Fair Isle,
+  Harris, Levi's and a few more); a possessive is judged by its word ("men's tee"). A brand marked only by its
+  capital ("Nike") is lowercased, as before. Used wherever the app puts a name mid-sentence.
+- **Tests:** `make test-app` passes `-default-test-execution-time-allowance 120`, so a test stuck on a gate fails with
+  "Time limit was exceeded" and the run goes on; CI gets it through the same target, with no workflow change.
+- **Demo closet:** the grey hoodie, green fleece and navy rain shell lose "sporty"; only the demo seed changes (it is
+  loaded only by the staging button and screenshot mode, so no saved item is rewritten). The demo's Sport day at 3°
+  now has only too-cold outfits; a real workout layer would fix it.
 
 ## 2026-12-17: No short sleeve over a short sleeve
 

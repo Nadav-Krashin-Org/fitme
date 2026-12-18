@@ -14,7 +14,7 @@
   {"id": "t13", "name": "Navy crewneck sweater", "category": "top", "subcategory": "sweater", "colors": [{"hex": "#22304D"}], "fabric": "wool", "formality": 3, "warmth": 3, "styleTags": ["classic"]},
   {"id": "t14", "name": "Cream cable-knit sweater", "category": "top", "subcategory": "sweater", "colors": [{"hex": "#EDE6D6"}], "pattern": "textured", "fabric": "wool", "formality": 2, "warmth": 3, "fit": "relaxed", "styleTags": ["classic"]},
   {"id": "t15", "name": "Burgundy merino sweater", "category": "top", "subcategory": "sweater", "colors": [{"hex": "#6D2933"}], "fabric": "wool", "formality": 3, "warmth": 3, "styleTags": ["classic"]},
-  {"id": "t16", "name": "Grey hoodie", "category": "top", "subcategory": "hoodie", "colors": [{"hex": "#8E8E8E"}], "fabric": "cotton", "formality": 1, "warmth": 3, "fit": "relaxed", "styleTags": ["street", "sporty"]},
+  {"id": "t16", "name": "Grey hoodie", "category": "top", "subcategory": "hoodie", "colors": [{"hex": "#8E8E8E"}], "fabric": "cotton", "formality": 1, "warmth": 3, "fit": "relaxed", "styleTags": ["street"]},
   {"id": "t17", "name": "Black training tee", "category": "top", "subcategory": "training tee", "colors": [{"hex": "#2B2B2B"}], "fabric": "technical", "formality": 1, "warmth": 1, "styleTags": ["sporty"]},
   {"id": "t18", "name": "Floral camp-collar shirt", "category": "top", "subcategory": "camp shirt", "colors": [{"hex": "#F1E6D2", "proportion": 0.5}, {"hex": "#C2463E", "proportion": 0.3}, {"hex": "#3E6B4A", "proportion": 0.2}], "pattern": "floral", "fabric": "cotton", "formality": 2, "warmth": 1, "fit": "relaxed", "isStatement": true, "styleTags": ["boho"]},
 
@@ -35,14 +35,14 @@
   {"id": "m02", "name": "Camel quarter-zip", "category": "midLayer", "subcategory": "quarter-zip", "colors": [{"hex": "#C19A6B"}], "fabric": "wool", "formality": 3, "warmth": 2, "styleTags": ["classic"]},
   {"id": "m03", "name": "Navy blazer", "category": "midLayer", "subcategory": "blazer", "colors": [{"hex": "#1F2B48"}], "fabric": "wool", "formality": 4, "warmth": 2, "styleTags": ["classic"]},
   {"id": "m04", "name": "Charcoal suit jacket", "category": "midLayer", "subcategory": "suit jacket", "colors": [{"hex": "#2E2F33"}], "fabric": "wool", "formality": 5, "warmth": 2, "fit": "slim", "styleTags": ["classic"]},
-  {"id": "m05", "name": "Green fleece", "category": "midLayer", "subcategory": "fleece", "colors": [{"hex": "#3D4A3F"}], "fabric": "fleece", "formality": 2, "warmth": 3, "styleTags": ["outdoor", "sporty"]},
+  {"id": "m05", "name": "Green fleece", "category": "midLayer", "subcategory": "fleece", "colors": [{"hex": "#3D4A3F"}], "fabric": "fleece", "formality": 2, "warmth": 3, "styleTags": ["outdoor"]},
 
   {"id": "o01", "name": "Denim jacket", "category": "outerwear", "subcategory": "denim jacket", "colors": [{"hex": "#4F6E92"}], "fabric": "denim", "formality": 2, "warmth": 2},
   {"id": "o02", "name": "Black leather jacket", "category": "outerwear", "subcategory": "leather jacket", "colors": [{"hex": "#151515"}], "fabric": "leather", "formality": 3, "warmth": 3, "fit": "slim", "styleTags": ["edgy"]},
   {"id": "o03", "name": "Beige trench coat", "category": "outerwear", "subcategory": "trench coat", "colors": [{"hex": "#C9B08A"}], "fabric": "cotton", "formality": 4, "warmth": 3, "styleTags": ["classic"], "waterResistant": true},
   {"id": "o04", "name": "Charcoal wool overcoat", "category": "outerwear", "subcategory": "overcoat", "colors": [{"hex": "#3A3A3C"}], "fabric": "wool", "formality": 4, "warmth": 5, "styleTags": ["classic"]},
   {"id": "o05", "name": "Black puffer jacket", "category": "outerwear", "subcategory": "puffer", "colors": [{"hex": "#121212"}], "fabric": "technical", "formality": 2, "warmth": 5, "fit": "relaxed", "styleTags": ["street"], "waterResistant": true},
-  {"id": "o06", "name": "Navy rain shell", "category": "outerwear", "subcategory": "rain jacket", "colors": [{"hex": "#1F2B48"}], "fabric": "technical", "formality": 2, "warmth": 2, "styleTags": ["sporty", "outdoor"], "waterResistant": true},
+  {"id": "o06", "name": "Navy rain shell", "category": "outerwear", "subcategory": "rain jacket", "colors": [{"hex": "#1F2B48"}], "fabric": "technical", "formality": 2, "warmth": 2, "styleTags": ["outdoor"], "waterResistant": true},
   {"id": "o07", "name": "Olive field jacket", "category": "outerwear", "subcategory": "field jacket", "colors": [{"hex": "#5A5F3A"}], "fabric": "cotton", "formality": 2, "warmth": 3, "styleTags": ["outdoor"]},
 
   {"id": "s01", "name": "White leather sneakers", "category": "shoes", "subcategory": "sneakers", "colors": [{"hex": "#F4F4F2"}], "fabric": "leather", "formality": 2, "warmth": 2, "styleTags": ["minimal"]},

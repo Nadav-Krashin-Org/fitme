@@ -5,6 +5,14 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **A warm coat gets weight under it.** A "Warm" coat needs a "Light" or heavier piece next to it, a "Very warm" one
+  "Medium" or heavier (a dress directly under it may be "Light"), in suggestions, swaps, extras, packing and the
+  stylist's check. A swap that would break it is listed under "Not for today" ("Too light under a very warm coat")
+  and can still be tapped. When nothing in the closet pairs well, the closest outfits are shown, in a fixed order.
+- **Small fixes.** The demo closet's grey hoodie, green fleece and navy rain shell are no longer Workout pieces. The
+  closet filter's Style ⓘ opens the guide at Styles. A piece's name inside a sentence is lowercased word by word
+  ("the black leather jacket"), keeping proper words ("Breton", "Levi's", "T-shirt"). App tests have a 2-minute
+  allowance each, so a stuck test fails instead of holding the run.
 - **No short sleeve over a short sleeve.** A short-sleeve shirt is never worn open over a short-sleeve tee, in
   suggestions, swaps, packing and the stylist's check; a swap that would make one is listed under "Not for today"
   ("A short sleeve over a short sleeve") and can't be tapped. A henley counts as long-sleeved however a shop filed it.

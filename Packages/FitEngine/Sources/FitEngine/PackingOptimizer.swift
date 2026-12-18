@@ -37,7 +37,12 @@ public struct PackingOptimizer: Sendable {
         return neutral.uncovered.count < stated.uncovered.count ? neutral : stated
     }
 
-    private func packed(closet: [Item], trip: [TripDay], profile: StyleProfile?) -> PackingResult {
+    func packed(
+        closet: [Item],
+        trip: [TripDay],
+        profile: StyleProfile?,
+        withClosestRainGear: Bool
+    ) -> PackingResult {
         let base = TripPlan(trip: trip, laundryEveryNDays: options.laundryEveryNDays, profile: profile)
         let candidates = closet
             .filter { item in base.groups.contains { Rules.isEligible(item, for: $0.context) } }
@@ -54,35 +59,19 @@ public struct PackingOptimizer: Sendable {
         let bagger = PackingOptimizer(generator: generator.withoutLayerPoints, options: options)
         // First aim for the rain gear the closet has; then plan with what made it into the bag (the limits may
         // keep some out) and keep packing for those days, so every slot still gets its own top.
-        var capsule = bagger.grow(mustPack, plan: base.requiringRainGear(from: closet), candidates: candidates)
-        let wearable = base.requiringRainGear(from: capsule)
+        let aimed = base.requiringRainGear(from: closet)
+        var capsule = bagger.grow(mustPack, plan: aimed, candidates: candidates)
+        // Rain gear the closest outfits the closet has wear on a rainy day (a waterproof puffer over a light top)
+        // still counts as the closet's: the day isn't planned without cover for want of a valid outfit with it.
+        let closestGear = withClosestRainGear
+            ? bagger.rainGear(plan: aimed, candidates: candidates, fitting: capsule) : []
+        let wearable = base.requiringRainGear(from: capsule + closestGear)
         capsule = bagger.grow(capsule, plan: wearable, candidates: candidates)
         capsule = bagger.pruned(capsule, plan: wearable)
         capsule = bagger.withWarmestForTheCold(capsule, plan: wearable, candidates: candidates)
         var clothed = assemble(capsule: capsule, trip: trip, plan: wearable, closet: candidates)
         clothed.items += brought.filter { !$0.category.isCore }
         return finished(clothed, trip: trip, profile: profile, choosingFrom: closet.filter(\.category.isExtra))
-    }
-
-    /// Days colder than anything in the closet: nothing in it makes them a valid outfit, so pack the warmest outfit
-    /// that's right in every other way and fits the bag (it's marked as not warm enough when assigned). Days the
-    /// closet could dress but the bag doesn't are left uncovered, not filled with a cold outfit.
-    private func withWarmestForTheCold(_ capsule: [Item], plan: TripPlan, candidates: [Item]) -> [Item] {
-        var packed = capsule
-        for group in plan.groups {
-            guard !canDress(group, from: packed), !canDress(group, from: candidates) else { continue }
-            // The warmest of the outfits that fit: the warmest of all may need a jacket the bag has no room for.
-            let warmest = generator.warmestFallback(
-                from: candidates,
-                context: group.context,
-                mustInclude: nil,
-                beam: generator.beamWidth
-            ) { group.accepts($0) && fits($0.items.filter { !packed.contains($0) }, into: packed) }.first
-            if let warmest {
-                packed += warmest.outfit.items.filter { !packed.contains($0) }
-            }
-        }
-        return packed
     }
 
     /// Whether `pool` makes a valid outfit for the group, warm enough, with any rain gear it needs, and scoring at
@@ -266,7 +255,7 @@ public struct PackingOptimizer: Sendable {
 
     /// Whether `added` can go in the bag. Each limit is checked only for the categories being added, so pieces the
     /// user brings over a limit (four pairs of shoes) use up that category without blocking a top or trousers.
-    private func fits(_ added: [Item], into capsule: [Item]) -> Bool {
+    func fits(_ added: [Item], into capsule: [Item]) -> Bool {
         let bag = capsule + added
         if let maxItems = options.maxItems, bag.count > maxItems {
             return false
@@ -360,10 +349,16 @@ public struct PackingOptimizer: Sendable {
                     return []
                 }
             }
-            // Colder than anything in the closet: dress the day in the warmest that's otherwise right, and say so.
-            return generator.warmestFallback(from: capsule, context: group.context, mustInclude: nil, beam: nil) {
-                group.accepts($0)
-            }
+            // Nothing in the closet passes every rule: dress the day in the closest the bag has, saying so when it
+            // is too cold.
+            return generator.warmestFallback(
+                from: capsule,
+                context: group.context,
+                mustInclude: nil,
+                beam: nil,
+                minScore: options.scoreThreshold,
+                keepingTheWarmestFew: true
+            ) { group.accepts($0) }
         }
         return (outfits, closetCouldDress)
     }

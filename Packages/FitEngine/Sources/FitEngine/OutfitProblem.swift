@@ -41,6 +41,9 @@ public enum OutfitProblem: Hashable, Sendable {
     case tooMuchDenim
     /// A sweater or sweatshirt worn as the top with shorts.
     case warmTopWithShorts
+    /// A coat of warmth 4 or 5 over a piece too light for it (`Rules.isTooLightUnderCoat`): a summer shirt under a
+    /// padded coat. `coatWarmth` is the coat's, which the swap reason names.
+    case tooLightUnderCoat(coatWarmth: Int)
 
     /// The rule broken, as the search and every other caller of `Rules.violations` know it.
     public var violation: Violation {
@@ -59,6 +62,7 @@ public enum OutfitProblem: Hashable, Sendable {
         case .bulkyUnderLayer: .bulkyUnderLayer
         case .tooMuchDenim: .tooMuchDenim
         case .warmTopWithShorts: .warmTopWithShorts
+        case .tooLightUnderCoat: .tooLightUnderCoat
         }
     }
 }

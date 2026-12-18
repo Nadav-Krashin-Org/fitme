@@ -177,13 +177,16 @@ struct StandInOrderTests {
     @Test func aCoatDoesNotMakeAnOutfitCloser() throws {
         let overcoat = Self.piece("Camel overcoat", .outerwear, "#B08A5A", formality: 4, warmth: 4, fabric: .wool)
         let parka = Self.piece("Olive parka", .outerwear, "#5A5E3A", formality: 2, warmth: 4)
-        let closet = [Self.oxford, Self.knitPolo, Self.whiteTee, Self.chinos, Self.sneakers, overcoat, parka]
+        // A warmth-4 coat needs a light (2) piece or heavier under it (`Rules.isTooLightUnderCoat`): the oxford is
+        // the heavier kind here, so the shirt under the parka is an outfit.
+        let oxford = Self.piece("White oxford shirt", .top, "#F4F4F2", formality: 4, warmth: 2, fabric: .cotton)
+        let closet = [oxford, Self.knitPolo, Self.whiteTee, Self.chinos, Self.sneakers, overcoat, parka]
         let cool = OutfitContext(occasion: .formal, weather: Weather(feelsLikeC: 8), date: Fixtures.startDate)
 
         let found = generator.suggest(from: closet, context: cool, limit: 8)
         try #require(found.allSatisfy { $0.standIn == .date && $0.isWarmEnough })
         let shirtUnderParka = try #require(found.firstIndex {
-            $0.outfit.top == Self.oxford && $0.outfit.innerTop == nil && $0.outfit.outerwear == parka
+            $0.outfit.top == oxford && $0.outfit.innerTop == nil && $0.outfit.outerwear == parka
         })
         let poloUnderOvercoat = try #require(found.firstIndex {
             $0.outfit.top == Self.knitPolo && $0.outfit.outerwear == overcoat

@@ -199,6 +199,8 @@ struct TodaySwapReasonsTests {
         #expect(say(.outfit(.tooCold(8))) == "Too cold for 8°")
         #expect(say(.outfit(.bulkyUnderLayer)) == "Too bulky under its layer")
         #expect(say(.outfit(.shoesTooCasualForFormal)) == "Shoes too casual for Formal")
+        #expect(say(.outfit(.tooLightUnderCoat(coatWarmth: 5))) == "Too light under a very warm coat")
+        #expect(say(.outfit(.tooLightUnderCoat(coatWarmth: 4))) == "Too light under a warm coat")
         #expect(SwapReason.tooWarm(19).text(occasion: .casual, unit: .fahrenheit) == "Too warm for 66°")
         #expect(SwapReason.tooDressy.text(occasion: nil, unit: .celsius) == "Too dressy for the occasion")
     }

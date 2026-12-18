@@ -64,6 +64,12 @@ public enum ReplayGrid {
         case closestOutfits
         /// The warmest outfits offered because none is warm enough (`ColdCause`).
         case coldFallback
+        /// Outfits with a piece too light for their warm coat (`Rules.isTooLightUnderCoat`), offered because nothing
+        /// the closet makes for the day passes every rule.
+        case tooLightUnderCoat
+        /// A warm coat asked for over the mid layer it needs, a little warm for the day
+        /// (`Rules.isWarmCoatWithWhatItNeeds`), offered because nothing for the day passes every rule.
+        case warmUnderCoat
         /// Rated great though it has a style clash, which should keep it below great (`OutfitScorer.clash`).
         case greatClash
         /// Long trousers lead a hot casual day though an outfit with shorts suits it.

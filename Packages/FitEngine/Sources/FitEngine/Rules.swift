@@ -24,6 +24,8 @@ public enum Violation: Equatable, Sendable {
     case tooMuchDenim
     /// A sweater or sweatshirt worn as the top with shorts: dressed for two seasons at once.
     case warmTopWithShorts
+    /// A warm coat over a piece too light for it (`Rules.isTooLightUnderCoat`).
+    case tooLightUnderCoat
 }
 
 /// Hard constraints. Anything that passes here is ranked by `OutfitScorer`.
@@ -194,7 +196,42 @@ public enum Rules {
         if let top = outfit.top, top.warmth >= 3, let bottom = outfit.bottom, isShorts(bottom) {
             result.append(.warmTopWithShorts)
         }
+        if let coat = outfit.outerwear, isTooLightUnderCoat(outfit) {
+            result.append(.tooLightUnderCoat(coatWarmth: coat.warmth))
+        }
         return result
+    }
+
+    /// How much lighter than a warm coat the piece next to it may be. Nadav (2026-12-18), of a camp-collar shirt
+    /// (1) under a padded coat (5): a very warm coat gets a mid-weight piece under it. So a very warm coat (5) needs
+    /// medium (3) or heavier next to it, and a warm one (4) light (2) or heavier. Lighter coats take anything.
+    static let lightestUnderCoat = 2
+    static let warmCoatFrom = 4
+
+    /// A coat of warmth 4 or 5 over a piece more than `lightestUnderCoat` steps lighter: a summer shirt under a padded
+    /// coat looks out of season on a day cold enough for the coat, however warm the two add up to. The piece next to
+    /// the coat is the mid layer (a tailored jacket too), else the top worn outside of two, else the one-piece.
+    ///
+    /// A one-piece directly under a very warm coat, with no mid layer between, may be a step lighter: light (2). A
+    /// winter dress under a wool coat is a normal look, and without this every dress look under the women's camel
+    /// coat was lost while other outfits passed every rule (on the replay grid 20 such looks fell to 7, not 14; on
+    /// swing days 31 to 7, not 17). With a mid layer between, the mid layer is judged as any other.
+    static func isTooLightUnderCoat(_ outfit: Outfit) -> Bool {
+        guard let coat = outfit.outerwear, coat.warmth >= warmCoatFrom,
+              let next = outfit.midLayer ?? outfit.top ?? outfit.onePiece
+        else { return false }
+        let dressUnderVeryWarmCoat = next.category == .onePiece && coat.warmth >= 5
+        return next.warmth < coat.warmth - lightestUnderCoat - (dressUnderVeryWarmCoat ? 1 : 0)
+    }
+
+    /// A warm coat (`warmCoatFrom`) over a mid layer it needs under it, as close as the closet comes to a coat asked
+    /// for on a day it is a little warm for: no more than a point past what the day allows.
+    static func isWarmCoatWithWhatItNeeds(_ outfit: Outfit, context: OutfitContext) -> Bool {
+        guard let coat = outfit.outerwear, coat.warmth >= warmCoatFrom, let layer = outfit.midLayer,
+              !isTooLightUnderCoat(outfit), isTooLightUnderCoat(Outfit(items: outfit.items.filter { $0 != layer }))
+        else { return false }
+        let warm = Weather.warmthTarget(at: context.dressingWeather.warmestC)
+        return dressedWarmth(of: outfit, context: context) <= warm.upperBound + 2
     }
 
     private static func shoesProblem(of outfit: Outfit) -> OutfitProblem? {
@@ -264,13 +301,19 @@ public enum Rules {
     /// jacket over a hoodie at 13° when the hoodie is warm enough on its own. A mid layer `asked` for has its place
     /// already: under a heavy coat a fleece isn't what keeps the outfit warm, and it is still the piece to wear. A
     /// jacket asked for gets no such pass: it would bring back the hoodie under it that the day doesn't need.
+    ///
+    /// A mid layer the warm coat over it needs (`isTooLightUnderCoat` without it, not with it) has its place too: at
+    /// 9° a puffer over a tee adds up to the day's warmth, and the sweatshirt between them is what makes the coat
+    /// right to wear. One still too light for the coat makes nothing right, and earns nothing.
     static func hasUnneededLayer(_ outfit: Outfit, weather: Weather, asked: Item? = nil) -> Bool {
         let warmth = upperWarmth(of: outfit)
         let needed = Weather.warmthTarget(at: weather.coolestC).lowerBound
         return [outfit.midLayer, outfit.outerwear].compactMap(\.self).contains { layer in
             let isRainCover = weather.isRainy && layer.category == .outerwear && layer.waterResistant
             let isAskedMidLayer = layer == asked && layer.category == .midLayer
-            return !isAskedMidLayer && !isRainCover && warmth - layer.warmth >= needed
+            let pairsTheCoat = layer.category == .midLayer && !isTooLightUnderCoat(outfit)
+                && isTooLightUnderCoat(Outfit(items: outfit.items.filter { $0 != layer }))
+            return !isAskedMidLayer && !isRainCover && !pairsTheCoat && warmth - layer.warmth >= needed
         }
     }
 

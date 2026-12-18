@@ -59,15 +59,20 @@ struct ShortOverLongStabilityTests {
     }
 
     /// The whole closet, searched with Today's beam of 60.
+    ///
+    /// The one-top and open-shirt rows of the cool days were pinned again on 2026-12-18, when a piece too light for
+    /// its warm coat stopped being an outfit: the fixture's puffer and overcoat went over tees and open shirts
+    /// there. Run with that rule switched off, every old count and hash came back exactly, and the new lists are the
+    /// old ones with those outfits taken out. The search with no beam is untouched: its bag has no coat above 3.
     static let withABeam = [
-        Found(.casual, 8, .oneTop, 335, 2_390_554_688_431_440_246),
-        Found(.casual, 8, .openShirt, 176, 1_190_426_165_425_605_361),
+        Found(.casual, 8, .oneTop, 270, 3_475_001_654_316_314_633),
+        Found(.casual, 8, .openShirt, 131, 10_347_115_269_992_115_058),
         Found(.casual, 8, .pulledOn, 66, 17_513_145_245_270_257_118),
-        Found(.casual, 12, .oneTop, 457, 4_984_413_072_165_682_780),
-        Found(.casual, 12, .openShirt, 228, 3_101_478_453_362_279_146),
+        Found(.casual, 12, .oneTop, 392, 5_829_771_337_872_851_803),
+        Found(.casual, 12, .openShirt, 183, 15_281_112_126_279_883_970),
         Found(.casual, 12, .pulledOn, 25, 10_720_462_690_570_081_091),
-        Found(.casual, 15, .oneTop, 404, 15_732_777_176_936_617_968),
-        Found(.casual, 15, .openShirt, 228, 11_342_962_425_980_702_534),
+        Found(.casual, 15, .oneTop, 337, 135_844_496_919_231_241),
+        Found(.casual, 15, .openShirt, 183, 15_281_112_126_279_883_970),
         Found(.casual, 15, .pulledOn, 25, 10_720_462_690_570_081_091),
         Found(.casual, 18, .oneTop, 226, 8_450_828_307_363_393_284),
         Found(.casual, 18, .openShirt, 30, 286_974_161_082_310_966),
@@ -75,17 +80,17 @@ struct ShortOverLongStabilityTests {
         Found(.casual, 20, .oneTop, 244, 2_415_684_075_024_631_360),
         Found(.casual, 20, .openShirt, 30, 461_590_964_515_877_759),
         Found(.casual, 20, .pulledOn, 15, 4_278_509_953_865_587_166),
-        Found(.travel, 12, .oneTop, 457, 4_984_413_072_165_682_780),
-        Found(.travel, 12, .openShirt, 228, 3_101_478_453_362_279_146),
+        Found(.travel, 12, .oneTop, 392, 5_829_771_337_872_851_803),
+        Found(.travel, 12, .openShirt, 183, 15_281_112_126_279_883_970),
         Found(.travel, 12, .pulledOn, 25, 10_720_462_690_570_081_091),
-        Found(.travel, 15, .oneTop, 404, 15_732_777_176_936_617_968),
-        Found(.travel, 15, .openShirt, 228, 11_342_962_425_980_702_534),
+        Found(.travel, 15, .oneTop, 337, 135_844_496_919_231_241),
+        Found(.travel, 15, .openShirt, 183, 15_281_112_126_279_883_970),
         Found(.travel, 15, .pulledOn, 25, 10_720_462_690_570_081_091),
-        Found(.date, 15, .oneTop, 201, 12_429_336_674_885_419_579),
-        Found(.date, 15, .openShirt, 205, 14_095_841_578_279_635_628),
+        Found(.date, 15, .oneTop, 177, 2_444_538_229_626_381_053),
+        Found(.date, 15, .openShirt, 175, 6_030_819_542_793_664_337),
         Found(.date, 15, .pulledOn, 18, 11_114_795_978_778_650_784),
-        Found(.smartCasual, 15, .oneTop, 203, 4_758_413_788_062_830_438),
-        Found(.smartCasual, 15, .openShirt, 205, 14_886_120_367_330_813_292),
+        Found(.smartCasual, 15, .oneTop, 178, 9_158_796_466_660_732_544),
+        Found(.smartCasual, 15, .openShirt, 175, 3_072_984_633_328_891_867),
         Found(.smartCasual, 15, .pulledOn, 0, 575_418_448_377_379_465),
     ]
 

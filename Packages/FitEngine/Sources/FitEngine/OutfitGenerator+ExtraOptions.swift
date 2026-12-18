@@ -17,15 +17,16 @@ public extension OutfitGenerator {
         forcedIn forced: Set<String> = []
     ) -> SwapOptions {
         guard !outfit.extras.contains(where: { $0.category == category }) else { return SwapOptions(offered: []) }
-        let outfit = Self.live(outfit, in: closet, forcedIn: forced)
-        let worn = scoredAsWorn(outfit, context: context, coldCause: coldCause, standIn: standIn)
+        let live = Self.live(outfit, in: closet, forcedIn: forced)
+        let worn = scoredAsWorn(live, context: context, coldCause: coldCause, standIn: standIn)
         return judgedExtras(
             category,
             onto: worn,
             from: closet,
             context: context,
             builtAround: asked,
-            beside: shown
+            beside: shown,
+            asShown: outfit
         )
     }
 
@@ -45,7 +46,8 @@ public extension OutfitGenerator {
         beside shown: [Outfit] = [],
         forcedIn forced: Set<String> = []
     ) -> SwapOptions {
-        let rest = Self.live(Outfit(items: outfit.allItems.filter { $0 != piece }), in: closet, forcedIn: forced)
+        let asShown = Outfit(items: outfit.allItems.filter { $0 != piece })
+        let rest = Self.live(asShown, in: closet, forcedIn: forced)
         let worn = scoredAsWorn(rest, context: context, coldCause: coldCause, standIn: standIn)
         let others = judgedExtras(
             piece.category,
@@ -54,10 +56,11 @@ public extension OutfitGenerator {
             context: context,
             builtAround: asked,
             beside: shown,
+            asShown: asShown,
             skipping: piece.id
         )
         let without = keeps(asked, worn) ? [worn] : []
-        if let blocked = SwapJudgment.clothesBlock(rest, beside: shown) {
+        if let blocked = SwapJudgment.clothesBlock(rest, beside: shown, asShown: asShown) {
             return SwapOptions(
                 offered: others.offered,
                 leftOut: others.leftOut + without.map { LeftOut(version: $0, bringingIn: nil, reason: blocked) }
@@ -80,6 +83,7 @@ public extension OutfitGenerator {
     /// `worn` with each extra of `category` in `closet` added: offered when it suits, best fit first
     /// (`Finishing.options`), else left out with why, by reason group. The extra with the id `skipping` is never left
     /// out: it is the one being swapped, which the closet may have edited since (and then offers, as before).
+    /// `asShown` is the clothes as the card shows them (`SwapJudgment.clothesBlock`).
     private func judgedExtras(
         _ category: ItemCategory,
         onto worn: ScoredOutfit,
@@ -87,10 +91,11 @@ public extension OutfitGenerator {
         context: OutfitContext,
         builtAround asked: Item? = nil,
         beside shown: [Outfit] = [],
+        asShown: Outfit,
         skipping skipped: String? = nil
     ) -> SwapOptions {
         let outfit = worn.outfit
-        let blocked = SwapJudgment.clothesBlock(outfit, beside: shown)
+        let blocked = SwapJudgment.clothesBlock(outfit, beside: shown, asShown: asShown)
         let suiting = Finishing.options(category, for: outfit, from: closet, context: context)
         let versions = { (extra: Item) in worn.wearing(Outfit(items: outfit.allItems + [extra])) }
         var offered: [ScoredOutfit] = []

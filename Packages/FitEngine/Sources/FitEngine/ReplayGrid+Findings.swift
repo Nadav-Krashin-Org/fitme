@@ -35,14 +35,40 @@ extension ReplayGrid {
         if let standIn = top.standIn {
             found.append(note(.closestOutfits, top, standInWhy(standIn, gap: gap)))
         }
-        if let cause = top.coldCause {
+        let excused = Excused(
+            day: day,
+            searchedAs: dressed(top),
+            closestTo: top.standIn == nil ? nil : context,
+            closet: closet,
+            generator: generator
+        )
+        // Each note is for the pass that found the outfit, and only when that pass had its turn (`Excused`):
+        // otherwise the outfit is a rule broken, said as one below.
+        if let cause = top.coldCause, excused.cold() {
             found.append(note(.coldFallback, top, coldWhy(cause)))
+        }
+        if let warm = offered.first(where: { isWarmCoatFound($0, context: dressed($0), asked: day.piece) }),
+           excused.warmCoat() {
+            found.append(note(
+                .warmUnderCoat,
+                warm,
+                "Nothing passes every rule; the closest wear the warm coat asked for over what it needs, a little "
+                    + "warm for the day."
+            ))
+        }
+        if let light = offered.first(where: { $0.coldCause == nil && Rules.isTooLightUnderCoat($0.outfit) }),
+           excused.lightUnderCoat() {
+            found.append(note(
+                .tooLightUnderCoat,
+                light,
+                "Nothing passes every rule; the closest have a piece too light for their warm coat."
+            ))
         }
         if let why = longTrousersWhy(top, day: day, context: dressed(top), closet: closet, generator: generator) {
             found.append(note(.longTrousersInHeat, top, why))
         }
         for outfit in offered {
-            if let why = brokenRuleWhy(outfit, day: day, context: dressed(outfit)) {
+            if let why = brokenRuleWhy(outfit, day: day, context: dressed(outfit), excused: excused) {
                 found.append(note(.brokenRule, outfit, why))
             }
             if let why = greatClashWhy(outfit, context: dressed(outfit)) {
@@ -120,17 +146,102 @@ extension ReplayGrid {
 
     /// The rules the search applies, checked again on what it offered: the outfit's own violations, judged with the
     /// piece asked for as the search judged it, and pieces that aren't eligible for the day at all. Being too cold
-    /// is no fault of a cold fallback.
-    private static func brokenRuleWhy(_ scored: ScoredOutfit, day: Day, context: OutfitContext) -> String? {
+    /// is no fault of a cold fallback, a piece too light for its warm coat none of the closest outfits on a day
+    /// nothing passes every rule, and a little warmth none of a warm coat asked for over what it needs: each only
+    /// when no pass of the search before its own found anything (`Excused`).
+    private static func brokenRuleWhy(
+        _ scored: ScoredOutfit,
+        day: Day,
+        context: OutfitContext,
+        excused: Excused
+    ) -> String? {
         let clothes = Outfit(items: scored.outfit.items)
         var violations = Rules.violations(of: clothes, context: context, builtAround: day.piece)
-        if scored.coldCause != nil {
-            violations.removeAll { $0 == .tooCold }
+        let excuse = { (rules: [Violation], when: () -> Bool) in
+            if violations.contains(where: rules.contains), when() {
+                violations.removeAll(where: rules.contains)
+            }
         }
+        if scored.coldCause != nil {
+            excuse([.tooCold, .tooLightUnderCoat], excused.cold)
+        }
+        if Rules.isWarmCoatWithWhatItNeeds(clothes, context: context) {
+            excuse([.tooWarm, .unneededLayer], excused.warmCoat)
+        }
+        excuse([.tooLightUnderCoat], excused.lightUnderCoat)
         let ineligible = clothes.items.filter { !Rules.isEligible($0, for: context) }
         guard !violations.isEmpty || !ineligible.isEmpty else { return nil }
         let broken = violations.map { "\($0)" } + ineligible.map { "\($0.name) isn't eligible for the day" }
         return "Rules reject it: " + broken.joined(separator: ", ") + "."
+    }
+
+    /// Whether the warm-coat pass found it (`Leniency.warmUnderCoat`): not marked cold, a warm coat over what it
+    /// needs, and a rule let go.
+    private static func isWarmCoatFound(_ scored: ScoredOutfit, context: OutfitContext, asked: Item?) -> Bool {
+        scored.coldCause == nil && Rules.isWarmCoatWithWhatItNeeds(scored.outfit, context: context)
+            && !Rules.violations(of: scored.outfit, context: context, builtAround: asked).isEmpty
+    }
+
+    /// When each pass of Today's search that lets a rule go had its turn (`OutfitGenerator.Leniency`): each is
+    /// tried only when the ones before it found nothing, so an outfit that breaks a rule is the closet's lack only
+    /// when no earlier pass finds anything. Each search is made only when an outfit offered needs it, and once.
+    final class Excused {
+        private let day: Day
+        private let context: OutfitContext
+        private let asked: OutfitContext?
+        private let closet: [Item]
+        private let generator: OutfitGenerator
+        private var searched: [OutfitGenerator.Leniency: Bool] = [:]
+
+        /// Searched as Today searched the day: as `context` (the occasion a stand-in was found as), steered to
+        /// `asked` for a stand-in.
+        init(
+            day: Day,
+            searchedAs context: OutfitContext,
+            closestTo asked: OutfitContext?,
+            closet: [Item],
+            generator: OutfitGenerator
+        ) {
+            self.day = day
+            self.context = context
+            self.asked = asked
+            self.closet = closet
+            self.generator = generator
+        }
+
+        private var asksForWarmCoat: Bool {
+            day.piece.map { $0.category == .outerwear && $0.warmth >= Rules.warmCoatFrom } ?? false
+        }
+
+        /// A warm coat asked for over what it needs, a little warm for the day (`Leniency.warmUnderCoat`).
+        func warmCoat() -> Bool {
+            asksForWarmCoat && !finds(.none)
+        }
+
+        /// A piece too light for its warm coat (`Leniency.lightUnderCoat`).
+        func lightUnderCoat() -> Bool {
+            !finds(.none) && !(asksForWarmCoat && finds(.warmUnderCoat))
+        }
+
+        /// Too cold for the day, maybe over a piece too light for its coat (`Leniency.cold`).
+        func cold() -> Bool {
+            !finds(.lightUnderCoat) && !(asksForWarmCoat && finds(.warmUnderCoat))
+        }
+
+        private func finds(_ leniency: OutfitGenerator.Leniency) -> Bool {
+            if let known = searched[leniency] {
+                return known
+            }
+            let found = generator.findsOutfits(
+                from: closet,
+                context: context,
+                mustInclude: day.piece,
+                closestTo: asked,
+                accepting: leniency
+            )
+            searched[leniency] = found
+            return found
+        }
     }
 
     /// A clash scales an outfit perfect in every other way below great (`OutfitScorer.clashScale`); only the

@@ -128,9 +128,9 @@ Goal: at least 70% of top-5 suggestions rated "I'd wear that" over two weeks.
     - [x] Set an item's colors by hand on its screen (dress code and style were already editable there).
     - [x] A style filter in the Closet, beside color, dress code and brand.
     - [x] Show the style "sporty" as "Workout" (Nadav: "Workout is good") and explain dress code vs style in the guide.
-    - [ ] The demo closet tags the grey hoodie, green fleece and navy rain shell as Workout; by the guide they aren't.
+    - [x] The demo closet tags the grey hoodie, green fleece and navy rain shell as Workout; by the guide they aren't.
       Changing them moves them out of Sport and Hike days: needs its own check.
-    - [ ] The Style ⓘ opens the guide at its top, not at Styles.
+    - [x] The Style ⓘ opens the guide at its top, not at Styles.
   - [ ] Today can flash "Nothing in your closet suits…" just after launch, before its suggestions.
   - Batch 4 (Nadav, 2026-12-14: small UI):
     - [x] Long-press a piece in Insights for a bigger preview ("Open" goes to its screen; a staple offers "See

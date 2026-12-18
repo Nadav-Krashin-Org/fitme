@@ -116,10 +116,22 @@ struct SwapJudgment {
     }
 
     /// What keeps every version of an extra off the list, the clothes staying as they are: they would be on screen
-    /// (`onScreen`), or they are a short sleeve over a short sleeve, as an outfit saved before that rule can be.
-    static func clothesBlock(_ outfit: Outfit, beside shown: [Outfit]) -> SwapReason? {
+    /// (`onScreen`), or they are a short sleeve over a short sleeve, as an outfit saved before that rule can be, or a
+    /// piece too light for the warm coat over it (`Rules.isTooLightUnderCoat`) only since a piece was edited.
+    /// `outfit` is the clothes as the closet has them now; `asShown` as the card shows them. A card shown with a
+    /// light piece under its coat was let through on purpose, the closest the closet had or swapped in anyway, and
+    /// its extras can still change.
+    static func clothesBlock(_ outfit: Outfit, beside shown: [Outfit], asShown: Outfit? = nil) -> SwapReason? {
         onScreen(outfit, beside: shown)
             ?? (Layering.wearsShortOverShort(outfit) ? .outfit(.shortSleeveOverShortSleeve) : nil)
+            ?? lightUnderCoat(outfit, asShown: asShown ?? outfit)
+    }
+
+    /// `outfit`'s piece too light for its warm coat, when `asShown` wasn't shown with one.
+    private static func lightUnderCoat(_ outfit: Outfit, asShown: Outfit) -> SwapReason? {
+        guard let coat = outfit.outerwear, Rules.isTooLightUnderCoat(outfit), !Rules.isTooLightUnderCoat(asShown)
+        else { return nil }
+        return .outfit(.tooLightUnderCoat(coatWarmth: coat.warmth))
     }
 
     /// `onScreen` beside `shown`: for an extra's versions too, which can only be on screen as their card's clothes.

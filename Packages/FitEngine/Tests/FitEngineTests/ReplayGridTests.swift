@@ -140,11 +140,18 @@ struct ReplayGridTests {
         #expect(Self.findings(.longTrousersInHeat, in: result, 32).isEmpty)
     }
 
-    /// At 9° the fleece over the tee is warm enough alone, and the jacket goes over it: the version without it is
-    /// offered too.
+    /// At 9° the fleece over the tee (5) is within a step of the day alone, and the jacket goes over it: the version
+    /// without it, offered, is found. Since 2026-12-18 Today doesn't offer it beside the jacket over it
+    /// (`OutfitGenerator.withJacketsWorn`), so the replay of the closet finds nothing; the outfit is offered here.
     @Test func aMidLayerWithoutTheJacketTheClosetHasIsFound() {
-        let result = Self.run([Self.tee, Self.jeans, Self.boots, Self.fleece, Self.jacket])
-        let bare = Self.findings(.noJacketOverMidLayer, in: result, 9)
+        let closet = [Self.tee, Self.jeans, Self.boots, Self.fleece, Self.jacket]
+        #expect(Self.findings(.noJacketOverMidLayer, in: Self.run(closet), 9).isEmpty)
+        let day = ReplayGrid.Day(occasion: .casual, feelsLikeC: 9, isRainy: false, piece: nil)
+        let context = day.context(profile: StyleProfile(), date: Fixtures.startDate)
+        let alone = Outfit(items: [Self.tee, Self.jeans, Self.boots, Self.fleece])
+        let offered = ScoredOutfit(outfit: alone, breakdown: OutfitScorer().score(alone, context: context))
+        let bare = ReplayGrid.findings(on: day, offered: [offered], context: context, closet: closet)
+            .filter { $0.kind == .noJacketOverMidLayer }
         #expect(bare.count == 1)
         #expect(bare.first?.pieces.contains("fleece") == true)
         #expect(bare.first?.pieces.contains("field jacket") == false)

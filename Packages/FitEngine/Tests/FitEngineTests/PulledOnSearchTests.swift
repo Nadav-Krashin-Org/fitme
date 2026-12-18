@@ -168,6 +168,11 @@ struct OneTopStabilityTests {
     /// One-top candidates on the fixture closet as the code before pulled-on pairs found them (commit c2a8451, run
     /// from a copy of it): how many, a hash of their ids and scores in order (`OutfitGenerator.tieBreakKey`), and
     /// the first of them.
+    ///
+    /// Pinned again on 2026-12-18, when a piece too light for its warm coat stopped being an outfit (a tee under the
+    /// puffer, an oxford under the overcoat): the counts on the cool days fell, from 295, 357, 311 and 175. Run with
+    /// that rule switched off, the old counts and hashes came back exactly, and the new lists are the old ones with
+    /// those outfits taken out, in the same order at the same scores.
     struct Before {
         let occasion: Occasion
         let feelsLike: Double
@@ -183,12 +188,12 @@ struct OneTopStabilityTests {
     }
 
     static let before = [
-        Before(.casual, 8, 295, 17_232_943_322_390_745_364, "o01+m01+t07+b02+s01 98.02919708029196"),
-        Before(.casual, 12, 357, 1_724_556_023_955_908_031, "o01+t17+b01+s01 99.12408759124088"),
+        Before(.casual, 8, 246, 17_622_236_099_815_846_222, "o01+m01+t07+b02+s01 98.02919708029196"),
+        Before(.casual, 12, 308, 1_706_182_785_117_401_778, "o01+t17+b01+s01 99.12408759124088"),
         Before(.casual, 18, 186, 6_819_819_440_013_640_819, "o01+t05+b02+s01 100.0"),
         Before(.casual, 20, 197, 13_771_500_494_236_531_379, "o01+t05+b02+s01 100.0"),
-        Before(.travel, 15, 311, 938_621_736_592_173_984, "o01+t17+b01+s01 99.12408759124088"),
-        Before(.date, 15, 175, 9_258_445_363_604_859_380, "m03+t11+b13+s02 98.68613138686133"),
+        Before(.travel, 15, 260, 13_046_320_016_355_634_672, "o01+t17+b01+s01 99.12408759124088"),
+        Before(.date, 15, 151, 11_407_991_624_408_343_160, "m03+t11+b13+s02 98.68613138686133"),
     ]
 
     /// The fixture closet has a thin henley and plain tees, so pulled-on pairs are found on these days; the

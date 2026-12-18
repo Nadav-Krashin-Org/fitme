@@ -21,9 +21,9 @@ struct DemoClosetTests {
     }
 
     /// Level 1 reads "Gym & lounge" in the app, and the guide puts T-shirts, jeans and sneakers at 2. The demo closet
-    /// once had tees, sandals and canvas sneakers at 1, so they showed as gym wear. The fleece and rain shell are
-    /// tagged sporty but are everyday wear, which is why the levels are named here rather than read off the tag. The
-    /// hiking boots and pants stay at 1 so the demo's casual days don't lead with trail gear.
+    /// once had tees, sandals and canvas sneakers at 1, so they showed as gym wear. The levels are named here rather
+    /// than read off the tags: the grey hoodie is at 1 without being Workout wear. The hiking boots and pants stay at
+    /// 1 so the demo's casual days don't lead with trail gear.
     @Test func onlyGymAndLoungePiecesAreAtLevelOne() throws {
         let items = try DemoCloset.items()
         let gymAndLounge = [
@@ -46,6 +46,16 @@ struct DemoClosetTests {
         #expect(Set(levelOne.map(\.name)) == Set(gymAndLounge))
         for item in levelOne {
             #expect(item.styleTags.contains(.sporty) || item.subcategory == "hoodie", "\(item.name)")
+        }
+    }
+
+    /// The guide says Workout is for pieces made for running, the gym or training. The demo's grey hoodie, green
+    /// fleece and navy rain shell are everyday wear, but were tagged with it.
+    @Test func everydayPiecesArentTaggedWorkout() throws {
+        let items = try DemoCloset.items()
+        for name in ["Grey hoodie", "Green fleece", "Navy rain shell"] {
+            let item = try #require(items.first { $0.name == name }, "\(name)")
+            #expect(!item.styleTags.contains(.sporty), "\(name)")
         }
     }
 
