@@ -89,7 +89,7 @@ month per phone, 40 a day on staging. Decisions: DECISIONS.md, the 2026-12-16 an
      a "Not for today" list of the left-out pieces with one reason each, tappable (a forced pick stays until Today
      rebuilds its list); a repeat of a card on screen shown but not tappable; extras' reasons in a later step.
      Not the small fixes batch. The brief is in the session's scratchpad (swaps-brief.md).
-2. **Warmth under a warm coat, and the Dec 16 small fixes: pushed** (2026-12-18, "Send both"). See DECISIONS
+2. **Warmth under a warm coat, and the Dec 16 small fixes: build 230** (f6df023, 2026-12-18, "Send both"). See DECISIONS
    for both. Not changed: the olive shirt's "Dark grey" color tag (his yes needed).
 3. **AI quotas in Settings: pushed** (2026-12-18, "Your AI this month"), with "No short over short". Staging proxy
    `7975b106` and production `95aaebc1` have `/v1/usage`. Nadav: the screen never reaches the proxy with AI not
