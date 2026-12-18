@@ -97,7 +97,7 @@ month per phone, 40 a day on staging. Decisions: DECISIONS.md, the 2026-12-16 an
    no Run/Gym choice (a Sport day there is a run); the demo half-zip's photo is a darkened copy of the camel
    quarter-zip's (a real one would cost an image generation). Not tested: the Today notes line can show the other
    workout's gap note until the new search lands (as with a weather change).
-   **Tab titles level with Today's** (Nadav, 2026-12-18): the other tabs had a standard large title, on a row of its
+   **Tab titles level with Today's: build 232** (54c8c06, Nadav, 2026-12-18): the other tabs had a standard large title, on a row of its
    own below the toolbar; every tab now uses `tabTitle(_:)` (`UI/Components.swift`), Today's inline large title.
    Checked on the iPhone 18 Pro Max only, at the top of each tab; not on a small iPhone or with large text.
 3. **AI quotas in Settings: pushed** (2026-12-18, "Your AI this month"), with "No short over short". Staging proxy
