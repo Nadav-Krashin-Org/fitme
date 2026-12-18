@@ -80,7 +80,7 @@ enum StyleSummary {
         guard let layer = outfit.midLayer, let jacket = outfit.outerwear, OutfitScorer.layerFit(outfit) < 1 else {
             return nil
         }
-        let note = "The \(layer.name.lowercased()) is cut looser than the \(jacket.name.lowercased()) over it."
+        let note = "The \(layer.name.inSentence) is cut looser than the \(jacket.name.inSentence) over it."
         return isWarmEnough ? note : note + " It's here for its warmth."
     }
 

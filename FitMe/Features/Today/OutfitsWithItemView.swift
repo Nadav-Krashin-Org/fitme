@@ -16,7 +16,7 @@ struct OutfitsWithItemView: View {
                 ProgressView()
             }
         }
-        .navigationTitle("With \(item.name.lowercased())")
+        .navigationTitle("With \(item.name.inSentence)")
         .navigationBarTitleDisplayMode(.inline)
         .editorialCanvas()
         .task {

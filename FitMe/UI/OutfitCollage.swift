@@ -205,7 +205,7 @@ struct OutfitCard: View {
     static func title(for outfit: Outfit) -> String {
         let main = [outfit.top ?? outfit.onePiece, outfit.bottom].compactMap(\.self).map(\.name)
         guard let first = main.first else { return "Outfit" }
-        return main.dropFirst().reduce(first) { "\($0) with \($1.lowercased())" }
+        return main.dropFirst().reduce(first) { "\($0) with \($1.inSentence)" }
     }
 
     /// The supporting clothes, if any: "Charcoal overcoat · Black chelsea boots". Of two tops the one worn under
@@ -223,7 +223,7 @@ struct OutfitCard: View {
     /// canvas tote, grey wool beanie, brown leather belt, and 2 more".
     static func finishingTouches(for outfit: Outfit) -> String? {
         guard !outfit.extras.isEmpty else { return nil }
-        let named = outfit.extras.prefix(namedExtras).map { $0.name.lowercased() }
+        let named = outfit.extras.prefix(namedExtras).map { $0.name.inSentence }
         let more = outfit.extras.count - named.count
         // The app's text is English, so the list is too, whatever the phone's language.
         return "With " + (named + (more > 0 ? ["\(more) more"] : []))

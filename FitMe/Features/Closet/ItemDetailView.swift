@@ -81,7 +81,7 @@ struct ItemDetailView: View {
                 // On the button, not the form: the dialog opens from the view it's attached to.
                 Button("Delete item", role: .destructive) { isConfirmingDelete = true }
                     .confirmationDialog(
-                        "Delete \(item.name)?",
+                        "Delete \(item.name.inSentence)?",
                         isPresented: $isConfirmingDelete,
                         titleVisibility: .visible
                     ) {

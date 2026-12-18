@@ -66,7 +66,7 @@ struct PieceFitsView: View {
                     .foregroundStyle(Theme.ink)
                     .lineLimit(2)
             }
-            Picker("Fit of \(record.name)", selection: Binding(
+            Picker("Fit of \(record.name.inSentence)", selection: Binding(
                 get: { edits.fit(of: record) },
                 set: { edits.choose($0, for: record) }
             )) {

@@ -209,7 +209,7 @@ struct TryOnFailure: Equatable {
         TryOnFailure(
             symbol: "tshirt",
             title: "A piece can't be sent",
-            message: "The photo of the \(name.lowercased()) can't be used. Make a studio photo of it first.",
+            message: "The photo of the \(name.inSentence) can't be used. Make a studio photo of it first.",
             actions: []
         )
     }

@@ -255,6 +255,7 @@ targets:
       - path: FitMe/DemoData/ClosetImportReader.swift
       - path: FitMe/UI/EngineDisplay.swift
       - path: FitMe/UI/OutfitExplanation.swift
+      - path: FitMe/UI/PieceNameInSentence.swift
     dependencies:
       - package: FitEngine
     settings:

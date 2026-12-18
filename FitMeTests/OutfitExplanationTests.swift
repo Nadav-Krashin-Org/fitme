@@ -78,13 +78,13 @@ struct OutfitExplanationTests {
     @Test func layersThatComeOffAreNamed() {
         let one = LayersComingOff(layers: [Self.coat], warmestC: 19)
         #expect(clause(.warmEnough(coolestC: 9, comingOff: one))
-            == "Warm enough for 9°, and for 19° without the Navy Wool Coat")
+            == "Warm enough for 9°, and for 19° without the navy wool coat")
         let two = LayersComingOff(layers: [Self.hoodie, Self.coat], warmestC: 19)
         #expect(clause(.warmEnough(coolestC: 9, comingOff: two), in: .fahrenheit)
-            == "Warm enough for 48°, and for 66° without the Grey Hoodie and Navy Wool Coat")
+            == "Warm enough for 48°, and for 66° without the grey hoodie and navy wool coat")
         let hoodie = LayersComingOff(layers: [Self.hoodie], warmestC: 26)
         #expect(clause(.lightEnough(warmestC: 26, comingOff: hoodie))
-            == "Light enough for 26° without the Grey Hoodie")
+            == "Light enough for 26° without the grey hoodie")
     }
 
     @Test func statedTasteNamesWhatWasStated() {
@@ -102,7 +102,7 @@ struct OutfitExplanationTests {
         #expect(clause(.stylesThatMix(.minimal, .classic)) == "Minimal and classic pieces, which mix well")
         #expect(clause(.dressCode(.work)) == "Dressed right for work")
         #expect(clause(.dressCode(.casual)) == "Dressed right for a casual day")
-        #expect(clause(.shoesGoWith(Self.chinos)) == "Shoes that go with the Navy Chinos")
+        #expect(clause(.shoesGoWith(Self.chinos)) == "Shoes that go with the navy chinos")
         for occasion in Occasion.allCases {
             #expect(clause(.dressCode(occasion))?.hasPrefix("Dressed right for ") == true)
         }
@@ -134,8 +134,8 @@ struct OutfitExplanationTests {
         ]
         #expect(texts == [
             "Navy and white with a dark red accent; navy and classic pieces, as you chose in Your style. "
-                + "Warm enough for 9°, and for 19° without the Navy Wool Coat.",
-            "Warm enough for 9°, and for 19° without the Navy Wool Coat. "
+                + "Warm enough for 9°, and for 19° without the navy wool coat.",
+            "Warm enough for 9°, and for 19° without the navy wool coat. "
                 + "Navy and classic pieces, as you chose in Your style; dressed right for work.",
             "Navy and white with a dark red accent. All classic pieces; dressed right for work.",
         ])
@@ -257,7 +257,7 @@ struct OutfitExplanationTests {
             date: Date(timeIntervalSince1970: 0)
         )
         let text = OutfitExplanation.text(for: outfit, context: day, unit: .celsius) ?? ""
-        #expect(text.contains("Light enough for 26° without the Grey Hoodie"), "\(text)")
+        #expect(text.contains("Light enough for 26° without the grey hoodie"), "\(text)")
     }
 
     /// Whatever Today suggests from the demo closet, on any occasion and from freezing to hot: two sentences at

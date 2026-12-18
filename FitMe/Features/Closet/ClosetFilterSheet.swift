@@ -8,7 +8,8 @@ struct ClosetFilterSheet: View {
     let options: ClosetFilter.Options
     /// Pieces the current filter shows, for the Done button.
     let matchingCount: Int
-    @State private var isShowingGuide = false
+    /// The guide being shown, and where it opens.
+    @State private var guide: DressCodeGuideView.Start?
 
     var body: some View {
         NavigationStack {
@@ -20,7 +21,7 @@ struct ClosetFilterSheet: View {
                         }
                     }
                     VStack(alignment: .leading, spacing: 10) {
-                        titleWithGuide("Dress code", label: "About dress codes and occasions")
+                        titleWithGuide("Dress code", label: "About dress codes and occasions", start: .top)
                         FlowLayout {
                             ForEach(options.formality, id: \.self) { level in
                                 ChipButton(
@@ -35,7 +36,7 @@ struct ClosetFilterSheet: View {
                     // A closet with nothing tagged has no styles to offer, and an empty section would only puzzle.
                     if !options.styles.isEmpty {
                         VStack(alignment: .leading, spacing: 10) {
-                            titleWithGuide("Style", label: "About styles and dress codes")
+                            titleWithGuide("Style", label: "About styles and dress codes", start: .styles)
                             FlowLayout {
                                 ForEach(options.styles, id: \.self) { style in
                                     ChipButton(title: style.title, isOn: filter.styles.contains(style)) {
@@ -77,18 +78,18 @@ struct ClosetFilterSheet: View {
                 }
             }
             // The picks live in the closet's filter, not here, so they're kept while the guide is open.
-            .sheet(isPresented: $isShowingGuide) {
-                DressCodeGuideView()
+            .sheet(item: $guide) { start in
+                DressCodeGuideView(start: start)
             }
         }
     }
 
-    /// The guide covers the dress codes and the styles both, so either section opens it.
-    private func titleWithGuide(_ title: String, label: String) -> some View {
+    /// The guide covers the dress codes and the styles both, so either section opens it, at its own part.
+    private func titleWithGuide(_ title: String, label: String, start: DressCodeGuideView.Start) -> some View {
         HStack {
             SectionTitle(text: title)
             CircleIconButton(symbol: "info.circle", label: label) {
-                isShowingGuide = true
+                guide = start
             }
         }
     }

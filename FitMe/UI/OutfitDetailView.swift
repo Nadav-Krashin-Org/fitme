@@ -234,7 +234,7 @@ struct OutfitDetailView: View {
                 }
                 .font(.footnote.weight(.semibold))
                 .buttonStyle(.pill(.quiet))
-                .accessibilityLabel(isOpen ? "Close swaps" : "Swap \(item.name)")
+                .accessibilityLabel(isOpen ? "Close swaps" : "Swap \(item.name.inSentence)")
             }
         }
     }
@@ -379,10 +379,10 @@ extension OutfitDetailView {
     /// are worn.
     static func howToWear(_ outfit: Outfit) -> String? {
         guard let base = outfit.top ?? outfit.onePiece else { return nil }
-        let baseName = base.name.lowercased()
+        let baseName = base.name.inSentence
         switch (outfit.midLayer, outfit.outerwear) {
         case let (mid?, outer?):
-            return "\(mid.name) over the \(baseName), \(outer.name.lowercased()) on top."
+            return "\(mid.name) over the \(baseName), \(outer.name.inSentence) on top."
         case let (mid?, nil):
             return "\(mid.name) over the \(baseName)."
         case let (nil, outer?):

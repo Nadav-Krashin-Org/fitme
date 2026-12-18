@@ -52,7 +52,7 @@ struct StoreCheckVerdict: Equatable {
     }
 
     private static func lines(_ fit: PurchaseFit) -> [String] {
-        let likeYour = fit.similar.prefix(similarNamed).map { $0.name.lowercased() }
+        let likeYour = fit.similar.prefix(similarNamed).map(\.name.inSentence)
         return [
             // The count says "unlocks", as Insights' best next buy does, so the two screens agree.
             fit.newOutfits > 0 ? "Unlocks \(fit.newOutfits) new \(fit.newOutfits == 1 ? "outfit" : "outfits")" : nil,

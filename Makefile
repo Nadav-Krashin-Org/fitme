@@ -46,9 +46,15 @@ test-engine: ## FitEngine package tests (fast, no simulator)
 test-proxy: ## Claude proxy (server/claude-proxy): typecheck and tests, no Cloudflare account needed
 	cd server/claude-proxy && npm ci --no-audit --no-fund && npm run typecheck && npm test
 
+TEST_TIME_ALLOWANCE := 120
+
+# A stuck test (an await on a gate nobody opens, say) once held xcodebuild for 18 minutes and more. With the
+# allowance, xcodebuild stops a test that runs over it, reports "Time limit was exceeded", fails the run and goes on
+# with the remaining tests in a new process. Tried with Xcode 27.2: it applies to Swift Testing too, and ends waits
+# that ignore cancellation, which a `.timeLimit` trait can't. Two minutes is far more than any app test needs.
 test-app: project ## App tests on the iOS Simulator
-	$(PIPEFAIL) $(XCODEBUILD) -scheme $(SCHEME) -destination '$(DESTINATION)' -enableCodeCoverage $(COVERAGE) test \
-		| xcbeautify
+	$(PIPEFAIL) $(XCODEBUILD) -scheme $(SCHEME) -destination '$(DESTINATION)' -enableCodeCoverage $(COVERAGE) \
+		-test-timeouts-enabled YES -default-test-execution-time-allowance $(TEST_TIME_ALLOWANCE) test | xcbeautify
 
 print-simulator: ## The simulator `make test-app` picks (CI boots it early)
 	@echo "$(SIMULATOR)"

@@ -93,7 +93,7 @@ final class TripModel {
     func bring(_ items: [Item], closet: [Item], now: Date = .now) async {
         let new = items.filter { !details.packedItemIDs.contains($0.id) }
         guard !new.isEmpty else { return }
-        let message = new.count == 1 ? "Packed \(new[0].name.lowercased())" : "Packed \(new.count) pieces"
+        let message = new.count == 1 ? "Packed \(new[0].name.inSentence)" : "Packed \(new.count) pieces"
         let toast = Toast(symbol: "plus.circle", message: message)
         if today(now) != nil {
             let packed = details.packing(new.map(\.id), bought: false)
@@ -113,9 +113,9 @@ final class TripModel {
         let names = Dictionary(uniqueKeysWithValues: closet.map { ($0.id, $0.name) })
         let today = today(now)
         let message = switch (change.leaveOut.flatMap { names[$0] }, change.bring.flatMap { names[$0] }) {
-        case let (out?, bring?): "Swapped \(out.lowercased()) for \(bring.lowercased())"
+        case let (out?, bring?): "Swapped \(out.inSentence) for \(bring.inSentence)"
         case let (out?, nil): today == nil ? "\(out) stays home" : "\(out) is out of the bag"
-        case let (nil, bring?): "Packed \(bring.lowercased())"
+        case let (nil, bring?): "Packed \(bring.inSentence)"
         case (nil, nil): "Bag updated"
         }
         let toast = Toast(symbol: "sparkles", message: message)
@@ -181,7 +181,7 @@ final class TripModel {
     func wearSoon(_ item: Item) {
         let pending = details.wearingSoon(item.id)
         guard pending != details, commitOrRestore(pending) else { return }
-        toast = Toast(symbol: "sparkles", message: "Finding a day for \(item.name.lowercased())")
+        toast = Toast(symbol: "sparkles", message: "Finding a day for \(item.name.inSentence)")
     }
 
     /// Takes a piece off "New in your bag"; it stays in the bag.

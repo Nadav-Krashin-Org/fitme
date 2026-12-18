@@ -62,4 +62,12 @@ struct DressCodeGuideTests {
         #expect(DressCodeGuide.stylesIntro.contains(StyleTag.sporty.title))
         #expect(Occasion.allCases.map(DressCodeGuide.asksFor).allSatisfy { !$0.lowercased().contains("sporty") })
     }
+
+    /// The filter's Style ⓘ opened the guide at its top, above the occasions and dress codes; it opens at Styles.
+    /// Every other ⓘ (Today's, the dress code's) opens at the top. Whether the scroll lands is checked on screen.
+    @MainActor
+    @Test func theGuideOpensAtTheTopUnlessAskedForStyles() {
+        #expect(DressCodeGuideView().start == .top)
+        #expect(DressCodeGuideView(start: .styles).start == .styles)
+    }
 }

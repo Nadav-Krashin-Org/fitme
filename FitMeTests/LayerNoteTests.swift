@@ -43,7 +43,8 @@ struct LayerNoteTests {
         Outfit(items: [tee, jeans, sneakers] + pieces.compactMap(\.self))
     }
 
-    private let looser = "The levi's hoodie is cut looser than the work jacket over it."
+    /// A brand keeps its capital inside the sentence; the plain words lose theirs (`String.inSentence`).
+    private let looser = "The Levi's hoodie is cut looser than the work jacket over it."
 
     @Test func aLayerLooserThanItsJacketIsNamed() {
         #expect(StyleSummary.layerNote(for: outfit(hoodie(.relaxed), jacket(.regular))) == looser, "one cut looser")

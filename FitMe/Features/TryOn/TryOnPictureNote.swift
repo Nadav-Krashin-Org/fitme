@@ -58,7 +58,7 @@ enum TryOnPictureNote {
 
     /// "white tee", "white tee and band hoodie", "white tee, band hoodie and black jeans".
     fileprivate static func list(_ pieces: [TryOnPieceName]) -> String {
-        let names = pieces.map { $0.name.lowercased() }
+        let names = pieces.map(\.name.inSentence)
         guard let last = names.last, names.count > 1 else { return names.first ?? "" }
         return names.dropLast().joined(separator: ", ") + " and " + last
     }

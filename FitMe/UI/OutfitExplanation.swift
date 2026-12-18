@@ -58,9 +58,9 @@ enum OutfitExplanation {
             // is said of how much of the tee shows under it. A tee over a long sleeve is said the other way
             // round: there the tee is the one that's seen, and the one the card's title names.
             switch kind {
-            case .openShirt: "\(inner.name) under the open \(outer.name.lowercased())"
-            case .pulledOn: "\(inner.name) under the \(outer.name.lowercased())"
-            case .shortOverLong: "\(outer.name) over the \(inner.name.lowercased())"
+            case .openShirt: "\(inner.name) under the open \(outer.name.inSentence)"
+            case .pulledOn: "\(inner.name) under the \(outer.name.inSentence)"
+            case .shortOverLong: "\(outer.name) over the \(inner.name.inSentence)"
             }
         case let .colors(neutrals, accents):
             colors(neutrals: neutrals, accents: accents)
@@ -85,8 +85,8 @@ enum OutfitExplanation {
         case let .dressCode(occasion):
             "Dressed right for \(occasion.inASentence)"
         case let .shoesGoWith(trousers):
-            // Pieces are named as their rows name them: "Levi's 501" isn't "levi's 501".
-            "Shoes that go with the \(trousers.name)"
+            // Mid-sentence, so "the black jeans"; a proper first word stays: "the Levi's 501" (`inSentence`).
+            "Shoes that go with the \(trousers.name.inSentence)"
         }
     }
 
@@ -116,7 +116,7 @@ enum OutfitExplanation {
     }
 
     private static func layers(_ comingOff: LayersComingOff) -> String {
-        list(comingOff.layers.map(\.name))
+        list(comingOff.layers.map(\.name.inSentence))
     }
 
     private static func list(_ words: [String]) -> String {

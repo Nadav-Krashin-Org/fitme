@@ -18,7 +18,7 @@ struct GapCard: View {
 
     var body: some View {
         let partners = gap.pairsWith.compactMap(record)
-        let rescued = Self.list(gap.rescues.compactMap { record($0)?.name.lowercased() })
+        let rescued = Self.list(gap.rescues.compactMap { record($0)?.name.inSentence })
         let photo = StaplePhotos.cutout(for: gap.item.id, wardrobe: wardrobe)
 
         Button(action: onOpen) {
@@ -78,7 +78,7 @@ struct GapCard: View {
             }
         }
         .accessibilityElement()
-        .accessibilityLabel(Self.list(partners.map { $0.name.lowercased() }).map { "Goes with your \($0)." } ?? "")
+        .accessibilityLabel(Self.list(partners.map(\.name.inSentence)).map { "Goes with your \($0)." } ?? "")
     }
 
     /// "a", "a and b", or "a, b and 3 more".
@@ -132,7 +132,7 @@ struct GapExamplesView: View {
                 .padding(Theme.gutter)
             }
             .editorialCanvas()
-            .navigationTitle("With \(gap.item.name.lowercased())")
+            .navigationTitle("With \(gap.item.name.inSentence)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

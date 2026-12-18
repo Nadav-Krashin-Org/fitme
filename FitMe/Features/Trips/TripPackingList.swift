@@ -224,9 +224,9 @@ private struct CapsuleReviewCard: View {
     private func changeRow(_ change: CapsuleReview.Change, closet: [Item]) -> some View {
         let name = { (id: String?) in id.flatMap { recordsByID[$0]?.item.name } }
         let title = switch (name(change.leaveOut), name(change.bring)) {
-        case let (out?, bring?): "Swap \(out.lowercased()) for \(bring.lowercased())"
-        case let (out?, nil): "Leave \(out.lowercased()) at home"
-        case let (nil, bring?): "Bring \(bring.lowercased())"
+        case let (out?, bring?): "Swap \(out.inSentence) for \(bring.inSentence)"
+        case let (out?, nil): "Leave \(out.inSentence) at home"
+        case let (nil, bring?): "Bring \(bring.inSentence)"
         case (nil, nil): "Change the bag"
         }
         return VStack(alignment: .leading, spacing: 8) {
