@@ -5,6 +5,7 @@ entries (supersede them instead).
 
 ## Index
 
+- 2026-12-18: [Every tab title on the toolbar row](#2026-12-18-every-tab-title-on-the-toolbar-row)
 - 2026-12-18: [Effort warm-up by activity; a new olive piece is read by its name](#2026-12-18-effort-warm-up-by-activity-a-new-olive-piece-is-read-by-its-name)
 - 2026-12-18: [A warm coat needs weight under it](#2026-12-18-a-warm-coat-needs-weight-under-it)
 - 2026-12-18: [Piece names inside a sentence; a time allowance for app tests](#2026-12-18-piece-names-inside-a-sentence-a-time-allowance-for-app-tests)
@@ -155,6 +156,14 @@ entries (supersede them instead).
 - 2026-11-05: [Personal tool, native iOS, local-first](#2026-11-05-personal-tool-native-ios-local-first)
 
 ---
+
+## 2026-12-18: Every tab title on the toolbar row
+
+- **Decision:** every top-level tab sets its title with `tabTitle(_:)` (`UI/Components.swift`): the title, large, on
+  the toolbar's row (`.toolbarTitleDisplayMode(.inlineLarge)`), as Today already did.
+- **Why:** Nadav, from a β screen recording: Saved's title started about a title's height below Today's. The cause
+  was the display mode, not padding: a standard large title takes a row of its own under the toolbar. Today is the
+  reference and didn't move.
 
 ## 2026-12-18: Effort warm-up by activity; a new olive piece is read by its name
 

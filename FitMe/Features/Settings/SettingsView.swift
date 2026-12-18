@@ -37,7 +37,7 @@ struct SettingsView: View {
             }
             .editorialCanvas()
             .tint(Theme.terracotta)
-            .navigationTitle("Settings")
+            .tabTitle("Settings")
             .closetExportSheet(export)
         }
         .task {

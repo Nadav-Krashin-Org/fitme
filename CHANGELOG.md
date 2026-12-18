@@ -5,6 +5,8 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **Every tab's title at the same height.** Trips, Saved, Closet and Settings put their title on the row of their
+  buttons, as Today does, instead of a row lower.
 - **Sport asks Run or Gym or yoga.** A run is dressed for 6° warmer than it is, as before; the gym or yoga for 2°
   warmer, since you're out only on the way there; a hike for 3° warmer. A calendar event about the gym or yoga picks
   Gym. A hike keeps its boots on a mild day and wants waterproof shoes in cold rain. The demo closet has a black

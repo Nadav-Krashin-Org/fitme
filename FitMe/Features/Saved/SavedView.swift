@@ -39,7 +39,7 @@ struct SavedView: View {
                 .animation(.spring(duration: 0.4), value: saved.map(\.outfitID))
                 .animation(.spring(duration: 0.4), value: wears.map(\.wornOn))
             }
-            .navigationTitle("Saved")
+            .tabTitle("Saved")
             .editorialCanvas()
             .toast(toast) { toast = nil }
             .sheet(item: $selection) { OutfitDetailView(outfit: $0.outfit, occasion: $0.occasion) }

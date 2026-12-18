@@ -72,7 +72,7 @@ struct ClosetView: View {
                 .padding(.horizontal, Theme.gutter)
                 .padding(.bottom, 40)
             }
-            .navigationTitle("Closet")
+            .tabTitle("Closet")
             .editorialCanvas()
             .navigationDestination(for: String.self) { id in
                 if let record = records.first(where: { $0.itemID == id }) {

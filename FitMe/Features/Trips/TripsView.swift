@@ -26,7 +26,7 @@ struct TripsView: View {
                 .padding(.horizontal, Theme.gutter)
                 .padding(.bottom, 80)
             }
-            .navigationTitle("Trips")
+            .tabTitle("Trips")
             .editorialCanvas()
             .toolbar {
                 // With no clothes the wizard would end at a disabled "Pack my bag"; existing trips stay open.

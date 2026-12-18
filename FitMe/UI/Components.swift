@@ -3,6 +3,13 @@ import SwiftUI
 // MARK: Surfaces
 
 extension View {
+    /// A tab's own title, large, on the row of the toolbar's buttons, so every tab's title sits at the same height.
+    /// A standard large title takes a row of its own below the toolbar, a title's height lower.
+    func tabTitle(_ title: String) -> some View {
+        navigationTitle(title)
+            .toolbarTitleDisplayMode(.inlineLarge)
+    }
+
     /// The warm paper canvas behind a whole screen, including lists and forms.
     func editorialCanvas() -> some View {
         scrollContentBackground(.hidden)
