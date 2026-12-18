@@ -97,6 +97,9 @@ struct OutfitPlanner: View {
                         CalendarHintsCard(model: model)
                     }
                     occasionChips
+                    if model.occasion == .sport {
+                        WorkoutChips(workout: $model.workout)
+                    }
                     TodayConditionsCard(model: model, feel: profile.temperatureFeel)
                     SectionTitle(text: "Suggestions")
                 }

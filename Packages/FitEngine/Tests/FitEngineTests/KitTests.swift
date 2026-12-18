@@ -57,7 +57,7 @@ struct KitTests {
 }
 
 /// Running guides: dress for a run as if it were about 6° warmer, since the effort warms you up.
-struct ExertionTests {
+struct RunKitTests {
     /// A closet whose only sport bottoms are running shorts (no leggings or track pants).
     private let closet = Fixtures.closet.filter { !["b12", "b16"].contains($0.id) }
 

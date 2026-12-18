@@ -17,6 +17,15 @@ extension Occasion {
     }
 }
 
+extension Workout {
+    var title: String {
+        switch self {
+        case .run: "Run"
+        case .gym: "Gym or yoga"
+        }
+    }
+}
+
 extension TemperatureFeel {
     var title: String {
         switch self {

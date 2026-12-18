@@ -6,6 +6,8 @@ import Foundation
 /// list doesn't jump.
 struct TodayRefreshKey: Equatable {
     let occasion: Occasion
+    /// Read only on a Sport day: changing it on another day searches for nothing new.
+    let workout: Workout?
     /// The slider, the rain and the forecast's range for the day, which a forecast can change on its own: one for a
     /// dry 20° leaves the slider and the rain as they were.
     let weather: Weather
@@ -20,6 +22,7 @@ struct TodayRefreshKey: Equatable {
     @MainActor
     init(model: TodayModel, closet: [Item], profile: StyleProfile) {
         occasion = model.occasion
+        workout = model.occasion == .sport ? model.workout : nil
         weather = model.context().weather
         palette = model.palette
         feel = profile.temperatureFeel
@@ -30,7 +33,8 @@ struct TodayRefreshKey: Equatable {
 
     /// `Item ==` is identity, so the pieces are compared by their tags.
     static func == (lhs: TodayRefreshKey, rhs: TodayRefreshKey) -> Bool {
-        lhs.occasion == rhs.occasion && lhs.weather == rhs.weather && lhs.palette == rhs.palette
+        lhs.occasion == rhs.occasion && lhs.workout == rhs.workout && lhs.weather == rhs.weather
+            && lhs.palette == rhs.palette
             && lhs.feel == rhs.feel && lhs.preferences == rhs.preferences
             && lhs.correctedAt == rhs.correctedAt && lhs.closet.count == rhs.closet.count
             && zip(lhs.closet, rhs.closet).allSatisfy { Self.asStyled($0).hasSameTags(as: Self.asStyled($1)) }

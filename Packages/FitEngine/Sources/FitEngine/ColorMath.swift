@@ -67,8 +67,25 @@ public struct OKLab: Hashable, Sendable {
         return OKLCH(L: L, C: (a * a + b * b).squareRoot(), h: h)
     }
 
+    /// Back to sRGB, each channel clamped to 0...1 when it falls outside the gamut.
+    public var rgb: RGB {
+        let l = pow(L + 0.3963377774 * a + 0.2158037573 * b, 3)
+        let m = pow(L - 0.1055613458 * a - 0.0638541728 * b, 3)
+        let s = pow(L - 0.0894841775 * a - 1.2914855480 * b, 3)
+        return RGB(
+            r: OKLab.encode(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+            g: OKLab.encode(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+            b: OKLab.encode(-0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s)
+        )
+    }
+
     static func linearize(_ c: Double) -> Double {
         c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4)
+    }
+
+    private static func encode(_ c: Double) -> Double {
+        let clamped = min(max(c, 0), 1)
+        return clamped <= 0.0031308 ? 12.92 * clamped : 1.055 * pow(clamped, 1 / 2.4) - 0.055
     }
 }
 
@@ -103,6 +120,17 @@ public struct OKLCH: Hashable, Sendable {
             return .softNeutral
         } // denim, chambray, light blue
         return .chromatic
+    }
+
+    public init(L: Double, C: Double, h: Double) {
+        self.L = L
+        self.C = C
+        self.h = h
+    }
+
+    public var lab: OKLab {
+        let radians = h * .pi / 180
+        return OKLab(L: L, a: C * cos(radians), b: C * sin(radians))
     }
 
     /// Shortest angular distance between two hues, 0...180.

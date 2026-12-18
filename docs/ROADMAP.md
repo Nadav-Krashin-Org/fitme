@@ -132,6 +132,9 @@ Goal: at least 70% of top-5 suggestions rated "I'd wear that" over two weeks.
       Changing them moves them out of Sport and Hike days: needs its own check.
     - [x] The Style ⓘ opens the guide at its top, not at Styles.
   - [ ] Today can flash "Nothing in your closet suits…" just after launch, before its suggestions.
+  - [x] Sport warmth by activity (run 6°, gym or yoga 2°, hike 3°) and a running half-zip in the demo closet
+        (2026-12-18).
+  - [x] A new piece named olive or khaki that measures just grey is read as olive or khaki (2026-12-18).
   - Batch 4 (Nadav, 2026-12-14: small UI):
     - [x] Long-press a piece in Insights for a bigger preview ("Open" goes to its screen; a staple offers "See
       examples").

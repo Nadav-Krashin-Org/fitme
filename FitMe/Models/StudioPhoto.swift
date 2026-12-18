@@ -75,6 +75,9 @@ protocol StudioPhotoHolding: AnyObject {
     var isJudgedByMetal: Bool { get }
     /// Set when the photo came from the piece's product page.
     var productURL: URL? { get }
+    /// The piece's name, as tagging read it or its owner wrote it; nil before tagging answers. A new studio photo's
+    /// colors are read by it (`NamedTint`).
+    var pieceName: String? { get }
 }
 
 extension StudioPhotoHolding {

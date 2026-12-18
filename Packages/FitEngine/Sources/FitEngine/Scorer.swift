@@ -217,7 +217,7 @@ public struct OutfitScorer: Sendable {
         let distance = max(0, tooCold, tooWarm)
         var score = distance == 0 ? 1 : (distance == 1 ? 0.6 : 0.2)
         if weather.isRainy {
-            score *= rainCover(outfit, feelsLike: weather.coolestC)
+            score *= rainCover(outfit, feelsLike: context.feetWeather.coolestC)
         }
         let layered = outfit.midLayer != nil || outfit.outerwear != nil
         return score * piecesFit(outfit, context: context, layered: layered)
@@ -229,7 +229,7 @@ public struct OutfitScorer: Sendable {
         let weather = context.dressingWeather
         var score = piecesFit(outfit, context: context, layered: weather.allowsLayers)
         if weather.isRainy, let shoes = outfit.shoes, !shoes.waterResistant {
-            score *= weather.coolestC < 15 ? 0.75 : 0.9
+            score *= context.feetWeather.coolestC < 15 ? 0.75 : 0.9
         }
         return score
     }
@@ -257,7 +257,11 @@ public struct OutfitScorer: Sendable {
         let weather = context.dressingWeather
         return outfit.items.map { item in
             // The base top stays on all day; trousers and shoes see all of it.
-            let feelsLike = [.top, .onePiece].contains(item.category) ? weather.warmestC : weather.legsC
+            let feelsLike = switch item.category {
+            case .top, .onePiece: weather.warmestC
+            case .shoes: context.feetWeather.legsC
+            default: weather.legsC
+            }
             // A tee under an open shirt is out of the wind like a top under any layer.
             let fit = min(
                 pieceFit(item, feelsLike: feelsLike, layered: layered || item == outfit.innerTop),

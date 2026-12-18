@@ -199,16 +199,12 @@ public enum Finishing {
         if isGear, dressedUpOccasions.contains(occasion) {
             return .notTheOccasionsStyle
         }
-        return kindUnwearability(of: extra, with: outfit, occasion: occasion, weather: context.dressingWeather)
+        return kindUnwearability(of: extra, with: outfit, context: context)
     }
 
     /// The rules of an extra's kind.
-    private static func kindUnwearability(
-        of extra: Item,
-        with outfit: Outfit,
-        occasion: Occasion,
-        weather: Weather
-    ) -> SwapReason? {
+    private static func kindUnwearability(of extra: Item, with outfit: Outfit, context: OutfitContext) -> SwapReason? {
+        let (occasion, weather) = (context.occasion, context.dressingWeather)
         switch extra.category {
         case .bag:
             // A gym bag for a workout, a rucksack for a hike; suede stains in the rain.
@@ -219,7 +215,7 @@ public enum Finishing {
             }
             return weather.isRainy && extra.fabric == .suede ? .notForRain : nil
         case .hat:
-            return hatWeatherMismatch(extra, occasion: occasion, weather: weather)
+            return hatWeatherMismatch(extra, occasion: occasion, weather: weather, sun: context.weather)
         case .scarf:
             return scarfWeatherMismatch(extra, occasion: occasion, weather: weather)
         case .belt:
@@ -250,8 +246,11 @@ public enum Finishing {
     }
 
     /// A warm hat for the cold; a cap or sun hat for a hot dry day outdoors, or a wet one if it keeps the rain off. A
-    /// run wears only a sports one. Nil when the day calls for it; else why not, at the temperature that failed.
-    private static func hatWeatherMismatch(_ hat: Item, occasion: Occasion, weather: Weather) -> SwapReason? {
+    /// run wears only a sports one. The sun is as strong whatever you do, so a sun hat goes by the day as it is
+    /// (`sun`),
+    /// not as it feels on the move. Nil when the day calls for it; else why not, at the temperature that failed.
+    private static func hatWeatherMismatch(_ hat: Item, occasion: Occasion, weather: Weather, sun: Weather)
+        -> SwapReason? {
         guard occasion != .sport || hat.styleTags.contains(.sporty) else { return .notTheOccasionsStyle }
         if hat.warmth >= 3 {
             return weather.lowestC < warmHatBelowC ? nil : .tooWarm(weather.lowestC)
@@ -261,7 +260,7 @@ public enum Finishing {
             return hat.waterResistant ? nil : .notForRain
         }
         let sunFrom = occasion == .hike ? hikeSunHatFromC : sunHatFromC
-        return weather.highestC >= sunFrom ? nil : .tooCold(weather.highestC)
+        return sun.highestC >= sunFrom ? nil : .tooCold(sun.highestC)
     }
 
     /// A sports watch for a run, a sports or field watch for the trail and the beach (worn dry: whether it can go in

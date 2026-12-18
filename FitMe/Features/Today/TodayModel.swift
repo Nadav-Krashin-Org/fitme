@@ -39,6 +39,8 @@ final class TodayModel {
     private static let rainyChance = 0.8
 
     var occasion: Occasion = .casual
+    /// What a Sport day is: a run is dressed for warmer than the gym. Kept while another occasion is chosen.
+    var workout: Workout = .run
     var feelsLikeC = 20.0
     var isRainy = false
     /// How much color the user is in the mood for; Mixed (judged on merit) by default.
@@ -136,20 +138,10 @@ final class TodayModel {
                 precipitationChance: isRainy ? Self.rainyChance : 0,
                 dayRange: feelsLikeC == forecastNowC ? forecastRange : nil
             ),
+            workout: workout,
             date: date ?? now(),
             profile: profile,
             palette: palette
-        )
-    }
-
-    /// The weather FitMe really has, for the stylist chat: nil unless a forecast is loaded. The slider's 20° is a
-    /// starting point, not weather, and one set by hand is for today's suggestions.
-    var knownWeather: Weather? {
-        guard case let .loaded(forecast) = weather else { return nil }
-        return Weather(
-            feelsLikeC: forecast.feelsLikeNowC,
-            precipitationChance: forecast.precipitationChance,
-            dayRange: Self.dayRange(of: forecast)
         )
     }
 
@@ -385,16 +377,19 @@ final class TodayModel {
         await loadCalendarHints(now: now)
     }
 
-    /// Switches the occasion to what an event calls for.
+    /// Switches the occasion to what an event calls for, and for a workout, which kind.
     func dress(for hint: CalendarHint) {
         dressedForHintID = hint.id
         occasion = hint.occasion
+        if hint.occasion == .sport {
+            workout = hint.workout
+        }
         toast = Toast(symbol: "calendar", message: "Dressing for \(hint.title)")
     }
 
     /// True for the event last dressed for, while its occasion is still the one chosen.
     func isDressing(for hint: CalendarHint) -> Bool {
-        dressedForHintID == hint.id && occasion == hint.occasion
+        dressedForHintID == hint.id && occasion == hint.occasion && (occasion != .sport || workout == hint.workout)
     }
 
     // MARK: Stylist

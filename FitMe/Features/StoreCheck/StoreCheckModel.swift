@@ -186,7 +186,8 @@ final class StoreCheckModel {
             let read = try await reading.value
             guard current == request else { return }
             self.photo = Photo(processed: read.photo, fingerprint: photo.fingerprint)
-            await judge(read.tags.item(id: pieceID, colors: read.photo.colors), current: current, closet: closet)
+            let colors = NamedTint.colors(read.photo.colors, name: read.tags.name)
+            await judge(read.tags.item(id: pieceID, colors: colors), current: current, closet: closet)
         } catch {
             guard current == request else { return }
             step = .notRead(Self.notRead(error, access: access))
@@ -210,6 +211,8 @@ final class StoreCheckModel {
     func judgeFilledIn(_ item: Item, closet: [Item]) async {
         guard case .fillingIn = step else { return }
         request += 1
+        var item = item
+        item.colors = NamedTint.colors(item.colors, name: item.name)
         await judge(item, current: request, closet: closet)
     }
 

@@ -39,14 +39,15 @@ enum DressCodeGuide {
         case .formal:
             "A wedding or an evening event: dressy pieces and dress shoes, no denim or fleece. When Your style is set "
                 + "to men's clothes, a tailored jacket too."
-        // `requiredStyles` [.sporty], an outdoor jacket allowed over it (`Rules.isEligible`), and dressed about 6°
-        // warmer (`OutfitContext.dressingWeather`).
+        // `requiredStyles` [.sporty], an outdoor jacket allowed over it (`Rules.isEligible`), and dressed 6° warmer
+        // for a run, 2° for the gym (`OutfitContext.dressingWeather`).
         case .sport:
-            "A run or the gym: workout pieces only, with an outdoor jacket on top if it's needed. Dressed a little "
-                + "lighter, since you'll warm up."
-        // `requiredStyles` [.outdoor, .sporty], and outdoor shoes preferred (`Rules.kitFit`).
+            "A run or the gym: workout pieces only, with an outdoor jacket on top if it's needed. Dressed lighter "
+                + "for a run, since you'll warm up, and a little lighter for the gym or yoga."
+        // `requiredStyles` [.outdoor, .sporty], outdoor shoes preferred (`Rules.kitFit`), and dressed 3° warmer.
         case .hike:
-            "Outdoors on foot: outdoor or workout pieces only, and hiking shoes when you have them."
+            "Outdoors on foot: outdoor or workout pieces only, and hiking shoes when you have them. Dressed a "
+                + "little lighter, since you'll warm up on the way."
         // `suitsDressCode`: no outdoor top, bottoms or shoes, and on a warm day no heavy bottoms or boots;
         // sandals preferred (`Rules.kitFit`).
         case .beach:

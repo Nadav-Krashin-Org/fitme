@@ -5,6 +5,7 @@ entries (supersede them instead).
 
 ## Index
 
+- 2026-12-18: [Effort warm-up by activity; a new olive piece is read by its name](#2026-12-18-effort-warm-up-by-activity-a-new-olive-piece-is-read-by-its-name)
 - 2026-12-18: [A warm coat needs weight under it](#2026-12-18-a-warm-coat-needs-weight-under-it)
 - 2026-12-18: [Piece names inside a sentence; a time allowance for app tests](#2026-12-18-piece-names-inside-a-sentence-a-time-allowance-for-app-tests)
 - 2026-12-17: [No short sleeve over a short sleeve](#2026-12-17-no-short-sleeve-over-a-short-sleeve)
@@ -154,6 +155,38 @@ entries (supersede them instead).
 - 2026-11-05: [Personal tool, native iOS, local-first](#2026-11-05-personal-tool-native-ios-local-first)
 
 ---
+
+## 2026-12-18: Effort warm-up by activity; a new olive piece is read by its name
+
+- **Decision, warmth** (supersedes the 6° part of "2026-11-14: Runs dress for the effort"):
+  - `OutfitContext.dressingWeather` shifts by the activity (`OutfitContext.workout`, `Workout.run`/`.gym`): a run
+    6° as before, the gym or yoga 2°, a hike 3° (it had none). Values: running guides say dress for 10 to 20°F
+    warmer (about 6 to 11°; Nike, Fleet Feet; ASICS says 5 to 10°C), and FitMe keeps the low end. Hikers are told
+    "be bold, start cold" (REI, Outdoor Research): a hike warms you less, and with stops, so about half a run's.
+    The gym or yoga meets the weather only on the way there and back.
+  - Today shows Run / Gym or yoga under Sport (Run by default). A calendar title with a gym word (gym, yoga,
+    pilates, crossfit, climbing, חדר כושר, יוגה) picks Gym unless it also names a run ("Run to the gym" is a run).
+    The stylist's brief says which. Trips, packing and the stylist chat have no choice yet: a Sport day there is
+    a run, as before.
+  - Shoes go by `OutfitContext.feetWeather`: on a run its warm-up (running shoes breathe), elsewhere the day as it
+    feels standing still. So a dry 22° hike keeps its boots, and a rainy hike under 15° wants waterproof shoes, in
+    the day's score and in packing alike. A sun hat goes by the day as it is (the sun doesn't care how hard you
+    work).
+  - Accepted: a rainy 25° hike, dressed as 28°, leads without a rain shell, as a rainy 32° hike already did
+    (demo and women's fixtures). Nadav can ask for it back.
+  - The demo closet gains a black running half-zip (m06, technical, warmth 2) so its 3° run day is warm enough
+    again. Its photo is the camel quarter-zip's, darkened on the Mac (no paid image).
+- **Decision, olive:** a new color measurement (a photo read, a product photo, a studio photo landing, "Before
+  you buy", and the name a piece is saved under in Review) is re-read by `NamedTint` when the piece's first color
+  word is olive or khaki and its main color measured as a grey with an olive hue (75 to 135°, chroma at least
+  0.015): it gets chroma 0.04 at the same lightness and hue, kept only if that reads as olive or khaki. Other colors
+  and shares are untouched. The launch repair of saved pieces doesn't use it, so no saved piece changes.
+- **Why:** Nadav ("Ok do both", 2026-12-18). His olive camp-collar shirt was measured #403F2D (chroma 0.029, under
+  the 0.035 neutral line, so charcoal, "Dark grey"); the phone had read #7B7760, also just grey.
+- **Checks:** his closet replay: only the 18° hike changes (his running tank and compression shorts instead of the
+  half-zip and joggers); nothing flagged. Demo: the 3° run is no longer too cold. Both score fixtures recorded
+  again (`FITME_RECORD_SCORES=1`). Codex reviewed the plan and the change; an Opus reviewer (Fable's quota was out)
+  found the hike shift also moved boots and rain shoes, fixed above.
 
 ## 2026-12-18: A warm coat needs weight under it
 

@@ -59,6 +59,8 @@ struct CalendarHint: Identifiable, Equatable, Sendable {
     let start: Date
     let isAllDay: Bool
     let occasion: Occasion
+    /// Which kind of workout, for a Sport event; a run unless the title says the gym.
+    var workout: Workout = .run
 
     var id: String {
         "\(start.timeIntervalSince1970)|\(title)"
@@ -92,26 +94,43 @@ enum OccasionHint {
         ]),
     ]
 
+    /// Words that put a workout indoors. Anything else a Sport title says (a match, "training") is dressed as a run:
+    /// outdoors, moving hard. A title that names a run is one, even on the way to the gym.
+    private static let gymWords = ["gym", "yoga", "pilates", "crossfit", "climbing", "חדר כושר", "יוגה"]
+    private static let runWords = ["run", "running", "jog", "jogging", "ריצה"]
+
     static func occasion(for title: String) -> Occasion? {
+        keywords.first { matches(title, any: $0.words) }?.occasion
+    }
+
+    static func workout(for title: String) -> Workout {
+        !matches(title, any: runWords) && matches(title, any: gymWords) ? .gym : .run
+    }
+
+    private static func matches(_ title: String, any keywords: [String]) -> Bool {
         let folded = title.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
         // English keywords must be whole words ("run" isn't "brunch"). Hebrew joins prepositions onto the word
         // ("לחתונה", to the wedding), so its keywords match inside words.
         let words = " " + folded.components(separatedBy: .alphanumerics.inverted).filter { !$0.isEmpty }
             .joined(separator: " ") + " "
-        return keywords.first { _, list in
-            list.contains { keyword in
-                keyword.unicodeScalars.allSatisfy(\.isASCII)
-                    ? words.contains(" \(keyword) ")
-                    : folded.contains(keyword)
-            }
-        }?.occasion
+        return keywords.contains { keyword in
+            keyword.unicodeScalars.allSatisfy(\.isASCII)
+                ? words.contains(" \(keyword) ")
+                : folded.contains(keyword)
+        }
     }
 
     /// The events today that suggest an occasion, earliest first.
     static func hints(from events: [CalendarEvent]) -> [CalendarHint] {
         let hints = events.compactMap { event in
             occasion(for: event.title).map {
-                CalendarHint(title: event.title, start: event.start, isAllDay: event.isAllDay, occasion: $0)
+                CalendarHint(
+                    title: event.title,
+                    start: event.start,
+                    isAllDay: event.isAllDay,
+                    occasion: $0,
+                    workout: workout(for: event.title)
+                )
             }
         }
         return Array(hints.sorted { ($0.start, $0.title) < ($1.start, $1.title) }.prefix(limit))

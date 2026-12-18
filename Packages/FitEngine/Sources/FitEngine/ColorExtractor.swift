@@ -47,7 +47,7 @@ public enum ColorExtractor {
 
         let total = Double(clusters.map(\.pixelCount).reduce(0, +))
         return clusters.map { cluster in
-            ItemColor(hex: rgb(from: cluster.center).hex, proportion: Double(cluster.pixelCount) / total)
+            ItemColor(hex: cluster.center.rgb.hex, proportion: Double(cluster.pixelCount) / total)
         }
     }
 
@@ -101,21 +101,5 @@ public enum ColorExtractor {
             a: points.map(\.a).reduce(0, +) / n,
             b: points.map(\.b).reduce(0, +) / n
         )
-    }
-
-    /// Inverse of `OKLab.init(_ rgb:)`, clamped to the sRGB gamut.
-    static func rgb(from lab: OKLab) -> RGB {
-        let l = pow(lab.L + 0.3963377774 * lab.a + 0.2158037573 * lab.b, 3)
-        let m = pow(lab.L - 0.1055613458 * lab.a - 0.0638541728 * lab.b, 3)
-        let s = pow(lab.L - 0.0894841775 * lab.a - 1.2914855480 * lab.b, 3)
-        let r = 4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s
-        let g = -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s
-        let b = -0.0041960863 * l - 0.7034186147 * m + 1.7076147010 * s
-        return RGB(r: gammaEncode(r), g: gammaEncode(g), b: gammaEncode(b))
-    }
-
-    private static func gammaEncode(_ c: Double) -> Double {
-        let clamped = min(max(c, 0), 1)
-        return clamped <= 0.0031308 ? 12.92 * clamped : 1.055 * pow(clamped, 1 / 2.4) - 0.055
     }
 }

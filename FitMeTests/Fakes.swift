@@ -68,13 +68,15 @@ struct FakeTagger: TaggingService {
     var error: Error?
     var itemBox: ItemBox?
     var neckline: Neckline = .unknown
+    /// What a photo, rather than a listing, is named.
+    var name = "Navy crewneck sweater"
 
     func tag(jpeg _: Data, listing: String?) async throws -> TaggedPhoto {
         if let error {
             throw error
         }
         var tags = ItemTags.blank
-        tags.name = listing == nil ? "Navy crewneck sweater" : "Tagged from the listing"
+        tags.name = listing == nil ? name : "Tagged from the listing"
         tags.subcategory = "sweater"
         tags.formality = 3
         tags.warmth = 3

@@ -55,13 +55,14 @@ extension Rules {
             return item.warmth >= 4 && legs >= 24 ? .tooWarm(legs) : nil
         case .shoes:
             // Sandals on warm dry days; boots for cool or wet ones.
-            if item.warmth <= 1, legs < 20 {
-                return .tooCold(legs)
+            let feet = context.feetWeather.legsC
+            if item.warmth <= 1, feet < 20 {
+                return .tooCold(feet)
             }
             if item.warmth <= 1, weather.isRainy {
                 return .notForRain
             }
-            return item.warmth >= 4 && legs >= 24 && !weather.isRainy ? .tooWarm(legs) : nil
+            return item.warmth >= 4 && feet >= 24 && !weather.isRainy ? .tooWarm(feet) : nil
         case .top:
             // The base stays on all day, so it must suit the warmest part of it.
             return item.warmth >= 3 && weather.warmestC >= 24 ? .tooWarm(weather.warmestC) : nil

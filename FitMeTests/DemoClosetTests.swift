@@ -28,7 +28,7 @@ struct DemoClosetTests {
         let items = try DemoCloset.items()
         let gymAndLounge = [
             "Grey hoodie", "Black training tee", "Black running shorts", "Grey running shoes", "Black gym duffel",
-            "Black fitness tracker", "Brown hiking boots", "Grey hiking pants",
+            "Black fitness tracker", "Brown hiking boots", "Grey hiking pants", "Black running half-zip",
         ]
         let everyday = [
             "White crew tee", "Black crew tee", "Grey marl tee", "Navy tee", "Olive cargo pants", "Denim shorts",
@@ -47,6 +47,17 @@ struct DemoClosetTests {
         for item in levelOne {
             #expect(item.styleTags.contains(.sporty) || item.subcategory == "hoodie", "\(item.name)")
         }
+    }
+
+    /// With the hoodie and fleece no longer workout wear, a run at 3° had only outfits too cold for it. The running
+    /// half-zip goes between the training tee and the field jacket.
+    @Test func aColdRunHasAWarmEnoughOutfit() throws {
+        let items = try DemoCloset.items()
+        let context = OutfitContext(occasion: .sport, weather: Weather(feelsLikeC: 3), workout: .run)
+        let best = try #require(OutfitGenerator().suggest(from: items, context: context).first)
+        #expect(best.standIn == nil)
+        #expect(best.isWarmEnough, "\(best.outfit.items.map(\.name))")
+        #expect(best.outfit.midLayer?.name == "Black running half-zip")
     }
 
     /// The guide says Workout is for pieces made for running, the gym or training. The demo's grey hoodie, green

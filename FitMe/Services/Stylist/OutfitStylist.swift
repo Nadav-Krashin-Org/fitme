@@ -86,10 +86,16 @@ struct ClaudeStylist: OutfitStylist {
     aren't listed.
     """
 
+    /// A Sport day says which: the candidates for a run are lighter than for the gym, and Claude should know why.
+    private static func occasion(of context: OutfitContext) -> String {
+        guard context.occasion == .sport else { return context.occasion.title }
+        return context.workout == .run ? "Sport, a run outdoors" : "Sport, the gym or yoga indoors"
+    }
+
     static func brief(candidates: [ScoredOutfit], context: OutfitContext, unit: TemperatureUnit) -> String {
         let weather = context.weather
         var lines = [
-            "Occasion: \(context.occasion.title).",
+            "Occasion: \(occasion(of: context)).",
             "Feels like \(Int(weather.feelsLikeC.rounded()))°C\(weather.isRainy ? ", rain likely" : "").",
         ]
         if let swing = weather.swing {

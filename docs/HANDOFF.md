@@ -4,7 +4,7 @@
 or agent) updates it before the final commit. Keep it short: when a piece of work is finished, move its notes to
 this month's file in [history/](history/) and leave a line here only while something about it is still open.
 
-_Last updated: 2026-12-17._
+_Last updated: 2026-12-18._
 
 - **History:** everything this file used to hold, by month, is in [history/](history/) (find a topic by its dated
   heading). Decisions are in [DECISIONS.md](DECISIONS.md), with an index at the top.
@@ -90,7 +90,15 @@ month per phone, 40 a day on staging. Decisions: DECISIONS.md, the 2026-12-16 an
      rebuilds its list); a repeat of a card on screen shown but not tappable; extras' reasons in a later step.
      Not the small fixes batch. The brief is in the session's scratchpad (swaps-brief.md).
 2. **Warmth under a warm coat, and the Dec 16 small fixes: build 230** (f6df023, 2026-12-18, "Send both"). See DECISIONS
-   for both. Not changed: the olive shirt's "Dark grey" color tag (his yes needed).
+   for both.
+   **Effort warm-up by activity, and olive by name** ("Ok do both", 2026-12-18): see DECISIONS. Open, for Nadav:
+   his saved olive camp-collar shirt still shows "Dark grey" (only new measurements are re-read; changing a saved
+   piece needs his yes); a rainy 25° hike now leads without a rain shell; trips, packing and the stylist chat have
+   no Run/Gym choice (a Sport day there is a run); the demo half-zip's photo is a darkened copy of the camel
+   quarter-zip's (a real one would cost an image generation). Not tested: the Today notes line can show the other
+   workout's gap note until the new search lands (as with a weather change).
+   **Next: tab titles level with Today's** (Nadav, 2026-12-18): Trips, Saved, Closet and Settings use a standard
+   large title, a row below the toolbar; Today uses `.toolbarTitleDisplayMode(.inlineLarge)`.
 3. **AI quotas in Settings: pushed** (2026-12-18, "Your AI this month"), with "No short over short". Staging proxy
    `7975b106` and production `95aaebc1` have `/v1/usage`. Nadav: the screen never reaches the proxy with AI not
    allowed ("Yes"), and yes to its production deploy ("Deploy"), with the month-boundary refund fix. Oversized

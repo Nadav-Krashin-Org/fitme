@@ -250,3 +250,9 @@ struct StoredColor: Codable, Hashable {
         ItemColor(hex: hex, proportion: proportion)
     }
 }
+
+extension ItemRecord {
+    var pieceName: String? {
+        name
+    }
+}

@@ -2,10 +2,10 @@ import Testing
 @testable import FitEngine
 
 struct ColorExtractorTests {
-    @Test(arguments: ["#1F2A44", "#B3262E", "#F5F5F2", "#C19A6B"])
+    @Test(arguments: ["#1F2A44", "#B3262E", "#F5F5F2", "#C19A6B", "#403F2D", "#1A1A1A"])
     func labRoundTripsToTheSameHex(hex: String) throws {
         let lab = try OKLab(#require(RGB(hex: hex)))
-        #expect(ColorExtractor.rgb(from: lab).hex == hex)
+        #expect(lab.rgb.hex == hex)
     }
 
     @Test func solidItemGivesOneColor() throws {

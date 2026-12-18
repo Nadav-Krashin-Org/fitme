@@ -130,6 +130,14 @@ public struct Weather: Codable, Hashable, Sendable {
     }
 }
 
+/// What a Sport day is: it sets how much the effort warms you up (`OutfitContext.dressingWeather`).
+public enum Workout: String, Codable, CaseIterable, Sendable {
+    /// Outdoors, moving hard the whole time.
+    case run
+    /// Indoor training, yoga or pilates: the weather is met on the way there, at rest.
+    case gym
+}
+
 /// How much color the user is in the mood for.
 public enum Palette: String, Codable, CaseIterable, Sendable {
     /// Neutrals only, unless nothing else works.
@@ -144,6 +152,8 @@ public enum Palette: String, Codable, CaseIterable, Sendable {
 public struct OutfitContext: Sendable {
     public var occasion: Occasion
     public var weather: Weather
+    /// Read only on a Sport day; a run unless the gym is chosen.
+    public var workout: Workout
     public var date: Date
     public var profile: StyleProfile?
     public var palette: Palette
@@ -151,30 +161,51 @@ public struct OutfitContext: Sendable {
     public init(
         occasion: Occasion,
         weather: Weather = .mild,
+        workout: Workout = .run,
         date: Date = Date(),
         profile: StyleProfile? = nil,
         palette: Palette = .balanced
     ) {
         self.occasion = occasion
         self.weather = weather
+        self.workout = workout
         self.date = date
         self.profile = profile
         self.palette = palette
     }
 
     /// The weather as this person's body feels it, which every temperature rule and score dresses for. Their own
-    /// setting shifts it (`TemperatureFeel`), and a run or a workout warms you up: running guides dress for about 6°
-    /// warmer than it is.
+    /// setting shifts it (`TemperatureFeel`), and effort warms you up (`exertionC`).
     public var dressingWeather: Weather {
-        let shift = (occasion == .sport ? Self.exertionC : 0) + (profile?.temperatureFeel.offsetC ?? 0)
+        shifted(by: exertionC + (profile?.temperatureFeel.offsetC ?? 0))
+    }
+
+    /// The weather shoes are chosen for. A run warms the feet as it does the rest (running shoes are made to
+    /// breathe), so its shoes go by its warm-up. A hike's boots are for the trail and the wet, so they go by the day
+    /// as it feels standing still: a dry 22° hike keeps its boots, and a rainy 13° one wants them waterproof.
+    var feetWeather: Weather {
+        occasion == .sport ? dressingWeather : shifted(by: profile?.temperatureFeel.offsetC ?? 0)
+    }
+
+    /// How much warmer than it is an activity is dressed for. A run: running guides say 10 to 20°F (about 6 to 11°)
+    /// warmer, and FitMe takes the low end. A hike: "be bold, start cold" (REI, Outdoor Research), a little chilly at
+    /// the trailhead, with stops, wind and height on the way, so about half a run's. The gym or yoga: the weather
+    /// is met only on the way there and back, so a little.
+    private var exertionC: Double {
+        switch occasion {
+        case .sport: workout == .run ? 6 : 2
+        case .hike: 3
+        default: 0
+        }
+    }
+
+    private func shifted(by shift: Double) -> Weather {
         guard shift != 0 else { return weather }
         var felt = weather
         felt.feelsLikeC += shift
         felt.dayRange = weather.dayRange.map { ($0.lowerBound + shift) ... ($0.upperBound + shift) }
         return felt
     }
-
-    private static let exertionC = 6.0
 
     /// Whose clothes the day is dressed by: the dress codes and shoe rules that differ between menswear and
     /// womenswear read it.

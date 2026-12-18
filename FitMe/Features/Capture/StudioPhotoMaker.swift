@@ -300,7 +300,7 @@ final class StudioPhotoMaker {
             holder.dropStudioSource()
         } else if let cutout = outcome.cutout {
             holder.acceptStudio(cutout)
-            holder.takeStudioColors(outcome.colors)
+            holder.takeStudioColors(NamedTint.colors(outcome.colors, name: holder.pieceName ?? ""))
         } else {
             holder.failStudio(outcome.failure, keepingAttempt: outcome.keepsAttempt)
         }

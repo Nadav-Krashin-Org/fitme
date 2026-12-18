@@ -5,6 +5,13 @@ User-visible changes per production release. Add entries under **Unreleased** as
 
 ## [Unreleased]
 
+- **Sport asks Run or Gym or yoga.** A run is dressed for 6° warmer than it is, as before; the gym or yoga for 2°
+  warmer, since you're out only on the way there; a hike for 3° warmer. A calendar event about the gym or yoga picks
+  Gym. A hike keeps its boots on a mild day and wants waterproof shoes in cold rain. The demo closet has a black
+  running half-zip, so its cold run day has a warm enough outfit.
+- **Olive reads as olive.** A new piece named olive or khaki whose photo measures just grey is saved as olive or
+  khaki. Pieces already in the closet keep their colors.
+
 - **A warm coat gets weight under it.** A "Warm" coat needs a "Light" or heavier piece next to it, a "Very warm" one
   "Medium" or heavier (a dress directly under it may be "Light"), in suggestions, swaps, extras, packing and the
   stylist's check. A swap that would break it is listed under "Not for today" ("Too light under a very warm coat")

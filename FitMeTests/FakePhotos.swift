@@ -26,6 +26,8 @@ struct FakePhotoProcessor: PhotoProcessing {
     /// What a kept studio photo is cut out as, when a test needs real pixels to measure; otherwise "studio" and the
     /// drawing, which measures as no colors.
     var studioImage: Data?
+    /// What the phone measures every photo as.
+    var colors = [ItemColor(hex: "#1F2A44")]
     /// Runs while a cut-out's colors are measured, so a test can change the piece meanwhile.
     var whileMeasuring: (@Sendable () async -> Void)?
     /// How many studio photos were cut out, shared by copies of this fake.
@@ -42,7 +44,7 @@ struct FakePhotoProcessor: PhotoProcessing {
             photoJPEG: Data("photo".utf8) + imageData,
             cutoutPNG: cutoutsByPhoto[imageData] ?? cutout ?? Data("cutout".utf8) + imageData,
             taggingJPEG: imageData,
-            colors: [ItemColor(hex: "#1F2A44")],
+            colors: colors,
             hasCutout: hasCutout,
             studioSource: hasStudioSource ? Data("source".utf8) + imageData : nil,
             isTooClose: isTooClose

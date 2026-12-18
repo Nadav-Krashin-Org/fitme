@@ -82,7 +82,9 @@ struct TripPlan {
             }
             var result = group
             result.needsRainJacket = weather.isRainy && has(.outerwear)
-            result.needsDryShoes = weather.isRainy && weather.feelsLikeC < 15 && group.context.occasion != .formal
+            // A rainy hike at 13° still wants boots that keep water out (`feetWeather`).
+            result.needsDryShoes = weather.isRainy && group.context.feetWeather.feelsLikeC < 15 && group.context
+                .occasion != .formal
                 && has(.shoes)
             return result
         }

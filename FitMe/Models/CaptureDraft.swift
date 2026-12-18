@@ -100,3 +100,9 @@ final class CaptureDraft: StudioPhotoHolding {
         )
     }
 }
+
+extension CaptureDraft {
+    var pieceName: String? {
+        tags?.name
+    }
+}

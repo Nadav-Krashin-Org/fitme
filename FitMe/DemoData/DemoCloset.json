@@ -36,6 +36,7 @@
   {"id": "m03", "name": "Navy blazer", "category": "midLayer", "subcategory": "blazer", "colors": [{"hex": "#1F2B48"}], "fabric": "wool", "formality": 4, "warmth": 2, "styleTags": ["classic"]},
   {"id": "m04", "name": "Charcoal suit jacket", "category": "midLayer", "subcategory": "suit jacket", "colors": [{"hex": "#2E2F33"}], "fabric": "wool", "formality": 5, "warmth": 2, "fit": "slim", "styleTags": ["classic"]},
   {"id": "m05", "name": "Green fleece", "category": "midLayer", "subcategory": "fleece", "colors": [{"hex": "#3D4A3F"}], "fabric": "fleece", "formality": 2, "warmth": 3, "styleTags": ["outdoor"]},
+  {"id": "m06", "name": "Black running half-zip", "category": "midLayer", "subcategory": "half-zip", "colors": [{"hex": "#1E1E20"}], "fabric": "technical", "formality": 1, "warmth": 2, "styleTags": ["sporty"]},
 
   {"id": "o01", "name": "Denim jacket", "category": "outerwear", "subcategory": "denim jacket", "colors": [{"hex": "#4F6E92"}], "fabric": "denim", "formality": 2, "warmth": 2},
   {"id": "o02", "name": "Black leather jacket", "category": "outerwear", "subcategory": "leather jacket", "colors": [{"hex": "#151515"}], "fabric": "leather", "formality": 3, "warmth": 3, "fit": "slim", "styleTags": ["edgy"]},

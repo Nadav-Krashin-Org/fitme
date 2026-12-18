@@ -35,10 +35,14 @@ struct StudioColorTests {
     }
 
     /// A closet piece measured blue by the phone, with something to draw from.
-    func record(category: ItemCategory = .outerwear, metal: MetalTone? = nil) throws -> ItemRecord {
+    func record(
+        category: ItemCategory = .outerwear,
+        metal: MetalTone? = nil,
+        name: String = "Brown leather biker jacket"
+    ) throws -> ItemRecord {
         var item = Item(
             id: UUID().uuidString,
-            name: "Brown leather biker jacket",
+            name: name,
             category: category,
             colors: Self.phoneBlue,
             formality: 3,

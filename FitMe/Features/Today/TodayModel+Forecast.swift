@@ -3,6 +3,17 @@ import Foundation
 
 /// What Today's controls are set to from a forecast, and whether they still show it.
 extension TodayModel {
+    /// The weather FitMe really has, for the stylist chat: nil unless a forecast is loaded. The slider's 20° is a
+    /// starting point, not weather, and one set by hand is for today's suggestions.
+    var knownWeather: Weather? {
+        guard case let .loaded(forecast) = weather else { return nil }
+        return Weather(
+            feelsLikeC: forecast.feelsLikeNowC,
+            precipitationChance: forecast.precipitationChance,
+            dayRange: Self.dayRange(of: forecast)
+        )
+    }
+
     /// Whether the temperature or the rain was changed by hand from the forecast's, so "Use today's weather" has
     /// something to go back to. Only while a forecast is loaded: after a failed or refused load an earlier forecast's
     /// values may linger, but the weather card says there is no weather, and there is nothing to offer.

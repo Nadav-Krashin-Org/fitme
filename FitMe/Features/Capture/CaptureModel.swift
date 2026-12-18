@@ -141,8 +141,9 @@ final class CaptureModel {
     func confirm(_ draft: CaptureDraft, as item: Item) {
         let record = ItemRecord(item: item, photo: draft.photo)
         // The draft's colors, not the review screen's copy of them: a studio photo may have landed since the copy was
-        // made, and replaced them. No editor changes colors.
-        record.colors = draft.colors
+        // made, and replaced them. No editor changes colors, but the name the piece is saved under may say olive where
+        // tagging didn't.
+        record.colors = NamedTint.colors(draft.colors.map(\.itemColor), name: item.name).map(StoredColor.init)
         record.takeStudio(from: draft.studioPhotos)
         record.sourceFingerprint = draft.fingerprint
         record.brand = draft.brand
@@ -168,8 +169,8 @@ final class CaptureModel {
         draft.photo = photo.photoJPEG
         // A shop's photo is already a clean product shot: it isn't redrawn.
         draft.startStudio(phoneCutout: photo.cutoutPNG, source: nil)
-        draft.colors = photo.colors.map(StoredColor.init)
         let tags = outcome.tags ?? draft.tags
+        draft.colors = NamedTint.colors(photo.colors, name: tags?.name ?? page.name).map(StoredColor.init)
         draft.status = tags == nil ? .failed : .ready
         draft.tags = tags ?? Self.untagged(named: page.name)
         draft.errorMessage = outcome.errorMessage
@@ -194,7 +195,7 @@ final class CaptureModel {
         let (photo, outcome) = try await productPhoto(at: imageURL, from: page, id: record.itemID)
         let previous = record.snapshot
         var item = outcome.tags?.item(id: record.itemID, colors: photo.colors) ?? record.item
-        item.colors = photo.colors
+        item.colors = NamedTint.colors(photo.colors, name: item.name)
         item.isAvailable = record.isAvailable
         record.update(from: item)
         record.ownerColors = nil
@@ -335,7 +336,7 @@ final class CaptureModel {
                 neckline: outcome.neckline,
                 isTooClose: photo.isTooClose
             )
-            draft.colors = photo.colors.map(StoredColor.init)
+            draft.colors = NamedTint.colors(photo.colors, name: outcome.tags?.name ?? "").map(StoredColor.init)
         }
         draft.tags = outcome.tags
         draft.errorMessage = outcome.errorMessage
